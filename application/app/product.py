@@ -1,0 +1,27 @@
+"""The one product: its name, menu and sign-in page, assembled from its modules."""
+
+from service_kit.app import LoginPage, Product
+from ui_kit import Brand, Step
+
+from app.module import Module
+
+STEPS = (("connect", "Connect"), ("upload", "Upload"), ("match", "Match"), ("cv", "CV"))
+
+
+def product(modules: list[Module]) -> Product:
+    navigation = [("Dashboard", "/", "la-th-large", "")]
+    navigation += [(label, href, icon, module.name) for module in modules for label, href, icon in module.navigation]
+    navigation.append(("Audit log", "/audit", "la-history", "Administration"))
+    actions: dict[str, str] = {}
+    for module in modules:
+        actions |= module.audit_actions
+    return Product(
+        brand=Brand("Resume Screener", "Hiring workspace", "la-user-check"),
+        cookie_prefix="app",
+        navigation=tuple(navigation),
+        audit_actions=actions,
+        login=LoginPage("Connect your data and find the strongest candidates, with the evidence for every score.",
+                        "Your data and resumes", "Best candidates",
+                        "Database passwords are encrypted before they are stored.",
+                        tuple(Step(key, label) for key, label in STEPS)),
+    )

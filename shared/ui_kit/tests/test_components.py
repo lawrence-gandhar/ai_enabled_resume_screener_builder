@@ -5,18 +5,19 @@ from jinja2 import Environment, FileSystemLoader
 
 from ui_kit import (
     COMPONENT_DIR, TEMPLATE_DIR, Action, Actions, Badge, Column, Field, NavItem, Page, Stacked, Step, Table, Tile,
-    component_stylesheets,
+    Brand, component_scripts, component_stylesheets,
 )
 
 NAMES = ["layout", "sidebar", "topbar", "table", "pagination", "offcanvas", "tile", "modal",
          "form_field", "toast", "empty_state", "auth_card",
          "button", "badge", "card", "page_header", "connection_route",
-         "form_section", "form_actions", "search", "page_grid"]
+         "form_section", "form_actions", "search", "page_grid",
+         "cv_document", "file_upload", "score_card", "job_progress", "section"]
 
 
 def render(source: str, **data) -> str:
     env = Environment(loader=FileSystemLoader(TEMPLATE_DIR), autoescape=True)
-    env.globals["component_stylesheets"] = component_stylesheets
+    env.globals.update(component_stylesheets=component_stylesheets, component_scripts=component_scripts)
     return env.from_string(source).render(**data)
 
 
@@ -69,8 +70,11 @@ def test_offcanvas_and_modal_accept_injected_body():
 
 def test_layout_links_each_stylesheet_and_nothing_external():
     html = render('{% extends "layout/layout.html" %}{% block content %}Body{% endblock %}',
-                  title="Home", nav=[NavItem("Home", "/", "la-home", True)], actor_name="admin", csrf_token="tok")
-    assert "Body" in html
+                  title="Home", nav=[NavItem("Home", "/", "la-home", True)], actor_name="admin", csrf_token="tok",
+                  brand=Brand("Product A", "Sub", "la-star"))
+    assert "Body" in html and "<title>Home | Product A</title>" in html and "Product A" in html
+    for script in component_scripts():
+        assert f'src="/static/{script}"' in html
     for sheet in component_stylesheets():
         assert f'href="/static/{sheet}"' in html
     assert len(component_stylesheets()) == len(NAMES) + 1  # plus tokens
@@ -96,3 +100,22 @@ def test_route_marks_each_step():
     steps = [Step("network", "Network", "passed"), Step("login", "Login", "failed")]
     html = render(use("connection_route") + '{{ connection_route("Resume screener", "db:5432", steps, "No") }}', steps=steps)
     assert 'data-step="login" data-state="failed"' in html and "db:5432" in html
+
+
+def test_page_link_colour_does_not_override_link_buttons():
+    css = (COMPONENT_DIR / "layout" / "layout.css").read_text()
+    # :where keeps the rule weak, so component link styles such as the menu still win.
+    assert ".ui-layout a:where(:not(.btn)) {" in css
+
+
+def test_link_and_confirm_actions():
+    row = {"do": Actions([Action("Open", "la-eye", href="/x"), Action("Delete", "la-trash", post="/x/delete", confirm="Sure?")])}
+    html = render(use("table") + "{{ table(data) }}", data=Table("t", [Column("do", "")], [row]))
+    assert 'href="/x"' in html and 'hx-confirm="Sure?"' in html
+
+
+def test_sidebar_shows_each_group_heading_once():
+    items = [NavItem("Home", "/", "la-home"), NavItem("A", "/a", "la-star", group="First"),
+             NavItem("B", "/b", "la-star", group="First"), NavItem("C", "/c", "la-star", group="Second")]
+    html = render(use("sidebar") + '{{ sidebar(items, brand) }}', items=items, brand=Brand("P"))
+    assert html.count(">First<") == 1 and html.count(">Second<") == 1 and html.count("ui-sidebar__group") == 2

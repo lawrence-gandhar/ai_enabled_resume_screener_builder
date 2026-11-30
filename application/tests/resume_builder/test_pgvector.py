@@ -1,0 +1,43 @@
+"""Needs TEST_PGVECTOR_URL: a throwaway PostgreSQL with pgvector."""
+
+import asyncio
+import os
+
+import pytest
+from service_kit.db import create_engine_and_sessions
+
+from app.modules.resume_builder.resumes.vectors import SqlVectorStore
+from tests.resume_builder.fakes import vector
+
+URL = os.getenv("TEST_PGVECTOR_URL")
+pytestmark = pytest.mark.skipif(not URL, reason="no test pgvector server")
+
+
+def test_store_ranks_by_similarity_and_deletes_with_the_resume():
+    async def scenario():
+        from sqlalchemy import text
+
+        engine, sessions = create_engine_and_sessions(URL)
+        store = SqlVectorStore(sessions)
+        async with sessions.begin() as session:
+            await session.execute(text("TRUNCATE resume CASCADE"))
+            for rid in ("a" * 32, "b" * 32):
+                await session.execute(text(
+                    "INSERT INTO resume (id, filename, sha256, size, status, error_code, candidate_name, "
+                    "candidate_email, text, page_count, created_at, updated_at) VALUES "
+                    "(:i, 'f', :i, 1, 'ready', '', '', '', '', 1, now(), now())"), {"i": rid})
+        await store.replace("a" * 32, "m", ["python work", "sql"], [vector("python"), vector("sql")])
+        await store.replace("b" * 32, "m", ["nursing"], [vector("nursing")])
+        await store.replace("b" * 32, "m", ["nursing again"], [vector("nursing")])
+        scores = await store.similarities("m", vector("python"))
+        other = await store.similarities("other-model", vector("python"))
+        closest = await store.closest("a" * 32, "m", [vector("sql")], limit=1)
+        async with sessions.begin() as session:
+            await session.execute(text("DELETE FROM resume WHERE id = :i"), {"i": "a" * 32})
+        left = await store.similarities("m", vector("python"))
+        await engine.dispose()
+        return scores, other, closest, left
+
+    scores, other, closest, left = asyncio.run(scenario())
+    assert scores["a" * 32] > 0.99 > scores["b" * 32] and other == {}
+    assert closest == ["sql"] and list(left) == ["b" * 32]

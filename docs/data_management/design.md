@@ -2,6 +2,8 @@
 
 Date: 2026-11-30
 Status: Approved 2026-11-30. Steps 1 and 2 are built; later screens (7.13) are still to be designed.
+
+> **2026-11-30:** the system is now one web application with modules, replacing separate services (product owner's decision). Sections about separate deployment, a per-service API or separate containers are superseded. See `docs/architecture.md`.
 Source: `system_designs/resume_builder.drawio`
 Data flow: `system_designs/data_management/data_flow.drawio`
 
@@ -233,6 +235,8 @@ Proposed:
 - `.env` holds the admin login, encryption key and service passwords. It is never committed or built into an image; `.env.example` lists the names.
 - The encryption key must be backed up separately: without it, stored connection passwords cannot be recovered.
 - Database drivers, including the SQL Server ODBC driver, are installed in the images.
+
+Settings, logging, audit, login and web setup shared by all services live in `shared/service_kit` (2026-11-30).
 
 ## 8. Testing (proposed)
 

@@ -27,11 +27,19 @@ class Tile:
 
 
 @dataclass(frozen=True)
+class Brand:
+    name: str
+    subtitle: str = ""
+    icon: str = "la-database"
+
+
+@dataclass(frozen=True)
 class NavItem:
     label: str
     href: str
     icon: str
     active: bool = False
+    group: str = ""  # heading shown above the first link of a group
 
 
 @dataclass(frozen=True)
@@ -79,6 +87,8 @@ class Action:
     post: str = ""  # runs and refreshes the page region named by target
     target: str = ""
     values: Mapping[str, str] = field(default_factory=dict)
+    href: str = ""  # opens another page
+    confirm: str = ""  # asked before posting
 
 
 @dataclass(frozen=True)

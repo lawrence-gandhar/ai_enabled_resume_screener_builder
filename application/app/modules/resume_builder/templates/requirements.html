@@ -1,0 +1,13 @@
+{% extends "layout/layout.html" %}
+{% from "page_header/page_header.html" import page_header %}
+{% from "button/button.html" import button %}
+{% from "card/card.html" import card %}
+{% from "table/table.html" import table %}
+{% from "empty_state/empty_state.html" import empty_state %}
+{% block content %}
+{% call page_header("Requirements", "Describe a role, then find the three best matching candidates.") %}
+  {{ button("Add requirement", "la-plus", get="/requirements/new") }}
+{% endcall %}
+{% if total %}{{ table(table_data) }}
+{% else %}{% call card() %}{% call empty_state("No requirements yet", "la-clipboard-list", "Add the skills a role needs to start matching.") %}{{ button("Add requirement", "la-plus", get="/requirements/new") }}{% endcall %}{% endcall %}{% endif %}
+{% endblock %}

@@ -1,0 +1,8 @@
+{% extends "layout/layout.html" %}
+{% from "page_header/page_header.html" import page_header %}
+{% block content %}
+{% call page_header("CV for " ~ resume.display_name, "Tailored to " ~ requirement.title ~ ".") %}
+  <a class="btn btn-light ui-button" href="/requirements/{{ requirement.id }}/matches"><i class="las la-arrow-left"></i>Back to matches</a>
+{% endcall %}
+{% include "cv_region.html" %}
+{% endblock %}

@@ -1,8 +1,9 @@
-{% macro sidebar(items) %}
+{% macro sidebar(items, brand) %}
 <nav class="ui-sidebar" aria-label="Main">
-  <a class="ui-sidebar__brand" href="/"><span class="ui-sidebar__mark"><i class="las la-database"></i></span>
-    <span>Data Management<small>Resume screener</small></span></a>
+  <a class="ui-sidebar__brand" href="/"><span class="ui-sidebar__mark"><i class="las {{ brand.icon }}"></i></span>
+    <span>{{ brand.name }}<small>{{ brand.subtitle }}</small></span></a>
   {% for item in items %}
+  {% if item.group and (loop.first or loop.previtem.group != item.group) %}<div class="ui-sidebar__group">{{ item.group }}</div>{% endif %}
   <a class="ui-sidebar__link{% if item.active %} ui-sidebar__link--active{% endif %}" href="{{ item.href }}"
      {% if item.active %}aria-current="page"{% endif %}><i class="las {{ item.icon }}"></i>{{ item.label }}</a>
   {% endfor %}

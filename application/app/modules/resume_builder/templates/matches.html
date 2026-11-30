@@ -1,0 +1,8 @@
+{% extends "layout/layout.html" %}
+{% from "page_header/page_header.html" import page_header %}
+{% block content %}
+{% call page_header(requirement.title, "Scores support a person's decision. Check the evidence before acting on a score.") %}
+  <button type="button" class="btn btn-primary ui-button" hx-post="/requirements/{{ requirement.id }}/match" hx-target="#results-region" hx-swap="outerHTML" hx-disabled-elt="this"><i class="las la-search"></i>{{ "Match again" if run else "Find matches" }}</button>
+{% endcall %}
+{% include "results_region.html" %}
+{% endblock %}

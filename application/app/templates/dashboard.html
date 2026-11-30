@@ -1,0 +1,22 @@
+{% extends "layout/layout.html" %}
+{% from "page_header/page_header.html" import page_header %}
+{% from "section/section.html" import section_block %}
+{% from "tile/tile.html" import tile_grid %}
+{% from "card/card.html" import card %}
+{% from "table/table.html" import table %}
+{% from "page_grid/page_grid.html" import page_stack %}
+{% block content %}
+{{ page_header("Dashboard", "Everything in the system at a glance.") }}
+{% for section in sections %}
+  {% call section_block(section.title) %}
+    {{ tile_grid(section.tiles) }}
+    {% for panel in section.panels %}
+      {% call card(panel.title, panel.link_label, panel.link_href) %}{{ table(panel.table) }}{% endcall %}
+    {% endfor %}
+  {% endcall %}
+{% endfor %}
+{% call page_stack() %}
+  {% call card("Services") %}{{ table(services) }}{% endcall %}
+  {% call card("Recent activity", "View audit log", "/audit") %}{{ table(activity) }}{% endcall %}
+{% endcall %}
+{% endblock %}

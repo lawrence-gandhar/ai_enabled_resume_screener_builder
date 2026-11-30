@@ -1,8 +1,8 @@
 """Reusable UI components shared by every service."""
 
-from ui_kit.assets import COMPONENT_DIR, PACKAGE_DIR, TEMPLATE_DIR, TOKEN_DIR, component_stylesheets
-from ui_kit.models import Action, Actions, Badge, Column, Field, NavItem, Page, Stacked, Step, Table, Tile
+from ui_kit.assets import COMPONENT_DIR, PACKAGE_DIR, TEMPLATE_DIR, TOKEN_DIR, component_scripts, component_stylesheets
+from ui_kit.models import Action, Actions, Badge, Brand, Column, Field, NavItem, Page, Stacked, Step, Table, Tile
 
-__all__ = ["COMPONENT_DIR", "PACKAGE_DIR", "TEMPLATE_DIR", "TOKEN_DIR", "component_stylesheets",
+__all__ = ["Brand", "component_scripts", "COMPONENT_DIR", "PACKAGE_DIR", "TEMPLATE_DIR", "TOKEN_DIR", "component_stylesheets",
            "Action", "Actions", "Badge", "Column", "Field", "NavItem", "Page", "Stacked", "Step",
            "Table", "Tile"]

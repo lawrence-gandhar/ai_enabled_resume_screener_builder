@@ -7,7 +7,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="htmx-config" content='{"includeIndicatorStyles": false, "allowEval": false, "selfRequestsOnly": true}'>
-  <title>{{ title }} | Data Management</title>
+  <title>{{ title }} | {{ brand.name }}</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="/static/vendor/bootstrap/css/bootstrap.min.css">
   <link rel="stylesheet" href="/static/vendor/line-awesome/css/line-awesome.min.css">
@@ -17,7 +17,7 @@
 </head>
 <body class="ui-layout" hx-headers='{"x-csrftoken": {{ (csrf_token or "") | tojson }}}'>
   {% block shell %}
-  {{ sidebar(nav or []) }}
+  {{ sidebar(nav or [], brand) }}
   <div class="ui-layout__body">
     {{ topbar(title, actor_name, csrf_token) }}
     <main class="ui-layout__content">{% block content %}{% endblock %}</main>
@@ -27,8 +27,8 @@
   {% call toast_area() %}{% if notice %}{{ toast(notice) }}{% endif %}{% endcall %}
   <script src="/static/vendor/bootstrap/js/bootstrap.bundle.min.js" defer></script>
   <script src="/static/vendor/htmx/htmx.min.js" defer></script>
-  <script src="/static/components/toast/toast.js" defer></script>
-  <script src="/static/components/offcanvas/offcanvas.js" defer></script>
-  <script src="/static/components/form_field/form_field.js" defer></script>
+  {% for script in component_scripts() %}
+  <script src="/static/{{ script }}" defer></script>
+  {% endfor %}
 </body>
 </html>

@@ -1,0 +1,8 @@
+{% from "form_field/form_field.html" import form_field %}
+{% from "form_actions/form_actions.html" import form_actions %}
+<form method="post" novalidate hx-post="/resumes/{{ resume.id }}" hx-target="#panel-body">
+  <h2 class="h4">Candidate</h2>
+  <p class="text-secondary">Read from {{ resume.filename }}. Correct it if needed.</p>
+  {% for field in fields %}{{ form_field(field) }}{% endfor %}
+  {% call form_actions() %}<button type="submit" class="btn btn-primary ui-button">Save changes</button>{% endcall %}
+</form>

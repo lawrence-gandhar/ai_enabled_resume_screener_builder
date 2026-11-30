@@ -1,7 +1,7 @@
 name: resume-screener
 
 x-database-url: &database-url
-  DATABASE_URL: postgresql+psycopg://postgres:${POSTGRES_PASSWORD:?set in .env}@postgres:5432/data_management
+  DATABASE_URL: postgresql+psycopg://postgres:${POSTGRES_PASSWORD:?set in .env}@postgres:5432/resume_screener
 
 x-app-env: &app-env
   <<: *database-url
@@ -10,31 +10,43 @@ x-app-env: &app-env
   ADMIN_USERNAME: ${ADMIN_USERNAME:?set in .env}
   ADMIN_PASSWORD: ${ADMIN_PASSWORD:?set in .env}
   SECRET_KEY: ${SECRET_KEY:?set in .env}
+  COOKIE_SECURE: ${COOKIE_SECURE:-true}
+  # Data Management
   ENCRYPTION_KEY: ${ENCRYPTION_KEY:?set in .env}
   ENCRYPTION_KEY_ID: ${ENCRYPTION_KEY_ID:?set in .env}
-  COOKIE_SECURE: ${COOKIE_SECURE:-true}
   ALLOWED_DB_HOSTS: ${ALLOWED_DB_HOSTS:-}
   DB_CONNECT_TIMEOUT: ${DB_CONNECT_TIMEOUT:-10}
+  # Resume Builder
+  OLLAMA_URL: ${OLLAMA_URL:-}
+  OLLAMA_CHAT_MODEL: ${OLLAMA_CHAT_MODEL:-qwen3:4b}
+  OLLAMA_EMBED_MODEL: ${OLLAMA_EMBED_MODEL:-nomic-embed-text}
+  OLLAMA_TIMEOUT: ${OLLAMA_TIMEOUT:-600}
+  OLLAMA_CONTEXT_SIZE: ${OLLAMA_CONTEXT_SIZE:-8192}
+  SHORTLIST_SIZE: ${SHORTLIST_SIZE:-10}
+  MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-10}
+  MAX_PAGES: ${MAX_PAGES:-20}
 
-x-service: &service
-  image: resume-screener/data-management:dev
-  build:
-    context: .
-    dockerfile: services/data_management/Dockerfile
+x-app: &app
+  image: resume-screener/app:dev
+  build: .
+
+# Lets the app reach services running on this computer, such as a database or Ollama.
+x-hosts: &hosts
+  - "host.docker.internal:host-gateway"
 
 services:
   postgres:
-    image: postgres:16-alpine
+    image: pgvector/pgvector:pg16
     restart: unless-stopped
     environment:
       POSTGRES_USER: postgres
-      POSTGRES_DB: data_management
+      POSTGRES_DB: resume_screener
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set in .env}
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - app_postgres_data:/var/lib/postgresql/data
     healthcheck:
       # TCP check: the temporary server used during first start does not listen on TCP.
-      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "data_management"]
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "resume_screener"]
       interval: 5s
       retries: 20
 
@@ -52,7 +64,7 @@ services:
       retries: 20
 
   migrate:
-    <<: *service
+    <<: *app
     command: ["alembic", "upgrade", "head"]
     environment: *database-url
     depends_on:
@@ -60,7 +72,7 @@ services:
         condition: service_healthy
 
   seeder:
-    <<: *service
+    <<: *app
     command: ["python", "-m", "app.seed"]
     environment: *database-url
     depends_on:
@@ -68,12 +80,12 @@ services:
         condition: service_completed_successfully
 
   web:
-    <<: *service
+    <<: *app
     restart: unless-stopped
     environment: *app-env
-    # Lets a connection reach a database running on this computer.
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
+    extra_hosts: *hosts
+    volumes:
+      - resume_files:/data/resumes
     ports:
       - "${WEB_BIND:-127.0.0.1}:${WEB_PORT:-8000}:8000"
     depends_on:
@@ -87,12 +99,14 @@ services:
       retries: 6
 
   worker:
-    <<: *service
+    <<: *app
     restart: unless-stopped
-    command: ["celery", "-A", "app.worker:celery_app", "worker", "--loglevel=INFO", "--concurrency=2"]
+    # One job at a time: the model server is the bottleneck.
+    command: ["celery", "-A", "app.worker:celery_app", "worker", "--loglevel=INFO", "--concurrency=1"]
     environment: *app-env
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
+    extra_hosts: *hosts
+    volumes:
+      - resume_files:/data/resumes
     depends_on:
       seeder:
         condition: service_completed_successfully
@@ -107,5 +121,6 @@ services:
       retries: 3
 
 volumes:
-  postgres_data:
+  app_postgres_data:
   redis_data:
+  resume_files:

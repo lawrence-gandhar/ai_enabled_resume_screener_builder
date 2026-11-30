@@ -1,0 +1,27 @@
+{% from "card/card.html" import card %}
+{% from "job_progress/job_progress.html" import job_progress %}
+{% from "cv_document/cv_document.html" import cv_document %}
+{% from "page_grid/page_grid.html" import page_stack, page_split %}
+<div id="cv-region"{% if polling %} hx-get="/cv/{{ cv.id }}/status" hx-trigger="every 3s" hx-swap="outerHTML"{% endif %}>
+{% if polling %}
+  {{ job_progress("Writing the CV. This can take several minutes.", 0, 0) }}
+{% else %}
+  <div class="d-flex gap-2 mb-3">
+    {% if cv.status == "ready" %}<a class="btn btn-primary ui-button" href="/cv/{{ cv.id }}/pdf"><i class="las la-download"></i>Download PDF</a>{% endif %}
+    <button type="button" class="btn btn-light ui-button" hx-post="/requirements/{{ requirement.id }}/cv/{{ resume.id }}" hx-disabled-elt="this"><i class="las la-redo"></i>Generate again</button>
+  </div>
+  {% if failure %}<div class="alert alert-danger" role="alert">{{ failure }}</div>
+  {% else %}
+  {% call page_split() %}
+    {% call card() %}<div class="p-4">{{ cv_document(resume.display_name, resume.candidate_email, cv.content) }}</div>{% endcall %}
+    {% call page_stack() %}
+      {% call card("Before you send it") %}<p class="p-3 mb-0">Check the summary against the original resume. It is written by the model and cannot be fully verified.</p>{% endcall %}
+      {% call card("Removed") %}
+        {% if cv.removed %}<ul class="p-3 ps-5 mb-0">{% for item in cv.removed %}<li>{{ item }}</li>{% endfor %}</ul>
+        {% else %}<p class="p-3 mb-0">Nothing was removed.</p>{% endif %}
+      {% endcall %}
+    {% endcall %}
+  {% endcall %}
+  {% endif %}
+{% endif %}
+</div>

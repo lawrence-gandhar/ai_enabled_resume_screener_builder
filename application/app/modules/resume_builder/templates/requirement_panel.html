@@ -1,0 +1,13 @@
+{% from "form_field/form_field.html" import form_field %}
+{% from "form_actions/form_actions.html" import form_actions %}
+<form method="post" novalidate hx-post="/requirements{% if requirement_id %}/{{ requirement_id }}{% endif %}" hx-target="#panel-body">
+  <h2 class="h4">{{ "Edit requirement" if requirement_id else "Add requirement" }}</h2>
+  {% if errors %}<div class="alert alert-danger" role="alert">Fix the highlighted fields.</div>{% endif %}
+  {% for field in fields %}{{ form_field(field) }}{% endfor %}
+  {% call form_actions() %}<button type="submit" class="btn btn-primary ui-button">{{ "Save changes" if requirement_id else "Save requirement" }}</button>{% endcall %}
+  {% if requirement_id %}
+  <div class="ui-form-actions__danger">
+    <button type="button" class="btn btn-link-danger ui-button" hx-post="/requirements/{{ requirement_id }}/delete" hx-confirm="Delete {{ name }}, its matches and CVs? This cannot be undone."><i class="las la-trash"></i>Delete requirement</button>
+  </div>
+  {% endif %}
+</form>

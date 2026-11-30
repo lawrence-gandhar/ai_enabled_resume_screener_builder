@@ -1,0 +1,11 @@
+{% extends "layout/layout.html" %}
+{% from "page_header/page_header.html" import page_header %}
+{% from "search/search.html" import search %}
+{% from "file_upload/file_upload.html" import file_upload %}
+{% block content %}
+{% call page_header("Resumes", "Upload PDF resumes. Each one is read and indexed in the background.") %}
+  {% if total %}{{ search("/resumes", query, "Search by name, email or file", "Search resumes") }}{% endif %}
+{% endcall %}
+{{ file_upload("/resumes", "#resumes-region", "PDF files up to " ~ max_mb ~ " MB each, 20 at a time.") }}
+{% include "resumes_region.html" %}
+{% endblock %}

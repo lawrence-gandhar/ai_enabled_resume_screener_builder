@@ -225,6 +225,7 @@ __marimo__/
 # Project
 .env.*
 !.env.example
-services/*/app/vendor/*
-!services/*/app/vendor/.gitkeep
+application/app/vendor/*
+!application/app/vendor/.gitkeep
 .code-review-graph/
+backups/

@@ -1,0 +1,21 @@
+# Architecture
+
+Decided 2026-11-30: one system, one web application, divided into modules. This replaces the earlier "separate services" approach.
+
+```
+Browser ─→ web (one sign-in, menu, dashboard, audit)
+             ├── module: Data Management
+             └── module: Resume Builder ──jobs──→ worker ──→ Ollama
+           PostgreSQL with pgvector, Redis, uploaded files
+```
+
+## Module rules
+
+- A module lives in `application/app/modules/<name>/` and is added through its `build` function, which returns the contract in `application/app/module.py`: menu links, pages, audit names and its dashboard section.
+- A module never imports another module. A test enforces this.
+- A module owns its tables. If one module needs another's data, it goes through an interface defined for that purpose.
+- Shared behaviour lives in `shared/service_kit`; shared screens and components in `shared/ui_kit`.
+
+## Trade-off
+
+One deployment is simpler to run and change. A crash or release affects every module.

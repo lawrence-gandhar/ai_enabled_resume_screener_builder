@@ -10,3 +10,8 @@ def component_stylesheets() -> list[str]:
     """Paths below /static, shared variables first, then one file per component."""
     components = sorted(path.relative_to(COMPONENT_DIR).as_posix() for path in COMPONENT_DIR.glob("*/*.css"))
     return ["tokens/tokens.css", *(f"components/{path}" for path in components)]
+
+
+def component_scripts() -> list[str]:
+    """Paths below /static, one per component that needs behaviour."""
+    return sorted(f"components/{path.relative_to(COMPONENT_DIR).as_posix()}" for path in COMPONENT_DIR.glob("*/*.js"))

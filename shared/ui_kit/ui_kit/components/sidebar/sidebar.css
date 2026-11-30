@@ -6,3 +6,4 @@
 .ui-sidebar__link .las { font-size: 1.3rem; }
 .ui-layout .ui-sidebar__link:hover { background: #1d3062; color: #fff; }
 .ui-layout .ui-sidebar__link--active { background: #26407f; color: #fff; }
+.ui-sidebar__group { margin: 1.1rem 0 0.3rem; padding: 0 0.7rem; color: #8493bd; font-size: 0.75rem; font-weight: 600; }
