@@ -1,0 +1,24 @@
+{% extends "layout/layout.html" %}
+{% from "page_header/page_header.html" import page_header %}
+{% from "button/button.html" import button %}
+{% from "card/card.html" import card %}
+{% from "table/table.html" import table %}
+{% from "empty_state/empty_state.html" import empty_state %}
+{% from "search/search.html" import search %}
+{% block content %}
+{% call page_header("Connections", "Databases this service can read from.") %}
+  {% if total %}
+  {{ search("/connections", query, "Search by name, host or database", "Search connections") }}
+  {% endif %}
+  {{ button("Add connection", "la-plus", get="/connections/new") }}
+{% endcall %}
+{% if total %}
+  {{ table(table_data) }}
+{% else %}
+  {% call card() %}
+    {% call empty_state("No connections yet", "la-plug", "Add a database to start choosing the tables and columns to read.") %}
+      {{ button("Add connection", "la-plus", get="/connections/new") }}
+    {% endcall %}
+  {% endcall %}
+{% endif %}
+{% endblock %}

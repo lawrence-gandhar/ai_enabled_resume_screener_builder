@@ -15,6 +15,7 @@ class ErrorCode(StrEnum):
     PERMISSION_DENIED = "permission_denied"
     TOO_MANY_ATTEMPTS = "too_many_attempts"
     REQUEST_REJECTED = "request_rejected"
+    NOT_FOUND = "not_found"
     INTERNAL = "internal_error"
 
 

@@ -1,5 +1,6 @@
 """Application factory: the one place implementations are chosen and wired together."""
 
+import base64
 from pathlib import Path
 
 from litestar import Litestar
@@ -12,7 +13,9 @@ from litestar.stores.redis import RedisStore
 from litestar.template import TemplateConfig
 from redis.asyncio import Redis
 from sqlalchemy import text
+from sqlalchemy.engine import make_url
 
+from app.audit.controller import audit_log
 from app.audit.repository import SqlAuditRepository
 from app.audit.service import AuditService
 from app.auth.controller import log_in, log_out, show_login
@@ -21,11 +24,18 @@ from app.auth.limiter import LoginLimiter, RedisLoginLimiter
 from app.auth.service import EnvAdminAuthenticator
 from app.auth.session import RotatingSessionConfig
 from app.config import Settings, load_settings
+from app.connections.adapters.base import DatabaseAdapter
+from app.connections.adapters.postgresql import PostgresAdapter
+from app.connections.controller import ConnectionController
+from app.connections.repository import SqlConnectionRepository
+from app.connections.service import ConnectionService
+from app.connections.target import Resolver, TargetGuard, system_resolver
+from app.dashboard import dashboard
 from app.db import create_engine_and_sessions
 from app.errors import exception_handlers
 from app.health import health
-from app.home import home
 from app.logs import RequestIdMiddleware, configure_logging
+from app.security.crypto import AesGcmCipher
 from app.security.permissions import AdminOnlyChecker
 from ui_kit import COMPONENT_DIR, TEMPLATE_DIR, TOKEN_DIR, component_stylesheets
 
@@ -61,6 +71,8 @@ def create_app(
     stores: dict | None = None,
     limiter: LoginLimiter | None = None,
     health_checks: dict | None = None,
+    adapters: dict[str, DatabaseAdapter] | None = None,
+    resolve: Resolver = system_resolver,
 ) -> Litestar:
     engine, sessions = create_engine_and_sessions(settings.database_url.get_secret_value())
     redis = Redis.from_url(settings.redis_url.get_secret_value())
@@ -77,17 +89,30 @@ def create_app(
         await redis.aclose()
 
     session_config = RotatingSessionConfig(max_age=SESSION_SECONDS, secure=settings.cookie_secure, samesite="lax")
+    audit = AuditService(SqlAuditRepository(sessions))
+    own_database = make_url(settings.database_url.get_secret_value())
+    allowed = [host.strip() for host in settings.allowed_db_hosts.split(",") if host.strip()]
+    key_id = settings.encryption_key_id
+    connections = ConnectionService(
+        SqlConnectionRepository(sessions),
+        AesGcmCipher({key_id: base64.b64decode(settings.encryption_key.get_secret_value())}, key_id),
+        adapters or {"postgresql": PostgresAdapter(settings.db_connect_timeout)},
+        audit,
+        TargetGuard(own_database.host, own_database.port or 5432, allowed, resolve),
+    )
     state = State({
+        "connections": connections,
         "authenticator": EnvAdminAuthenticator(settings.admin_username, settings.admin_password.get_secret_value()),
         "permissions": AdminOnlyChecker(),
         "limiter": limiter or RedisLoginLimiter(redis),
-        "audit": AuditService(SqlAuditRepository(sessions)),
+        "audit": audit,
         "session_config": session_config,
         "health_checks": health_checks if health_checks is not None
         else {"database": check_database, "redis": check_redis},
     })
     return Litestar(
-        route_handlers=[show_login, log_in, log_out, home, health, *_static_routes()],
+        route_handlers=[show_login, log_in, log_out, dashboard, ConnectionController, audit_log, health,
+                        *_static_routes()],
         state=state,
         stores=stores or {"sessions": RedisStore(redis, namespace="sessions", handle_client_shutdown=False)},
         middleware=[RequestIdMiddleware(), session_config.middleware],

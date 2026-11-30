@@ -1,0 +1,4 @@
+{% from "table/table.html" import table %}
+{% from "toast/toast.html" import toast %}
+{{ table(table_data) }}
+<div hx-swap-oob="beforeend:#toasts">{{ toast(message, tone) }}</div>

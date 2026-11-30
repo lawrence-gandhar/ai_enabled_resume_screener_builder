@@ -4,11 +4,14 @@ import pytest
 from jinja2 import Environment, FileSystemLoader
 
 from ui_kit import (
-    COMPONENT_DIR, TEMPLATE_DIR, Column, Field, NavItem, Page, Table, Tile, component_stylesheets,
+    COMPONENT_DIR, TEMPLATE_DIR, Action, Actions, Badge, Column, Field, NavItem, Page, Stacked, Step, Table, Tile,
+    component_stylesheets,
 )
 
 NAMES = ["layout", "sidebar", "topbar", "table", "pagination", "offcanvas", "tile", "modal",
-         "form_field", "toast", "empty_state", "auth_card"]
+         "form_field", "toast", "empty_state", "auth_card",
+         "button", "badge", "card", "page_header", "connection_route",
+         "form_section", "form_actions", "search", "page_grid"]
 
 
 def render(source: str, **data) -> str:
@@ -72,3 +75,24 @@ def test_layout_links_each_stylesheet_and_nothing_external():
         assert f'href="/static/{sheet}"' in html
     assert len(component_stylesheets()) == len(NAMES) + 1  # plus tokens
     assert not re.search(r'(href|src)="(https?:)?//', html)
+
+
+def test_table_renders_badges_two_line_cells_and_actions():
+    row = {"name": Stacked("HR", "db:5432"), "state": Badge("Healthy", "success"),
+           "do": Actions([Action("Edit", "la-pen", get="/c/1/edit"), Action("Test", "la-bolt", post="/c/1/test")])}
+    table = Table("t", [Column("name", "Name"), Column("state", "Status"), Column("do", "")], [row])
+    html = render(use("table") + "{{ table(data) }}", data=table)
+    assert "db:5432" in html and "ui-badge--success" in html
+    assert 'hx-get="/c/1/edit"' in html and 'hx-post="/c/1/test"' in html and 'aria-label="Edit"' in html
+
+
+def test_select_and_error_in_form_field():
+    field = Field("tls", "Encryption", "select", "b", options=(("a", "A"), ("b", "B")), error="Pick one")
+    html = render(use("form_field") + "{{ form_field(f) }}", f=field)
+    assert 'value="b" selected' in html and "Pick one" in html and "is-invalid" in html
+
+
+def test_route_marks_each_step():
+    steps = [Step("network", "Network", "passed"), Step("login", "Login", "failed")]
+    html = render(use("connection_route") + '{{ connection_route("Resume screener", "db:5432", steps, "No") }}', steps=steps)
+    assert 'data-step="login" data-state="failed"' in html and "db:5432" in html

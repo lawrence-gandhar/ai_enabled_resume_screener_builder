@@ -49,3 +49,46 @@ class Field:
     value: str = ""
     required: bool = False
     autocomplete: str = "off"
+    placeholder: str = ""
+    help: str = ""
+    error: str = ""
+    options: Sequence[tuple[str, str]] = ()
+
+
+@dataclass(frozen=True)
+class Badge:
+    label: str
+    tone: str = "neutral"  # neutral, success, danger, warning
+    kind: str = "badge"
+
+
+@dataclass(frozen=True)
+class Stacked:
+    """A main value with a quieter line under it."""
+
+    primary: str
+    secondary: str = ""
+    kind: str = "stacked"
+
+
+@dataclass(frozen=True)
+class Action:
+    label: str
+    icon: str
+    get: str = ""  # opens the side panel
+    post: str = ""  # runs and refreshes the page region named by target
+    target: str = ""
+    values: Mapping[str, str] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class Actions:
+    items: Sequence[Action]
+    kind: str = "actions"
+
+
+@dataclass(frozen=True)
+class Step:
+    key: str
+    label: str
+    state: str = "waiting"  # waiting, passed, failed

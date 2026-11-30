@@ -1,0 +1,23 @@
+{% from "connection_route/connection_route.html" import connection_route %}
+{% from "form_field/form_field.html" import form_field %}
+{% from "form_section/form_section.html" import form_section %}
+{% from "form_actions/form_actions.html" import form_actions %}
+<form method="post" novalidate
+      hx-post="/connections{% if connection_id %}/{{ connection_id }}{% endif %}" hx-target="#panel-body">
+  <h2 class="h4">{{ title }}</h2>
+  {% if errors %}<div class="alert alert-danger" role="alert">Fix the highlighted fields.{% if not errors.password %} Enter the password again if you typed one.{% endif %}</div>{% endif %}
+  <div id="route" class="ui-route-pin">{{ connection_route("Resume screener", destination, steps) }}</div>
+  <input type="hidden" name="connection_id" value="{{ connection_id }}">
+  {% for heading, fields in sections %}
+    {% call form_section(heading) %}{% for field in fields %}{{ form_field(field) }}{% endfor %}{% endcall %}
+  {% endfor %}
+  {% call form_actions() %}
+    <button type="button" class="btn btn-light ui-button" hx-post="/connections/test" hx-target="#route" hx-disabled-elt="this"><i class="las la-bolt"></i>Test connection</button>
+    <button type="submit" class="btn btn-primary ui-button">{{ "Save changes" if connection_id else "Save connection" }}</button>
+  {% endcall %}
+  {% if connection_id %}
+  <div class="ui-form-actions__danger">
+    <button type="button" class="btn btn-link-danger ui-button" hx-post="/connections/{{ connection_id }}/delete" hx-confirm="Delete {{ name }}? This cannot be undone."><i class="las la-trash"></i>Delete connection</button>
+  </div>
+  {% endif %}
+</form>

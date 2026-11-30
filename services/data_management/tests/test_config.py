@@ -15,7 +15,6 @@ def test_valid_values_load(settings_values):
     ("field", "value"),
     [
         ("admin_username", ""),
-        ("admin_password", "short-pass1"),
         ("admin_password", "change-me-please-now"),
         ("secret_key", "x" * 31),
         ("secret_key", "change-me" + "x" * 40),
@@ -31,6 +30,11 @@ def test_unsafe_value_is_rejected_without_echoing_it(settings_values, field, val
     assert field in str(error.value)
     if value:
         assert value not in str(error.value)
+
+
+def test_admin_password_has_no_minimum_length(settings_values):
+    settings_values["admin_password"] = "abc"
+    assert load_settings(**settings_values).admin_password.get_secret_value() == "abc"
 
 
 def test_missing_value_is_rejected(settings_values, monkeypatch):

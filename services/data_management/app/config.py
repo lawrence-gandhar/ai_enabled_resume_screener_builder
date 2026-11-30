@@ -3,7 +3,7 @@
 import base64
 import binascii
 
-from pydantic import SecretStr, ValidationError, field_validator
+from pydantic import Field, SecretStr, ValidationError, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 PLACEHOLDER = "change-me"
@@ -25,24 +25,19 @@ class Settings(BaseSettings):
     database_url: SecretStr
     redis_url: SecretStr
     cookie_secure: bool = True
+    db_connect_timeout: int = Field(10, ge=1, le=120)
+    # Comma separated. Empty allows any host except the service's own database.
+    allowed_db_hosts: str = ""
 
-    @field_validator("*")
+    @field_validator("environment", "admin_username", "admin_password", "secret_key", "encryption_key",
+                     "encryption_key_id", "database_url", "redis_url")
     @classmethod
     def _present_and_not_example(cls, value):
-        if isinstance(value, bool):
-            return value
         text = value.get_secret_value() if isinstance(value, SecretStr) else value
         if not text.strip():
             raise ValueError("must not be empty")
         if PLACEHOLDER in text:
             raise ValueError("still set to the example value")
-        return value
-
-    @field_validator("admin_password")
-    @classmethod
-    def _password_length(cls, value: SecretStr) -> SecretStr:
-        if len(value.get_secret_value()) < 12:
-            raise ValueError("must be at least 12 characters")
         return value
 
     @field_validator("secret_key")

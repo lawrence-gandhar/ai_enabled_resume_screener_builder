@@ -1,7 +1,7 @@
 # Data Management: Module Design
 
 Date: 2026-11-30
-Status: Approved 2026-11-30. Screen layouts (7.13) still to be designed.
+Status: Approved 2026-11-30. Steps 1 and 2 are built; later screens (7.13) are still to be designed.
 Source: `system_designs/resume_builder.drawio`
 Data flow: `system_designs/data_management/data_flow.drawio`
 
@@ -162,9 +162,18 @@ Connection, schema version, selection, saved query, pipeline, run, result batch,
 
 ### 7.13 Web screens
 
-**Layouts are not designed yet.** They must be designed and approved before implementation planning.
+Layouts for steps 1 and 2 were delegated by the product owner and built on 2026-11-30:
 
-Screens needed **(proposed)**: connection list; add and edit connection with a test button; schema browser with table and column selection; query list and query builder with preview; pipeline list and editor; run history, run detail and results; audit trail.
+| Screen | Layout |
+|---|---|
+| Login | Product summary and connection path on the left, form on the right |
+| Frame | Navigation rail (Dashboard, Connections, Audit log), top bar, page heading with its main action |
+| Dashboard (first page after login) | Read only; connections are added and changed on the Connections screen. Four counts, connections needing attention, recent activity, service health |
+| Connections | Search, table with status and row actions (test, edit, enable or disable) |
+| Add and edit connection | Side panel: connection path showing where a test stops, then General, Server, Login and Security |
+| Audit log | Paged table |
+
+Screens still to be designed: schema browser and selection, query builder with preview, pipeline list and editor, run history, run detail and results.
 
 Rules **(proposed)**:
 - Desktop only, designed for widths of 1280 px and above. No mobile layouts.

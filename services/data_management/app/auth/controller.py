@@ -7,6 +7,7 @@ from litestar.response import Redirect, Template
 
 from app.auth.guards import LOGIN_PATH
 from app.auth.session import rotate_session
+from app.connections.presenter import route_steps
 from app.web import page
 from ui_kit import Field
 
@@ -16,11 +17,14 @@ def _login_page(request: Request, username: str = "", error: str = "", status_co
         Field("username", "Username", value=username, required=True, autocomplete="username"),
         Field("password", "Password", "password", required=True, autocomplete="current-password"),
     ]
-    return page(request, "login.html", status_code, title="Log in", fields=fields, error=error)
+    return page(request, "login.html", status_code, title="Log in", fields=fields, error=error,
+                steps=route_steps("verify-full"))
 
 
 @get(LOGIN_PATH)
-async def show_login(request: Request) -> Template:
+async def show_login(request: Request) -> Template | Redirect:
+    if request.app.state.authenticator.actor_for(request.session.get("user")):
+        return Redirect("/", status_code=303)
     return _login_page(request)
 
 

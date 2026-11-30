@@ -1,8 +1,13 @@
-{% macro auth_card(title) %}
-<main class="ui-auth">
-  <section class="ui-auth__card">
-    <h1 class="ui-auth__title"><i class="las la-database"></i> {{ title }}</h1>
-    {{ caller() }}
-  </section>
-</main>
+{% from "connection_route/connection_route.html" import connection_route %}
+{% macro auth_card(title, product, promise, steps) %}
+<div class="ui-auth">
+  <aside class="ui-auth__story">
+    <div class="ui-auth__product"><i class="las la-database"></i>{{ product }}</div>
+    <p class="ui-auth__promise">{{ promise }}</p>
+    {{ connection_route("Resume screener", "Your database", steps, "Passwords are encrypted before they are stored.") }}
+  </aside>
+  <main class="ui-auth__main">
+    <section class="ui-auth__card"><h1 class="ui-auth__title">{{ title }}</h1>{{ caller() }}</section>
+  </main>
+</div>
 {% endmacro %}

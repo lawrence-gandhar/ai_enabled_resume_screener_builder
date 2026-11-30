@@ -1,7 +1,7 @@
 name: resume-screener
 
 x-database-url: &database-url
-  DATABASE_URL: postgresql+psycopg://data_management:${POSTGRES_PASSWORD:?set in .env}@postgres:5432/data_management
+  DATABASE_URL: postgresql+psycopg://postgres:${POSTGRES_PASSWORD:?set in .env}@postgres:5432/data_management
 
 x-app-env: &app-env
   <<: *database-url
@@ -13,6 +13,8 @@ x-app-env: &app-env
   ENCRYPTION_KEY: ${ENCRYPTION_KEY:?set in .env}
   ENCRYPTION_KEY_ID: ${ENCRYPTION_KEY_ID:?set in .env}
   COOKIE_SECURE: ${COOKIE_SECURE:-true}
+  ALLOWED_DB_HOSTS: ${ALLOWED_DB_HOSTS:-}
+  DB_CONNECT_TIMEOUT: ${DB_CONNECT_TIMEOUT:-10}
 
 x-service: &service
   image: resume-screener/data-management:dev
@@ -25,14 +27,14 @@ services:
     image: postgres:16-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_USER: data_management
+      POSTGRES_USER: postgres
       POSTGRES_DB: data_management
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set in .env}
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
       # TCP check: the temporary server used during first start does not listen on TCP.
-      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "data_management", "-d", "data_management"]
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "data_management"]
       interval: 5s
       retries: 20
 
@@ -69,6 +71,9 @@ services:
     <<: *service
     restart: unless-stopped
     environment: *app-env
+    # Lets a connection reach a database running on this computer.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     ports:
       - "${WEB_BIND:-127.0.0.1}:${WEB_PORT:-8000}:8000"
     depends_on:
@@ -86,6 +91,8 @@ services:
     restart: unless-stopped
     command: ["celery", "-A", "app.worker:celery_app", "worker", "--loglevel=INFO", "--concurrency=2"]
     environment: *app-env
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     depends_on:
       seeder:
         condition: service_completed_successfully

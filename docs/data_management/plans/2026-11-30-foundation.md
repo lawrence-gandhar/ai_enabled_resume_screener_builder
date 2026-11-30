@@ -38,7 +38,7 @@
 **Files:** `services/data_management/pyproject.toml`, `app/config.py`; test `tests/test_config.py`
 **Produces:** `Settings(environment, admin_username, admin_password: SecretStr, secret_key: SecretStr, encryption_key: SecretStr, encryption_key_id, database_url, redis_url, cookie_secure)`; `load_settings(**overrides) -> Settings` raising `ConfigError` naming fields, never values.
 
-- [x] Tests: missing value, `change-me` value, password under 12 characters, secret key under 32 characters, encryption key not base64 of 32 bytes are rejected; valid values load; error text excludes the values.
+- [x] Tests: missing value, `change-me` value, secret key under 32 characters, encryption key not base64 of 32 bytes are rejected; valid values load; error text excludes the values.
 - [x] Run (fail), implement, run (pass).
 
 ### Task 2: Errors and logging
@@ -88,6 +88,9 @@ Rulings:
 - Added an `auth_card` component so the login page has no page-specific styling.
 - Login and status pages were built without an approved layout, using only shared components.
 - SQL Server, MySQL and Oracle drivers will be added to the image with their adapters (delivery step 6).
+
+Changes after execution:
+- The 12-character minimum for the admin password was removed at the product owner's request.
 
 Open items:
 - Browser errors such as a failed CSRF check show JSON, not a page.

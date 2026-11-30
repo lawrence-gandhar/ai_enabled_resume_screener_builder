@@ -11,7 +11,6 @@ GENERATORS = {
     "ADMIN_PASSWORD": lambda: secrets.token_urlsafe(18),
     "SECRET_KEY": lambda: secrets.token_urlsafe(48),
     "ENCRYPTION_KEY": lambda: base64.b64encode(secrets.token_bytes(32)).decode(),
-    "POSTGRES_PASSWORD": lambda: secrets.token_urlsafe(24),
     "REDIS_PASSWORD": lambda: secrets.token_urlsafe(24),
 }
 

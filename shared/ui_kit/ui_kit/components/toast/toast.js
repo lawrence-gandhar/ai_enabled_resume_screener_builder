@@ -1,5 +1,19 @@
-// Shows toasts added to the page, including those swapped in by HTMX.
+// Shows toasts present on load or swapped in by HTMX, and reports failed requests.
 (() => {
-  const show = (root) => root.querySelectorAll(".ui-toast:not(.show)").forEach((el) => bootstrap.Toast.getOrCreateInstance(el).show());
-  document.addEventListener("htmx:afterSettle", () => show(document));
+  const show = () => document.querySelectorAll(".ui-toast:not(.show)").forEach((el) => bootstrap.Toast.getOrCreateInstance(el).show());
+  const fail = (message) => {
+    const el = document.createElement("div");
+    el.className = "toast ui-toast ui-toast--danger";
+    el.setAttribute("role", "alert");
+    const body = document.createElement("div");
+    body.className = "toast-body";
+    body.textContent = message;
+    el.append(body);
+    document.getElementById("toasts").append(el);
+    show();
+  };
+  document.addEventListener("htmx:afterSettle", show);
+  document.addEventListener("htmx:responseError", () => fail("That did not work. Reload the page and try again."));
+  document.addEventListener("htmx:sendError", () => fail("The server cannot be reached."));
+  show();
 })();

@@ -22,3 +22,9 @@ class AuditService:
                 detail=redact(detail) if detail else None,
             )
         )
+
+    async def recent(self, limit: int, offset: int = 0) -> list[AuditEvent]:
+        return await self._repository.recent(limit, offset)
+
+    async def count(self) -> int:
+        return await self._repository.count()

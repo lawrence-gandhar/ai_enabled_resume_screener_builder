@@ -2,12 +2,12 @@
 {% from "auth_card/auth_card.html" import auth_card %}
 {% from "form_field/form_field.html" import form_field %}
 {% block shell %}
-{% call auth_card("Data Management") %}
+{% call auth_card("Log in", "Data Management", "Connect your databases once. Choose exactly what gets read.", steps) %}
   {% if error %}<div class="alert alert-danger" role="alert">{{ error }}</div>{% endif %}
   <form method="post" action="/login">
     <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
     {% for field in fields %}{{ form_field(field) }}{% endfor %}
-    <button class="btn btn-primary w-100" type="submit"><i class="las la-sign-in-alt"></i> Log in</button>
+    <button class="btn btn-primary w-100 ui-button" type="submit">Log in</button>
   </form>
 {% endcall %}
 {% endblock %}

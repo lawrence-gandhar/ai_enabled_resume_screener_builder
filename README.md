@@ -1,12 +1,13 @@
 # ai_enabled_resume_screener_builder
 
-Services run in Docker. So far there is one: **Data Management** (foundation only: admin
-login, status page, audit, shared UI components). Connecting to databases is not built yet.
+Services run in Docker. So far there is one: **Data Management**: admin login, dashboard,
+PostgreSQL connections with encrypted passwords and testing, and an audit log. Choosing
+tables, building queries and pipelines are not built yet.
 
 ## Run
 
 ```bash
-python3 scripts/init_env.py      # once: creates .env with random secrets
+python3 scripts/init_env.py      # once: creates .env (random secrets; PostgreSQL is postgres / 1234)
 docker compose up -d --build
 ```
 
@@ -16,6 +17,15 @@ Open http://localhost:8000 and log in with `ADMIN_USERNAME` and `ADMIN_PASSWORD`
 - `docker compose down -v` also deletes the data.
 - Changing `POSTGRES_PASSWORD` after the first start does not change the stored database password.
 - Back up `ENCRYPTION_KEY` separately from the database.
+
+## Add a database connection
+
+Open **Connections**, choose **Add connection**, fill in the form, **Test connection**, then save.
+
+- For a database on this computer use the host `host.docker.internal`. It must accept
+  connections from Docker, not only from `127.0.0.1`.
+- Encryption is verified by default. Choose another setting for a server without TLS.
+- Use a database account that can only read.
 
 ## Test
 

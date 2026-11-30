@@ -3,7 +3,8 @@ import os
 from alembic import context
 from sqlalchemy import create_engine
 
-from app.audit import models  # noqa: F401  registers tables
+from app.audit import models as audit_models  # noqa: F401  registers tables
+from app.connections import models as connection_models  # noqa: F401
 from app.db import Base
 
 # psycopg 3 serves both the async application and this synchronous run.
