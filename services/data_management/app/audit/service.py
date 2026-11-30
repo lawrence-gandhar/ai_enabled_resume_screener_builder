@@ -1,0 +1,24 @@
+from app.audit.models import AuditEvent
+from app.audit.repository import AuditRepository
+from app.logs import redact, request_id_var
+
+
+def _fit(column: str, value: str) -> str:
+    return value[: AuditEvent.__table__.c[column].type.length]
+
+
+class AuditService:
+    def __init__(self, repository: AuditRepository) -> None:
+        self._repository = repository
+
+    async def record(
+        self, actor: str, action: str, target: str, outcome: str, detail: dict | None = None
+    ) -> None:
+        values = {"actor": actor, "action": action, "target": target, "outcome": outcome,
+                  "request_id": request_id_var.get()}
+        await self._repository.add(
+            AuditEvent(
+                **{name: _fit(name, value) for name, value in values.items()},
+                detail=redact(detail) if detail else None,
+            )
+        )

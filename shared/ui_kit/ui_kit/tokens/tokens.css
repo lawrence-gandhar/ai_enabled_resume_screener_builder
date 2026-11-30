@@ -1,0 +1,16 @@
+:root {
+  --ui-bg: #f4f6f9;
+  --ui-surface: #ffffff;
+  --ui-border: #dde2e8;
+  --ui-text: #1f2937;
+  --ui-muted: #6b7280;
+  --ui-accent: #1d4ed8;
+  --ui-success: #15803d;
+  --ui-danger: #b91c1c;
+  --ui-sidebar-bg: #111827;
+  --ui-sidebar-text: #d1d5db;
+  --ui-space: 1rem;
+  --ui-radius: 0.5rem;
+  --ui-sidebar-width: 15rem;
+  --ui-min-width: 1280px;
+}

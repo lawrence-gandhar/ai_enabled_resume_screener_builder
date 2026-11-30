@@ -1,0 +1,4 @@
+/* Desktop only: narrower windows scroll instead of reflowing. */
+.ui-layout { display: flex; min-width: var(--ui-min-width); min-height: 100vh; margin: 0; background: var(--ui-bg); color: var(--ui-text); }
+.ui-layout__body { display: flex; flex: 1; flex-direction: column; }
+.ui-layout__content { padding: calc(var(--ui-space) * 1.5); }

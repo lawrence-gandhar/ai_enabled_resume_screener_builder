@@ -1,0 +1,3 @@
+.ui-topbar { display: flex; align-items: center; justify-content: space-between; padding: var(--ui-space) calc(var(--ui-space) * 1.5); background: var(--ui-surface); border-bottom: 1px solid var(--ui-border); }
+.ui-topbar__title { margin: 0; font-size: 1.25rem; }
+.ui-topbar__user { display: flex; align-items: center; gap: var(--ui-space); margin: 0; }

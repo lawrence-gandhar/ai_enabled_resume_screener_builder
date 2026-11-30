@@ -1,0 +1,17 @@
+{% from "empty_state/empty_state.html" import empty_state %}
+{% macro table(data) %}
+<div class="ui-table" id="{{ data.id }}">
+  {% if data.rows %}
+  <table class="table table-hover mb-0">
+    <thead><tr>{% for column in data.columns %}<th scope="col">{{ column.label }}</th>{% endfor %}</tr></thead>
+    <tbody>
+      {% for row in data.rows %}
+      <tr>{% for column in data.columns %}<td>{{ row[column.key] }}</td>{% endfor %}</tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  {{ empty_state(data.empty_message) }}
+  {% endif %}
+</div>
+{% endmacro %}

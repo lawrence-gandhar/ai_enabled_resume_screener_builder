@@ -1,0 +1,9 @@
+{% macro sidebar(items) %}
+<nav class="ui-sidebar" aria-label="Main">
+  <div class="ui-sidebar__brand"><i class="las la-database"></i> Data Management</div>
+  {% for item in items %}
+  <a class="ui-sidebar__link{% if item.active %} ui-sidebar__link--active{% endif %}" href="{{ item.href }}"
+     {% if item.active %}aria-current="page"{% endif %}><i class="las {{ item.icon }}"></i> {{ item.label }}</a>
+  {% endfor %}
+</nav>
+{% endmacro %}

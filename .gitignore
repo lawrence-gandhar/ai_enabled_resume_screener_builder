@@ -221,3 +221,10 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Project
+.env.*
+!.env.example
+services/*/app/vendor/*
+!services/*/app/vendor/.gitkeep
+.code-review-graph/

@@ -1,0 +1,2 @@
+.ui-toast { border-left: 0.25rem solid var(--ui-success); }
+.ui-toast--danger { border-left-color: var(--ui-danger); }

@@ -1,0 +1,4 @@
+.ui-sidebar { width: var(--ui-sidebar-width); flex-shrink: 0; background: var(--ui-sidebar-bg); color: var(--ui-sidebar-text); }
+.ui-sidebar__brand { padding: var(--ui-space); font-weight: 600; color: #fff; }
+.ui-sidebar__link { display: block; padding: 0.6rem var(--ui-space); color: inherit; text-decoration: none; }
+.ui-sidebar__link:hover, .ui-sidebar__link--active { background: var(--ui-accent); color: #fff; }

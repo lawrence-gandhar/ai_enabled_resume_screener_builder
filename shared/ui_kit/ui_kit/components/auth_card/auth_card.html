@@ -1,0 +1,8 @@
+{% macro auth_card(title) %}
+<main class="ui-auth">
+  <section class="ui-auth__card">
+    <h1 class="ui-auth__title"><i class="las la-database"></i> {{ title }}</h1>
+    {{ caller() }}
+  </section>
+</main>
+{% endmacro %}

@@ -1,0 +1,12 @@
+{% macro topbar(title, actor_name, csrf_token) %}
+<header class="ui-topbar">
+  <h1 class="ui-topbar__title">{{ title }}</h1>
+  {% if actor_name %}
+  <form class="ui-topbar__user" method="post" action="/logout">
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+    <span><i class="las la-user"></i> {{ actor_name }}</span>
+    <button class="btn btn-sm btn-outline-secondary" type="submit"><i class="las la-sign-out-alt"></i> Log out</button>
+  </form>
+  {% endif %}
+</header>
+{% endmacro %}
