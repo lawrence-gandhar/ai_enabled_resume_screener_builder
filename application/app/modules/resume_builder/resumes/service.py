@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 import hashlib
-from pathlib import PurePosixPath
 
 from ai_kit.errors import Rejected
+from ai_kit.files import FileStore, clean_filename
 from service_kit.audit.service import AuditService
 from service_kit.errors import AppError, ErrorCode
 from sqlalchemy.exc import IntegrityError
@@ -15,13 +15,7 @@ from app.modules.resume_builder.jobs import JobQueue, is_busy, submit
 from app.modules.resume_builder.models import Resume, new_id
 from app.modules.resume_builder.people.profile import ProfileBuilder
 from app.modules.resume_builder.repository import Repository
-from app.modules.resume_builder.resumes.files import FileStore
 from app.modules.resume_builder.resumes.vectors import VectorStore
-
-
-def clean_filename(name: str) -> str:
-    name = PurePosixPath(name.replace("\\", "/")).name
-    return "".join(c for c in name if c.isprintable())[:200] or "resume.pdf"
 
 
 class ResumeService:
@@ -48,7 +42,7 @@ class ResumeService:
         digest = hashlib.sha256(data).hexdigest()
         if await self._repository.find(Resume, Resume.sha256 == digest):
             raise Rejected("duplicate")
-        resume = Resume(id=new_id(), filename=clean_filename(filename), sha256=digest, size=len(data), status="new")
+        resume = Resume(id=new_id(), filename=clean_filename(filename, default="resume.pdf"), sha256=digest, size=len(data), status="new")
         self._files.save(resume.id, data)
         try:
             await self._repository.add(resume)

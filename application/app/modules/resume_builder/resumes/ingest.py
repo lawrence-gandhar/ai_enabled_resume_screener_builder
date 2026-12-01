@@ -2,8 +2,11 @@
 
 import asyncio
 
+from ai_kit.chunking import split
 from ai_kit.errors import Rejected
+from ai_kit.files import FileStore
 from ai_kit.llm.base import Embedder
+from ai_kit.pdf import extract_text
 
 from app.modules.resume_builder.settings import ResumeBuilderSettings as Settings
 from app.modules.resume_builder.jobs import guarded
@@ -13,9 +16,6 @@ from app.modules.resume_builder.people.profile import ProfileBuilder
 from app.modules.resume_builder.people.resolver import PersonResolver
 from app.modules.resume_builder.people.schema import Extraction
 from app.modules.resume_builder.repository import Repository
-from app.modules.resume_builder.resumes.chunking import split
-from app.modules.resume_builder.resumes.files import FileStore
-from app.modules.resume_builder.resumes.pdf import extract_text
 from app.modules.resume_builder.resumes.vectors import VectorStore
 
 

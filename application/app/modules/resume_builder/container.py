@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 
+from ai_kit.files import FileStore
 from ai_kit.llm.base import Embedder, LanguageModel
 from ai_kit.llm.ollama import ollama_client
 from service_kit.audit.service import AuditService
@@ -23,7 +24,6 @@ from app.modules.resume_builder.people.resolver import PersonResolver
 from app.modules.resume_builder.people.service import PeopleService
 from app.modules.resume_builder.repository import Repository
 from app.modules.resume_builder.requirements.service import RequirementService
-from app.modules.resume_builder.resumes.files import FileStore
 from app.modules.resume_builder.resumes.ingest import IngestJob
 from app.modules.resume_builder.resumes.service import ResumeService
 from app.modules.resume_builder.resumes.vectors import SqlVectorStore, VectorStore

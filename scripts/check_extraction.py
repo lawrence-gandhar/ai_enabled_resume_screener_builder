@@ -15,10 +15,10 @@ from pathlib import Path
 from ai_kit.errors import Rejected
 from ai_kit.llm.base import ModelError
 from ai_kit.llm.ollama import OllamaClient
+from ai_kit.pdf import extract_text
 
 from app.modules.resume_builder.errors import message
 from app.modules.resume_builder.people.extractor import Extractor
-from app.modules.resume_builder.resumes.pdf import extract_text
 from app.modules.resume_builder.settings import ResumeBuilderSettings
 
 ENV_FILE = Path(__file__).parent.parent / ".env"

@@ -1,5 +1,4 @@
 import ast
-
 from pathlib import Path
 
 PACKAGE = Path(__file__).parent.parent / "ai_kit"

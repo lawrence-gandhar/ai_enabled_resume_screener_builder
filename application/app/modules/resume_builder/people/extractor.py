@@ -1,11 +1,11 @@
 """Asks the model for every detail in a CV, a part at a time if it is long."""
 
+from ai_kit.chunking import split
 from ai_kit.llm.base import LanguageModel
 
 from app.modules.resume_builder.people.kinds import KINDS
 from app.modules.resume_builder.people.schema import Extraction, Section
 from app.modules.resume_builder.people.verify import verify
-from app.modules.resume_builder.resumes.chunking import split
 
 PROMPT = (
     "Read this resume and return every detail it states: contact details, headline, summary, all skills, "

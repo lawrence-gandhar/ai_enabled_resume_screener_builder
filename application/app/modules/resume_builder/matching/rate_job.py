@@ -2,6 +2,7 @@
 
 import logging
 
+from ai_kit.chunking import split
 from ai_kit.errors import Rejected
 from ai_kit.llm.base import ModelError
 
@@ -16,7 +17,6 @@ from app.modules.resume_builder.models import Requirement, Resume
 from app.modules.resume_builder.people.keys import criterion_key
 from app.modules.resume_builder.people.schema import Extraction
 from app.modules.resume_builder.repository import Repository
-from app.modules.resume_builder.resumes.chunking import split
 
 PART_OVERLAP = 200
 PENDING = ("queued", "processing")
