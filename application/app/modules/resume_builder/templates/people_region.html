@@ -1,0 +1,15 @@
+{% from "table/table.html" import table %}
+{% from "card/card.html" import card %}
+{% from "empty_state/empty_state.html" import empty_state %}
+{% from "toast/toast.html" import toast %}
+{% from "page_grid/page_grid.html" import page_stack %}
+<div id="people-region"{% if polling %} hx-get="/people/table?q={{ query | urlencode }}" hx-trigger="every 3s" hx-swap="outerHTML"{% endif %}>
+  {% call page_stack() %}
+    {% if uploads %}{% call card("Uploads in progress or failed") %}{{ table(uploads) }}{% endcall %}{% endif %}
+    {% if total %}{{ table(table_data) }}
+    {% else %}{% call card() %}{% call empty_state("No people yet", "la-file-upload", "Upload one or more PDF CVs above.") %}{% endcall %}{% endcall %}{% endif %}
+  {% endcall %}
+</div>
+{% if request.headers.get("hx-request") %}
+  {% for text, tone in messages %}<div hx-swap-oob="beforeend:#toasts">{{ toast(text, tone) }}</div>{% endfor %}
+{% endif %}

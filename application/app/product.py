@@ -21,7 +21,7 @@ def product(modules: list[Module]) -> Product:
         navigation=tuple(navigation),
         audit_actions=actions,
         login=LoginPage("Connect your data and find the strongest candidates, with the evidence for every score.",
-                        "Your data and resumes", "Best candidates",
+                        "Your data and CVs", "Best candidates",
                         "Database passwords are encrypted before they are stored.",
                         tuple(Step(key, label) for key, label in STEPS)),
     )

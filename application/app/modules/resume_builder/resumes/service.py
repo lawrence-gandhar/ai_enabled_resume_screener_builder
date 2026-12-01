@@ -66,19 +66,14 @@ class ResumeService:
         await submit(self._queue, self._repository, resume, "ingest")
         return await self.get(resume_id)
 
-    async def update_candidate(self, actor: str, resume_id: str, name: str, email: str) -> Resume:
+    async def original(self, actor: str, person_id: str, resume_id: str) -> tuple[str, bytes]:
+        """The uploaded file, only through the person it belongs to."""
         resume = await self.get(resume_id)
-        name, email = name.strip(), email.strip()
-        errors = {}
-        if len(name) > 150 or not name.isprintable():
-            errors["candidate_name"] = "Use 150 characters or fewer."
-        if len(email) > 200 or (email and ("@" not in email or " " in email)):
-            errors["candidate_email"] = "Enter a valid email address."
-        if errors:
-            raise Rejected(errors=errors)
-        await self._repository.change(Resume, resume_id, candidate_name=name, candidate_email=email)
-        await self._audit.record(actor, "resume.update", resume.filename, "success", {"resume_id": resume_id})
-        return await self.get(resume_id)
+        if resume.person_id != person_id:
+            raise AppError(ErrorCode.NOT_FOUND, "That CV no longer exists", 404)
+        data = self._files.read(resume_id)
+        await self._audit.record(actor, "resume.download", resume.filename, "success", {"resume_id": resume_id})
+        return resume.filename, data
 
     async def delete(self, actor: str, resume_id: str) -> Resume:
         resume = await self.get(resume_id)

@@ -53,13 +53,19 @@ def work(client, world):
 
 
 def upload(client, *files):
-    return post(client, "/resumes", files=[("files", (name, data, "application/pdf")) for name, data in files])
+    return post(client, "/people", files=[("files", (name, data, "application/pdf")) for name, data in files])
 
 
-def ready_resume(client, world) -> str:
-    upload(client, ("asha.pdf", pdf(*PYTHON_CV)))
+def stored(client, call, *args):
+    with client.portal() as portal:
+        return portal.call(call, *args)
+
+
+def ready_resume(client, world, *lines, filename="asha.pdf"):
+    upload(client, (filename, pdf(*(lines or PYTHON_CV))))
     work(client, world)
-    return re.search(r"/resumes/([0-9a-f]{32})/edit", client.get("/resumes").text).group(1)
+    resumes = stored(client, client.app.state.resume_builder.resumes.list)
+    return next(r for r in resumes if r.filename == filename)
 
 
 def new_requirement(client) -> str:
@@ -68,7 +74,8 @@ def new_requirement(client) -> str:
     return re.search(r"/requirements/([0-9a-f]{32})/matches", client.get("/requirements").text).group(1)
 
 
-@pytest.mark.parametrize("path", ["/", "/resumes", "/requirements", "/audit"])
+@pytest.mark.parametrize("path", ["/", "/people", "/people/table", "/people/x", "/people/x/files/y",
+                                  "/requirements", "/audit"])
 def test_pages_need_a_login(app_client, path):
     app_client.cookies.clear()
     assert app_client.get(path, follow_redirects=False).status_code == 303
@@ -76,7 +83,7 @@ def test_pages_need_a_login(app_client, path):
 
 def test_menu_and_cookies_belong_to_this_service(app_client):
     page = app_client.get("/").text
-    for label in ("Dashboard", "Resumes", "Requirements", "Audit log", "Resume Builder"):
+    for label in ("Dashboard", "People", "Requirements", "Audit log", "Resume Builder"):
         assert label in page
     assert "app_session" in app_client.cookies and "Ollama" in page
 
@@ -96,27 +103,81 @@ def test_upload_one_and_several(app_client, world):
 
 
 def test_upload_with_nothing_chosen_and_too_many(app_client):
-    assert "Choose at least one PDF" in post(app_client, "/resumes", {"x": "1"}, files=[("other", ("a", b"", "text/plain"))]).text
+    assert "Choose at least one PDF" in post(app_client, "/people", {"x": "1"}, files=[("other", ("a", b"", "text/plain"))]).text
     many = upload(app_client, *[(f"{i}.pdf", b"x") for i in range(21)])
     assert "at most 20" in many.text
 
 
 def test_upload_needs_csrf(app_client):
-    response = app_client.post("/resumes", files=[("files", ("a.pdf", b"%PDF-", "application/pdf"))], headers=HTMX)
+    response = app_client.post("/people", files=[("files", ("a.pdf", b"%PDF-", "application/pdf"))], headers=HTMX)
     assert response.status_code == 403
 
 
-def test_finished_resume_stops_polling_and_can_be_corrected_and_deleted(app_client, world):
-    resume_id = ready_resume(app_client, world)
-    page = app_client.get("/resumes").text
-    assert "Asha Rao" in page and "Ready" in page and "every 3s" not in page
-    assert "candidate_name" in app_client.get(f"/resumes/{resume_id}/edit", headers=HTMX).text
-    bad = post(app_client, f"/resumes/{resume_id}", {"candidate_name": "A", "candidate_email": "nope"})
-    assert "valid email" in bad.text
-    ok = post(app_client, f"/resumes/{resume_id}", {"candidate_name": "<b>New</b>", "candidate_email": ""})
-    assert ok.headers["hx-redirect"] == "/resumes?notice=updated"
-    assert "<b>New</b>" not in app_client.get("/resumes").text
-    assert "No resumes yet" in post(app_client, f"/resumes/{resume_id}/delete").text
+def test_a_finished_upload_becomes_a_person_with_a_profile(app_client, world):
+    world.model.reply = lambda schema, prompt: {
+        "name": "Asha Rao", "email": "asha@example.com", "skills": [{"name": "Python"}, {"name": "Rust"}],
+        "experience": [{"title": "Built Python services", "employer": "Acme Ltd"}]}
+    resume = ready_resume(app_client, world)
+    people = app_client.get("/people").text
+    assert "Asha Rao" in people and "asha@example.com" in people and "every 3s" not in people
+    page = app_client.get(f"/people/{resume.person_id}").text
+    for shown in ("Python", "Acme Ltd", "asha.pdf", "Skill: Rust"):
+        assert shown in page
+    link = f"/people/{resume.person_id}/files/{resume.id}"
+    assert f'href="{link}"' in page
+    download = app_client.get(link)
+    assert download.content.startswith(b"%PDF") and "attachment" in download.headers["content-disposition"]
+
+
+def test_a_file_is_only_downloaded_through_its_own_person(app_client, world):
+    first = ready_resume(app_client, world)
+    second = ready_resume(app_client, world, "Ben Ode", "ben@example.com", "SQL tuning at Globex", filename="ben.pdf")
+    assert app_client.get(f"/people/{first.person_id}/files/{second.id}").status_code == 404
+
+
+def test_people_are_found_by_name_email_or_skill(app_client, world):
+    ready_resume(app_client, world)
+    ready_resume(app_client, world, "Ben Ode", "ben@example.com", "Java at Globex", filename="ben.pdf")
+    for query in ("asha", "asha@example", "python"):
+        found = app_client.get(f"/people/table?q={query}", headers=HTMX).text
+        assert "Asha Rao" in found and "Ben Ode" not in found
+    assert "No people match" in app_client.get("/people/table?q=cobol", headers=HTMX).text
+
+
+def test_a_cv_without_an_email_is_flagged_and_markup_is_escaped(app_client, world):
+    world.model.reply = lambda schema, prompt: {"name": "<script>x</script>", "skills": [{"name": "Python"}]}
+    resume = ready_resume(app_client, world, "<script>x</script>".replace("<", "&lt;"), "Python work for a year")
+    for path in ("/people", f"/people/{resume.person_id}"):
+        page = app_client.get(path).text
+        assert "<script>x" not in page and "&lt;script&gt;x" in page and "No email" in page
+
+
+def test_a_failed_upload_is_listed_and_can_be_deleted(app_client, world):
+    world.model.reply = lambda schema, prompt: {}
+    resume = ready_resume(app_client, world)
+    page = app_client.get("/people").text
+    assert "asha.pdf" in page and "No details could be read" in page and "No people yet" in page
+    after = post(app_client, f"/people/files/{resume.id}/delete").text
+    assert "asha.pdf deleted." in after and "No details could be read" not in after
+
+
+def test_reading_again_and_deleting_from_the_person_page(app_client, world):
+    resume = ready_resume(app_client, world)
+    back = f"/people/{resume.person_id}"
+    again = post(app_client, f"/people/files/{resume.id}/retry", {"back": "person"})
+    assert again.headers["hx-redirect"] == f"{back}?notice=reading" and "every 3s" in app_client.get(back).text
+    work(app_client, world)
+    gone = post(app_client, f"{back}/delete")
+    assert gone.headers["hx-redirect"] == "/people?notice=person_deleted"
+    assert app_client.get(back).status_code == 404
+    assert "No people yet" in app_client.get("/people?notice=person_deleted").text
+
+
+@pytest.mark.parametrize("path", ["/people/{x}/delete", "/people/files/{x}/retry", "/people/files/{x}/delete"])
+def test_changes_need_csrf_and_a_known_id(app_client, path):
+    url = path.format(x="0" * 32)
+    assert app_client.post(url, headers=HTMX).status_code == 403
+    assert post(app_client, url).status_code == 404
 
 
 def test_requirement_form_validation_and_edit(app_client):
@@ -147,7 +208,7 @@ def test_match_shows_progress_then_ranked_scores(app_client, world):
 
 
 def test_cv_flow_to_pdf(app_client, world):
-    resume_id = ready_resume(app_client, world)
+    resume_id = ready_resume(app_client, world).id
     requirement_id = new_requirement(app_client)
     response = post(app_client, f"/requirements/{requirement_id}/cv/{resume_id}")
     cv_path = response.headers["hx-redirect"]
@@ -161,7 +222,7 @@ def test_cv_flow_to_pdf(app_client, world):
     assert "asha" in download.headers["content-disposition"].lower()
 
 
-@pytest.mark.parametrize("path", ["/resumes/{x}/edit", "/requirements/{x}/matches", "/cv/{x}"])
+@pytest.mark.parametrize("path", ["/people/{x}", "/requirements/{x}/matches", "/cv/{x}"])
 def test_unknown_ids_are_404(app_client, path):
     assert app_client.get(path.format(x="0" * 32)).status_code == 404
 
@@ -170,3 +231,12 @@ def test_a_long_skill_list_is_summarised_in_the_table(app_client):
     post(app_client, "/requirements", requirement_form(must_have="\n".join(f"skill-{i}" for i in range(40))))
     page = app_client.get("/requirements").text
     assert "skill-0, skill-1, skill-2 and 37 more" in page and "skill-39" not in page
+
+
+def test_refreshing_a_person_page_is_not_audited_as_a_view(app_client, world):
+    resume = ready_resume(app_client, world)
+    page = f"/people/{resume.person_id}"
+    app_client.get(page)
+    app_client.get(page, headers=HTMX)
+    events = stored(app_client, app_client.app.state.resume_builder.audit.recent, 50)
+    assert [e.action for e in events].count("person.view") == 1

@@ -12,7 +12,7 @@ NAMES = ["layout", "sidebar", "topbar", "table", "pagination", "offcanvas", "til
          "form_field", "toast", "empty_state", "auth_card",
          "button", "badge", "card", "page_header", "connection_route",
          "form_section", "form_actions", "search", "page_grid",
-         "cv_document", "file_upload", "score_card", "job_progress", "section"]
+         "cv_document", "file_upload", "score_card", "job_progress", "section", "profile_section"]
 
 
 def render(source: str, **data) -> str:
@@ -119,3 +119,12 @@ def test_sidebar_shows_each_group_heading_once():
              NavItem("B", "/b", "la-star", group="First"), NavItem("C", "/c", "la-star", group="Second")]
     html = render(use("sidebar") + '{{ sidebar(items, brand) }}', items=items, brand=Brand("P"))
     assert html.count(">First<") == 1 and html.count(">Second<") == 1 and html.count("ui-sidebar__group") == 2
+
+
+def test_profile_section_shows_rows_badges_and_actions():
+    rows = [{"primary": "Python", "secondary": "5 years", "lines": ["<b>line</b>"], "badge": Badge("From BA", "warning"),
+             "actions": Actions([Action("Hide", "la-eye-slash", post="/x", target="#r")])}]
+    html = render(use("profile_section") + '{{ profile_section("Skills", rows, "/add") }}', rows=rows)
+    for text in ("Skills", "Python", "5 years", "From BA", 'hx-post="/x"', 'hx-get="/add"', "&lt;b&gt;line"):
+        assert text in html
+    assert "Nothing listed" in render(use("profile_section") + '{{ profile_section("Skills", []) }}')

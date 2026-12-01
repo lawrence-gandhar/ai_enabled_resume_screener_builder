@@ -1,0 +1,30 @@
+{% extends "layout/layout.html" %}
+{% from "page_header/page_header.html" import page_header %}
+{% from "card/card.html" import card %}
+{% from "table/table.html" import table %}
+{% from "page_grid/page_grid.html" import page_stack, page_split %}
+{% from "profile_section/profile_section.html" import profile_section %}
+{% block content %}
+{% call page_header(person.name, person.headline) %}
+  <a class="btn btn-light ui-button" href="/people"><i class="las la-arrow-left"></i>All people</a>
+  <button type="button" class="btn btn-link-danger ui-button" hx-post="/people/{{ person.id }}/delete" hx-confirm="Delete {{ person.name }}, with all their CVs and match results? This cannot be undone."><i class="las la-trash"></i>Delete person</button>
+{% endcall %}
+<div id="person-region"{% if polling %} hx-get="/people/{{ person.id }}" hx-select="#person-region" hx-trigger="every 3s" hx-swap="outerHTML"{% endif %}>
+  {% call page_split() %}
+    {% call page_stack() %}
+      {% for title, rows in sections %}{{ profile_section(title, rows) }}{% endfor %}
+    {% endcall %}
+    {% call page_stack() %}
+      {{ profile_section("Details", contact) }}
+      {% call card("Uploaded CVs") %}{{ table(files) }}{% endcall %}
+      {% if not person.email %}<div class="alert alert-warning" role="status"><strong>No email.</strong> None was found, so newer CVs cannot be linked to this person automatically.</div>{% endif %}
+      {% for filename, items in unverified %}
+        {% call card("Not verified in " ~ filename) %}
+          <p class="px-3 pt-3 mb-2">These were suggested by the model but not found in the file, so they are not in the profile.</p>
+          <ul class="px-3 pb-3 ps-5 mb-0">{% for item in items %}<li>{{ item }}</li>{% endfor %}</ul>
+        {% endcall %}
+      {% endfor %}
+    {% endcall %}
+  {% endcall %}
+</div>
+{% endblock %}

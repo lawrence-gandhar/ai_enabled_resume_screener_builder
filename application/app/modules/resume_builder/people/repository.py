@@ -6,7 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.modules.resume_builder.columns import now
 from app.modules.resume_builder.models import Resume
 from app.modules.resume_builder.people.kinds import KINDS
-from app.modules.resume_builder.people.models import Person
+from app.modules.resume_builder.people.models import Person, PersonSkill
 
 
 class PeopleRepository:
@@ -33,6 +33,16 @@ class PeopleRepository:
     async def all(self) -> list[Person]:
         async with self._sessions() as session:
             return list(await session.scalars(select(Person).order_by(func.lower(Person.name), Person.id)))
+
+    async def skill_names(self) -> dict[str, list[str]]:
+        """Each person's visible skills."""
+        query = (select(PersonSkill.person_id, PersonSkill.name).where(PersonSkill.hidden.is_(False))
+                 .order_by(PersonSkill.name))
+        found: dict[str, list[str]] = {}
+        async with self._sessions() as session:
+            for person_id, name in await session.execute(query):
+                found.setdefault(person_id, []).append(name)
+        return found
 
     async def delete(self, person_id: str) -> None:
         async with self._sessions.begin() as session:

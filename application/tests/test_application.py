@@ -37,11 +37,11 @@ def client(settings_values):
         yield test_client
 
 
-@pytest.mark.parametrize("path", ["/", "/connections", "/resumes", "/requirements", "/audit"])
+@pytest.mark.parametrize("path", ["/", "/connections", "/people", "/requirements", "/audit"])
 def test_one_sign_in_and_one_menu_reach_every_module(client, path):
     page = client.get(path)
     assert page.status_code == 200
-    for link in ('href="/"', 'href="/connections"', 'href="/resumes"', 'href="/requirements"', 'href="/audit"'):
+    for link in ('href="/"', 'href="/connections"', 'href="/people"', 'href="/requirements"', 'href="/audit"'):
         assert link in page.text
     for heading in ("Data Management", "Resume Builder", "Administration"):
         assert f">{heading}<" in page.text
@@ -50,7 +50,7 @@ def test_one_sign_in_and_one_menu_reach_every_module(client, path):
 
 def test_dashboard_shows_every_module_and_service(client):
     page = client.get("/").text
-    for text in ("Connections", "Resumes", "Requirements", "Ollama", "Application database", "Job queue"):
+    for text in ("Connections", "People", "Requirements", "Ollama", "Application database", "Job queue"):
         assert text in page
 
 

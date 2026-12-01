@@ -1,5 +1,7 @@
 """Reading and deleting people."""
 
+from __future__ import annotations
+
 from dataclasses import dataclass
 
 from service_kit.audit.service import AuditService
@@ -24,6 +26,9 @@ class PeopleService:
 
     async def list(self) -> list[Person]:
         return await self._repository.all()
+
+    async def skill_names(self) -> dict[str, list[str]]:
+        return await self._repository.skill_names()
 
     async def get(self, person_id: str) -> Person:
         person = await self._repository.get(person_id)

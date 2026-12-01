@@ -1,4 +1,4 @@
-"""Resume Builder: upload, match and tailor resumes. The application uses only `build`."""
+"""Resume Builder: build profiles from CVs, match them and tailor CVs. The application uses only `build`."""
 
 from pathlib import Path
 
@@ -8,13 +8,15 @@ from ui_kit import Badge, Tile
 
 from app.module import DashboardSection, Module
 from app.modules.resume_builder.container import build_services, ollama_client
-from app.modules.resume_builder.controllers import (CVController, MatchController, RequirementController,
-                                                    ResumeController)
 from app.modules.resume_builder.errors import message
 from app.modules.resume_builder.jobs import JobQueue
 from app.modules.resume_builder.llm.base import Embedder, LanguageModel, ModelError, ModelStatus
 from app.modules.resume_builder.resumes.vectors import VectorStore
 from app.modules.resume_builder.settings import ResumeBuilderSettings
+from app.modules.resume_builder.web.cvs import CVController
+from app.modules.resume_builder.web.matches import MatchController
+from app.modules.resume_builder.web.people import PeopleController
+from app.modules.resume_builder.web.requirements import RequirementController
 
 
 async def _model_row(status: ModelStatus) -> dict:
@@ -30,9 +32,9 @@ async def _dashboard(request: Request) -> DashboardSection:
     resumes = await state.resume_builder.resumes.list()
     failed = sum(r.status == "failed" for r in resumes)
     tiles = [
-        Tile("Resumes", str(len(resumes)), "la-file-alt"),
-        Tile("Ready to match", str(sum(r.status == "ready" for r in resumes)), "la-check-circle", "success"),
-        Tile("Failed", str(failed), "la-exclamation-triangle", "danger" if failed else "neutral"),
+        Tile("People", str(len(await state.resume_builder.people.list())), "la-users"),
+        Tile("CVs", str(len(resumes)), "la-file-alt"),
+        Tile("Failed uploads", str(failed), "la-exclamation-triangle", "danger" if failed else "neutral"),
         Tile("Requirements", str(len(await state.resume_builder.requirements.list())), "la-clipboard-list"),
     ]
     return DashboardSection("Resume Builder", tiles, services=[await _model_row(state.model_status)])
@@ -52,15 +54,16 @@ def build(
                               model=model, vectors=vectors)
     return Module(
         name="Resume Builder",
-        navigation=(("Resumes", "/resumes", "la-file-alt"), ("Requirements", "/requirements", "la-clipboard-list")),
+        navigation=(("People", "/people", "la-users"), ("Requirements", "/requirements", "la-clipboard-list")),
         audit_actions={
-            "resume.upload": "Uploaded resume", "resume.retry": "Retried resume", "resume.update": "Corrected candidate",
-            "resume.delete": "Deleted resume", "requirement.create": "Added requirement",
+            "resume.upload": "Uploaded CV", "resume.retry": "Read CV again", "resume.delete": "Deleted CV",
+            "resume.download": "Downloaded original CV", "person.view": "Viewed person",
+            "person.delete": "Deleted person", "requirement.create": "Added requirement",
             "requirement.update": "Changed requirement", "requirement.delete": "Deleted requirement",
             "match.start": "Started matching", "match.view": "Viewed matches", "cv.generate": "Requested CV",
             "cv.view": "Viewed CV", "cv.download": "Downloaded CV",
         },
-        handlers=[ResumeController, RequirementController, MatchController, CVController],
+        handlers=[PeopleController, RequirementController, MatchController, CVController],
         state={"resume_builder": services, "model_status": model_status or ollama_client(settings)},
         dashboard=_dashboard,
         templates=Path(__file__).parent / "templates",
