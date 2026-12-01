@@ -13,17 +13,22 @@ from app.module import DashboardSection, Module, RequirementDirectory
 from app.modules.interview_management.container import build_services
 from app.modules.interview_management.settings import InterviewSettings
 from app.modules.interview_management.web.documents import DocumentController
+from app.modules.interview_management.web.questions import QuestionController
 from app.modules.interview_management.web.requirements import InterviewController
 
 
 async def _dashboard(request: Request) -> DashboardSection:
-    documents = await request.app.state.interviews.documents.list()
+    found = request.app.state.interviews
+    documents = await found.documents.list()
+    counts = await found.questions.approved_counts()
+    approved = sum(counts.get(r.id, 0) for r in await found.links.requirements())
     ready = sum(d.status == "ready" for d in documents)
     failed = sum(d.status == "failed" for d in documents)
     return DashboardSection("Interview Management", [
         Tile("Documents", str(len(documents)), "la-file-pdf"),
         Tile("Vectorized", str(ready), "la-check-circle", "success" if ready else "neutral"),
         Tile("Failed documents", str(failed), "la-exclamation-triangle", "danger" if failed else "neutral"),
+        Tile("Approved questions", str(approved), "la-question-circle", "success" if approved else "neutral"),
     ])
 
 
@@ -49,7 +54,7 @@ def build(
             "question.generate": "Requested questions", "question.edit": "Changed question",
             "question.approve": "Approved question", "question.reject": "Rejected question",
         },
-        handlers=[DocumentController, InterviewController],
+        handlers=[DocumentController, InterviewController, QuestionController],
         state={"interviews": services},
         dashboard=_dashboard,
         templates=Path(__file__).parent / "templates",

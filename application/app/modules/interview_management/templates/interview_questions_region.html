@@ -1,0 +1,26 @@
+{% from "question_review/question_review.html" import question_review %}
+{% from "job_progress/job_progress.html" import job_progress %}
+{% from "empty_state/empty_state.html" import empty_state %}
+{% from "card/card.html" import card %}
+{% from "pagination/pagination.html" import pagination %}
+{% from "page_grid/page_grid.html" import page_stack %}
+{% from "toast/toast.html" import toast %}
+<div id="questions-region"{% if polling %} hx-get="{{ refresh }}" hx-trigger="every 3s" hx-swap="outerHTML"{% endif %}>
+  {% call page_stack() %}
+    {% if summary %}
+      {% if summary[1] == "busy" %}{{ job_progress(summary[0], 0, 0) }}
+      {% else %}<div class="alert alert-{{ summary[1] }} mb-0" role="status">{{ summary[0] }}</div>{% endif %}
+    {% endif %}
+    <nav class="btn-group align-self-start" aria-label="Questions by status">
+      {% for key, label in [("draft", "Draft"), ("approved", "Approved"), ("rejected", "Rejected")] %}
+      <a class="btn ui-button {{ 'btn-primary' if key == status else 'btn-light' }}" href="{{ path }}?status={{ key }}"{% if key == status %} aria-current="page"{% endif %}>{{ label }} ({{ counts[key] }})</a>
+      {% endfor %}
+    </nav>
+    {% for item in cards %}{{ question_review(item) }}
+    {% else %}{% call card() %}{{ empty_state("No " ~ status ~ " questions", "la-question-circle", "Questions you generate appear under Draft until you approve or reject them.") }}{% endcall %}{% endfor %}
+    {{ pagination(pages) }}
+  {% endcall %}
+</div>
+{% if request.headers.get("hx-request") %}
+  {% for text, tone in messages %}<div hx-swap-oob="beforeend:#toasts">{{ toast(text, tone) }}</div>{% endfor %}
+{% endif %}

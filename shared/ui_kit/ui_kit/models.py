@@ -135,6 +135,22 @@ class PickList:
 
 
 @dataclass(frozen=True)
+class QuestionCard:
+    """A multiple-choice question being reviewed, with the text that supports its answer."""
+
+    id: str
+    text: str
+    options: Sequence[str]
+    correct: int  # position in options, from 0
+    detail: str
+    quote: str
+    source: str
+    passage: str
+    badge: Badge
+    actions: Actions
+
+
+@dataclass(frozen=True)
 class Step:
     key: str
     label: str

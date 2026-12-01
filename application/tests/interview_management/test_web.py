@@ -6,7 +6,8 @@ from service_kit.db import Base
 from sqlalchemy import create_engine
 
 from app.main import create_app
-from tests.resume_builder.fakes import FakeModel, MemoryVectorStore, pdf
+from tests.interview_management.test_generation import Model
+from tests.resume_builder.fakes import MemoryVectorStore, pdf
 
 HTMX = {"HX-Request": "true"}
 BASE = "/interview/documents"
@@ -20,7 +21,7 @@ def client(world):
     async def ok() -> None:
         return None
 
-    model = FakeModel()
+    model = world.model
     app = create_app(world.settings, stores={"sessions": MemoryStore()}, limiter=MemoryLoginLimiter(),
                      health_checks={"database": ok, "redis": ok}, queue=world.queue, embedder=world.embedder,
                      model=model, vectors=MemoryVectorStore(), model_status=model, document_vectors=world.vectors)
@@ -209,3 +210,137 @@ def test_empty_choosing_pages_say_what_to_do(client):
 def test_linking_pages_need_a_login(client, path):
     client.cookies.clear()
     assert client.get(path, follow_redirects=False).status_code == 303
+
+
+def prepared(client, world):
+    """A requirement with one vectorized, linked document, and a model that writes questions."""
+    world.model.reply = Model()
+    role, document = requirement(client), one_document(client)
+    post(client, f"{BASE}/vectorize", {"ids": document})
+    work(client, world)
+    post(client, f"{BASE}/{document}/requirements", {"shown": role, "ids": role})
+    return role, f"{REQUIREMENTS}/{role}/questions"
+
+
+def stored_questions(client, role, status="draft"):
+    with client.portal() as portal:
+        return portal.call(client.app.state.interviews.questions.list, role, status)
+
+
+def generated(client, world, count="2"):
+    role, path = prepared(client, world)
+    post(client, f"{path}/generate", {"count": count})
+    work(client, world)
+    return role, path
+
+
+def edit_form(**changes):
+    return {"text": "Changed question?", "option_0": "a", "option_1": "b", "option_2": "c", "option_3": "d",
+            "correct": "3", "marks": "5", "status": "draft", "page": "1"} | changes
+
+
+def test_generating_shows_progress_then_drafts_with_their_source(client, world):
+    role, path = prepared(client, world)
+    assert "Generate" in client.get(path).text and "every 3s" not in client.get(path).text
+    started = post(client, f"{path}/generate", {"count": "2"}).text
+    assert "Writing questions: 0 of 2 added, 0 discarded" in started and "every 3s" in started
+    work(client, world)
+    page = client.get(path).text
+    for shown in ("Question 1?", "Question 2?", "guide.pdf", "Correct", "Added 2 of 2. 0 discarded.", "Draft (2)"):
+        assert shown in page
+    assert "every 3s" not in page
+
+
+def test_approve_and_reject_move_questions_between_tabs(client, world):
+    role, path = generated(client, world)
+    first, second = stored_questions(client, role)
+    reply = post(client, f"{path}/{first.id}/approve", {"status": "draft", "page": "1"}).text
+    assert "Question 1?" not in reply and "Approved (1)" in reply and "Question 2?" in reply
+    post(client, f"{path}/{second.id}/reject", {"status": "draft", "page": "1"})
+    approved = client.get(f"{path}?status=approved").text
+    assert "Question 1?" in approved and f"{first.id}/approve" not in approved and f"{first.id}/reject" in approved
+    rejected = client.get(f"{path}?status=rejected").text
+    assert "Question 2?" in rejected and f"{second.id}/reject" not in rejected
+    assert "No draft questions" in client.get(path).text
+    assert "Approved question" in client.get("/audit").text
+
+
+def test_editing_in_the_side_panel(client, world):
+    role, path = generated(client, world, "1")
+    [one] = stored_questions(client, role)
+    panel = client.get(f"{path}/{one.id}/edit?status=draft&page=1", headers=HTMX).text
+    assert "Question 1?" in panel and 'name="option_3"' in panel and 'value="four"' in panel
+    wrong = post(client, f"{path}/{one.id}", edit_form(marks="0"))
+    assert "Enter a whole number from 1 to 100." in wrong.text and "Changed question?" in wrong.text
+    saved = post(client, f"{path}/{one.id}", edit_form())
+    assert saved.headers["HX-Redirect"] == f"{path}?status=draft&notice=saved"
+    page = client.get(f"{path}?status=draft&notice=saved").text
+    assert "Changed question?" in page and "5 marks" in page and "Changes saved." in page
+
+
+@pytest.mark.parametrize(("count", "said"), [("0", "from 1 to 50"), ("51", "from 1 to 50")])
+def test_a_bad_count_is_explained(client, world, count, said):
+    _, path = prepared(client, world)
+    assert said in post(client, f"{path}/generate", {"count": count}).text and world.queue.jobs == []
+
+
+def test_no_documents_and_a_failed_run_are_explained(client, world):
+    role = requirement(client)
+    path = f"{REQUIREMENTS}/{role}/questions"
+    assert "Link a vectorized document" in post(client, f"{path}/generate", {"count": "2"}).text
+    document = one_document(client)
+    post(client, f"{BASE}/vectorize", {"ids": document})
+    work(client, world)
+    post(client, f"{BASE}/{document}/requirements", {"shown": role, "ids": role})
+    post(client, f"{path}/generate", {"count": "2"})
+    world.model.failure = "model_unreachable"
+    work(client, world)
+    assert "Ollama cannot be reached" in client.get(path).text
+
+
+def test_question_text_is_escaped(client, world):
+    role, path = prepared(client, world)
+    writer = world.model.reply
+    writer.change = lambda q: q | {"question": "<script>x</script>?"}
+    post(client, f"{path}/generate", {"count": "1"})
+    work(client, world)
+    page = client.get(path).text
+    assert "<script>x" not in page and "&lt;script&gt;x" in page
+
+
+def test_a_removed_source_is_said(client, world):
+    role, path = generated(client, world, "1")
+    [one] = stored_questions(client, role)
+    post(client, f"{path}/{one.id}/approve", {"status": "draft", "page": "1"})
+    post(client, f"{BASE}/{documents(client)[0].id}/delete")
+    assert "source removed" in client.get(f"{path}?status=approved").text
+
+
+def test_questions_are_reached_from_the_interview_pages_and_counted(client, world):
+    role, path = generated(client, world, "1")
+    [one] = stored_questions(client, role)
+    post(client, f"{path}/{one.id}/approve", {"status": "draft", "page": "1"})
+    listed = client.get(REQUIREMENTS).text
+    assert f'href="{path}"' in listed and "Approved" in listed
+    assert f'href="{path}"' in client.get(f"{REQUIREMENTS}/{role}").text
+    assert "Approved questions" in client.get("/").text
+
+
+def test_an_unknown_requirement_or_status(client, world):
+    assert client.get(f"{REQUIREMENTS}/{'0' * 32}/questions").status_code == 404
+    _, path = generated(client, world, "1")
+    assert "Question 1?" in client.get(f"{path}?status=nonsense").text
+
+
+@pytest.mark.parametrize("path", ["questions", "questions/region", "questions/x/edit"])
+def test_question_pages_need_a_login(client, path):
+    client.cookies.clear()
+    assert client.get(f"{REQUIREMENTS}/x/{path}", follow_redirects=False).status_code == 303
+
+
+@pytest.mark.parametrize("path", ["generate", "x", "x/approve", "x/reject"])
+def test_question_posts_need_a_login_and_csrf(client, path):
+    address = f"{REQUIREMENTS}/x/questions/{path}"
+    assert client.post(address, headers=HTMX).status_code == 403
+    client.cookies.clear()
+    assert client.post(address, follow_redirects=False).status_code in (303, 403)

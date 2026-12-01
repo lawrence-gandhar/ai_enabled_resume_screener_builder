@@ -5,14 +5,14 @@ from jinja2 import Environment, FileSystemLoader
 
 from ui_kit import (
     COMPONENT_DIR, TEMPLATE_DIR, Action, Actions, Badge, Column, Field, NavItem, Page, Stacked, Step, Table, Tile,
-    Brand, Badge, Badges, PickList, PickRow, component_scripts, component_stylesheets,
+    Brand, Badge, Badges, PickList, PickRow, QuestionCard, component_scripts, component_stylesheets,
 )
 
 NAMES = ["layout", "sidebar", "topbar", "table", "pagination", "offcanvas", "tile", "modal",
          "form_field", "toast", "empty_state", "auth_card",
          "button", "badge", "card", "page_header", "connection_route",
          "form_section", "form_actions", "search", "page_grid",
-         "cv_document", "file_upload", "match_row", "badge_list", "pick_list", "job_progress", "section", "profile_section"]
+         "cv_document", "file_upload", "match_row", "badge_list", "pick_list", "job_progress", "section", "profile_section", "question_review"]
 
 
 def render(source: str, **data) -> str:
@@ -177,3 +177,14 @@ def test_pick_list_rows_can_start_ticked_and_carry_hidden_values():
     assert re.search(r'name="ids" value="a"\s+checked', html)
     assert not re.search(r'name="ids" value="b"\s+checked', html)
     assert '<input type="hidden" name="shown" value="a">' in html and 'value="&lt;b&gt;"' in html
+
+
+def test_a_question_card_marks_only_the_correct_option_and_escapes_text():
+    card = QuestionCard("q1", "<b>What?</b>", ["first", "second", "third", "fourth"], 1, "Python · 1 mark",
+                        "a quote", "guide.pdf", "the whole passage", Badge("Draft", "warning"),
+                        Actions([Action("Approve", "la-check", post="/a", target="#r")]))
+    html = render(use("question_review") + "{{ question_review(card) }}", card=card)
+    assert "&lt;b&gt;What?" in html and html.count("Correct") == 1
+    assert re.search(r"ui-question__option--correct[^<]*(<[^>]+>[^<]*)*?second", html)
+    for shown in ("a quote", "guide.pdf", "<details", "the whole passage", "Draft", 'hx-post="/a"', "Python · 1 mark"):
+        assert shown in html

@@ -6,7 +6,7 @@ One web application, running in Docker, made of modules:
 |---|---|
 | Data Management | Stores PostgreSQL connections, with encrypted passwords |
 | Resume Builder | Analyzes PDF CVs, rates the CVs you choose against requirements and generates tailored CVs |
-| Interview Management | Stores PDF documents, links them to requirements and prepares them for writing interview questions |
+| Interview Management | Stores PDF documents, writes interview questions from them and lets you approve each one |
 
 The modules share one sign-in, menu, dashboard and audit log. In Data Management, choosing tables,
 building queries and pipelines are not built yet. In Resume Builder, editing a CV or a profile by
@@ -113,8 +113,8 @@ email addresses, phone numbers and links are removed from the text before it is 
 
 ## Interview Management
 
-Tests with timed multiple-choice questions are being built in stages. Today you can prepare the
-documents they will be written from.
+Tests with timed multiple-choice questions are being built in stages. Today you can prepare documents,
+generate questions from them and approve them. Taking a test is not built yet.
 
 1. **Upload** PDFs on **Documents**. Uploading only stores them.
 2. **Vectorize** them: tick files and press **Vectorize selected**, or press **Vectorize all**. Each
@@ -124,8 +124,23 @@ documents they will be written from.
    documents** beside a requirement. Tick, then **Save links**. A search or another page keeps the
    links it does not show. Requirements are added on **Requirements**.
 4. After changing `OLLAMA_EMBED_MODEL`, vectorize the documents again; they show **Not vectorized**.
+5. **Generate questions:** open **Interviews**, press **Questions** beside a requirement, enter how
+   many (1 to 50) and press **Generate**. The questions are spread over the requirement's must-have and
+   nice-to-have lines and written from its linked, vectorized documents. Progress shows while it runs.
+6. **Review** each draft: check the answer marked **Correct** against the quote and passage, then
+   **Approve**, **Edit** or **Reject** it. Only approved questions will be used in tests. An approved
+   question stays approved when you edit it.
 
-- It needs the embedding model on your [Ollama server](#connect-ollama).
+**Read every question before approving it.** A question is kept only if its quote really is in a
+document, but that does not prove the marked answer is right or the other options are wrong.
+
+- You may get fewer than you asked for: drafts that are incomplete, unsupported or repeated are
+  discarded and counted. Press **Generate** again for more.
+- Deleting a document keeps its approved questions, marked **source removed**, and deletes its other
+  questions.
+
+- It needs both models on your [Ollama server](#connect-ollama): embedding to vectorize, chat to
+  write questions.
 - Text PDFs only, with the same size and upload limits as CVs. A document may have up to 200 pages
   (`INTERVIEW_MAX_PAGES`). An identical file is rejected.
 - After raising the limit, run `docker compose up -d`, then vectorize a failed document again.

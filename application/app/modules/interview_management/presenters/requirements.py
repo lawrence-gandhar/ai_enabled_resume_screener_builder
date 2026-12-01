@@ -13,15 +13,17 @@ PATH = "/interview/requirements"
 
 
 def requirements_table(requirements: list[RequirementInfo], linked: dict[str, set[str]], ready: set[str],
-                       empty: str) -> Table:
+                       approved: dict[str, int], empty: str) -> Table:
     rows = [{
         "title": Stacked(r.title, r.description[:120]),
         "documents": len(linked.get(r.id, ())),
         "ready": len(linked.get(r.id, set()) & ready),
-        "actions": Actions([Action("Choose documents", "la-tasks", href=f"{PATH}/{r.id}")]),
+        "approved": approved.get(r.id, 0),
+        "actions": Actions([Action("Choose documents", "la-tasks", href=f"{PATH}/{r.id}"),
+                            Action("Questions", "la-question-circle", href=f"{PATH}/{r.id}/questions")]),
     } for r in requirements]
     columns = [Column("title", "Requirement"), Column("documents", "Documents"), Column("ready", "Ready"),
-               Column("actions", "")]
+               Column("approved", "Approved questions"), Column("actions", "")]
     return Table("interviews-table", columns, rows, empty)
 
 

@@ -16,7 +16,7 @@ Browser ─→ web (one sign-in, menu, dashboard, audit)
 - A module declares the background jobs it runs in the same contract. Job kinds are unique across modules.
 - A module never imports another module. A test enforces this.
 - A module owns its tables. If one module needs another's data, it goes through an interface defined for that purpose.
-- Interview Management reads Resume Builder's requirements through `RequirementDirectory` in `application/app/module.py`.
+- Interview Management reads Resume Builder's requirements through `RequirementDirectory` in `application/app/module.py`. Its tables refer to a requirement by ID only, without a foreign key.
 - Shared behaviour lives in `shared/service_kit`; shared screens and components in `shared/ui_kit`.
 - Model client, PDF reading, text vectors, file storage and background jobs live in `shared/ai_kit`, which never imports the application.
 
