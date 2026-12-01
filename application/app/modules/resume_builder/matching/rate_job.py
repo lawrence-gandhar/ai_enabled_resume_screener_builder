@@ -68,7 +68,9 @@ class RateJob:
                     for v in verdicts if v.verdict != "not_checked"]
             if rows and not await self._store.save_answers(resume.id, rows):
                 return  # the CV was deleted
-            await self._ratings.refresh_person(resume.person_id)
+            await self._ratings.refresh_answered(
+                resume.person_id, {criterion_key(row.text) for row in rows},
+                [requirement.id for _, requirement in seen])
         for pair, requirement in seen:
             left = await self._ratings.missing(resume, [requirement])
             if any(criterion_key(c["text"]) in tried for c in left):

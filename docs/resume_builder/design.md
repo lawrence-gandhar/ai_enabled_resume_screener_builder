@@ -152,7 +152,7 @@ Title, description, must-have skills, nice-to-have skills, optional minimum year
 |---|---|
 | Dashboard | Counts (people, CVs, failed uploads, requirements), recent activity, services including Ollama |
 | People (replaces Resumes) | Upload area; **CVs not analyzed** with tick boxes, **Analyze selected** and **Analyze all**; searchable table, merge; every skill and the best fitting requirements as badges |
-| Person | Skills as badges and other details, with origin badges; add, correct and hide; uploaded CVs, each with the requirements it fits, **Analyze** where needed or **Choose requirements**, and created CVs; combined and per-CV score for every chosen requirement, marked as fitting or below the pass score |
+| Person | Skills as badges and other details, with origin badges; add, correct and hide; uploaded CVs, each with the requirements it fits, **Analyze** where needed or **Choose requirements**, and created CVs; combined and per-CV score for every chosen requirement, marked as fitting, below the pass score or not checked yet, with rating status, any failure and **Rate again** |
 | Requirements | Paged, searchable list; add and edit in the side panel, including pass score |
 | Results | **Choose CVs** list with tick boxes and **Rate selected**; chosen CVs not fully rated, with any failure, **Rate again** and **Remove**; progress; **Meets requirement** and **Below pass score** lists; each row expands to the combined verdicts and each CV's score and evidence; View person, Create CV, Download, Remove |
 | Choose requirements | From one CV: searchable list of requirements with tick boxes, likely matches first, and **Rate selected** |

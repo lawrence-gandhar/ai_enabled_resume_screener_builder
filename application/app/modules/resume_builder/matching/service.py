@@ -120,6 +120,9 @@ class MatchService:
             fits.sort(key=lambda f: (-f.score, f.requirement.title.casefold()))
         return Fits(rated, found)
 
+    async def pairs_of(self, resume_ids: list[str]) -> list[RatingState]:
+        return await self._store.pairs(resume_ids=resume_ids)
+
     async def rating_busy(self, resume_ids: list[str]) -> bool:
         return any(is_busy(pair) for pair in await self._store.pairs(resume_ids=resume_ids))
 

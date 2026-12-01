@@ -565,3 +565,25 @@ def test_a_persons_ratings_are_paged_with_fits_first(app_client, world, monkeypa
     second = app_client.get(f"/people/{resume.person_id}?page=2").text
     table = second[second.index('id="person-ratings"'):second.index("Skills</h2>")]
     assert "Rust role" in table and "Fitting role" not in table
+
+
+def test_the_person_page_shows_a_failed_rating_and_rates_it_again(app_client, world):
+    resume = ready_resume(app_client, world)
+    requirement_id = titled(app_client, "API role", "Builds APIs")
+    page = f"/people/{resume.person_id}"
+    post_ids(app_client, choose_url(resume), requirement_id)
+    waiting = app_client.get(page).text
+    assert "Queued" in waiting and "Not checked yet" in waiting and "Rate again" not in waiting
+    world.model.failure = "model_unreachable"
+    work(app_client, world)
+    failed = app_client.get(page).text
+    table = failed[failed.index('id="person-ratings"'):failed.index("Skills</h2>")]
+    for shown in ("Failed", "cannot be reached", "Not checked yet", "Rate again: asha.pdf",
+                  f'hx-post="{choose_url(resume)}"', requirement_id):
+        assert shown in table
+    assert "Below pass score" not in table
+    world.model.failure = None
+    post_ids(app_client, choose_url(resume), requirement_id)
+    work(app_client, world)
+    done = app_client.get(page).text
+    assert "Rated" in done and "Below pass score" in done and "Rate again" not in done

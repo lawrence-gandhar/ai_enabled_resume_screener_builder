@@ -95,12 +95,23 @@ class RatingService:
             requirement_id, person_id, lambda: self._rows(requirement_id, person_id))
 
     async def refresh_person(self, person_id: str) -> None:
-        """Recompute every requirement the person has chosen CVs or scores for."""
+        """Recompute every requirement the person has chosen CVs or scores for, after a profile change."""
         resume_ids = [r.id for r in await self._people.resumes(person_id)]
         chosen = [p.requirement_id for p in await self._ratings.pairs(resume_ids=resume_ids)]
         scored = [r.requirement_id for r in await self._ratings.person_ratings(person_id)]
-        for requirement_id in dict.fromkeys([*chosen, *scored]):
+        await self.refresh(person_id, [*chosen, *scored])
+
+    async def refresh(self, person_id: str, requirement_ids: list[str]) -> None:
+        for requirement_id in dict.fromkeys(requirement_ids):
             await self._store(requirement_id, person_id)
+
+    async def refresh_answered(self, person_id: str, keys: set[str], asked_for: list[str]) -> None:
+        """After new answers: the requirements asked for, and other chosen ones sharing an answered criterion."""
+        resume_ids = [r.id for r in await self._people.resumes(person_id)]
+        chosen = [p.requirement_id for p in await self._ratings.pairs(resume_ids=resume_ids)]
+        others = await self._repository.find(Requirement, Requirement.id.in_(set(chosen) - set(asked_for)))
+        sharing = [r.id for r in others if keys & {criterion_key(c["text"]) for c in criteria_of(r)}]
+        await self.refresh(person_id, [*asked_for, *sharing])
 
     async def refresh_requirement(self, requirement_id: str) -> None:
         resume_ids = [p.resume_id for p in await self._ratings.pairs(requirement_id=requirement_id)]
@@ -123,7 +134,8 @@ class RatingService:
             resume = await self._repository.get(Resume, resume_id)
             if requirement is not None and resume is not None and resume.is_read:
                 by_cv.setdefault(resume_id, []).append(requirement)
-        accepted, queued, people = 0, 0, []
+        accepted, queued = 0, 0
+        changed: dict[str, list[str]] = {}  # requirements to recompute, by person
         for resume_id, requirements in by_cv.items():
             resume = await self._repository.get(Resume, resume_id)
             before = await self._ratings.pairs(resume_ids=[resume_id])
@@ -135,17 +147,17 @@ class RatingService:
                 if pair is None:
                     continue
                 accepted += 1
+                changed.setdefault(resume.person_id, []).append(requirement.id)
                 if is_busy(pair):
                     continue
                 needs_model = bool(await self.missing(resume, [requirement]))
                 await self._ratings.mark([pair.id], "queued" if needs_model else "ready")
                 if needs_model:
                     new.append(pair.id)
-            people.append(resume.person_id)
             if new and not waiting:
                 queued += await self._submit(resume_id, new)
-        for person_id in dict.fromkeys(people):
-            await self.refresh_person(person_id)
+        for person_id, requirement_ids in changed.items():
+            await self.refresh(person_id, requirement_ids)
         await self._audit.record(actor, "match.start", "Chosen CVs", "success", {"pairs": accepted, "cvs": queued})
         return accepted, queued
 
@@ -164,6 +176,6 @@ class RatingService:
         if resume is None:
             return
         await self._ratings.unselect(requirement_id, resume_id)
-        await self.refresh_person(resume.person_id)
+        await self.refresh(resume.person_id, [requirement_id])
         await self._audit.record(actor, "match.remove", resume.filename, "success",
                                  {"requirement_id": requirement_id, "resume_id": resume_id})

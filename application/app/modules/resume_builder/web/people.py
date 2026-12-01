@@ -58,7 +58,9 @@ async def _person_context(request: Request, person_id: str, number: int = 1) -> 
     cv_ids = [r.id for r in profile.resumes]
     cv_fits = {r.id: match_presenter.fit_badges(fits, person_id, r.id) for r in profile.resumes if r.is_read}
     return {
-        "ratings": match_presenter.person_ratings_table(ratings, profile.resumes), "pages": pages,
+        "ratings": match_presenter.person_ratings_table(
+            ratings, profile.resumes, await services(request).matches.pairs_of(cv_ids), person_id),
+        "pages": pages,
         "skills": presenter.skill_badges(profile),
         "person": profile.person, "contact": presenter.contact_rows(profile.person),
         "sections": presenter.profile_sections(profile),

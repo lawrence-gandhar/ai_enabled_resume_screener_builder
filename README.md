@@ -77,9 +77,10 @@ the rest. A person's page shows which requirements each CV fits and every score.
 - A criterion that matches a listed skill needs no model. An answer is saved and reused when the same
   criterion appears again, ignoring case, spacing and punctuation. Similar wording is not treated as
   the same.
-- A score marked **provisional** has criteria not checked yet. **Rate again** appears beside a CV that
+- A score marked **provisional** has criteria not checked yet. **Rate again** appears for a CV that
   failed or is not fully checked, for example after Ollama was unreachable or after the requirement
-  was edited.
+  was edited. You find it on the requirement's **Matches** page and in the **Ratings** table on the
+  person's page, which both show why a rating failed.
 - Scores support a person's decision, they do not make it.
 
 ### Limits

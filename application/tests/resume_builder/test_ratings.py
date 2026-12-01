@@ -397,3 +397,50 @@ def test_fully_rated_requirements_are_not_offered_again(run, world, brain):
 
     other, found = run(scenario)
     assert [c.value for c in found] == [other.id]
+
+
+def recompute_log(s) -> list[str]:
+    """The requirements whose stored scores get rewritten from now on."""
+    written, replace = [], s.rating_store.replace_ratings
+
+    async def spy(requirement_id, *args):
+        written.append(requirement_id)
+        return await replace(requirement_id, *args)
+
+    s.rating_store.replace_ratings = spy
+    return written
+
+
+def test_choosing_and_removing_rewrite_only_the_requirements_involved(run, world, brain):
+    async def scenario(s):
+        resume = await upload(s, world, brain, "alpha", "Built payment APIs", "Led a team")
+        for must in ("Writes reports", "Mentors"):
+            await choose(s, world, await require(s, must), resume)
+        third = await require(s)
+        written = recompute_log(s)
+        await choose(s, world, third, resume)
+        chosen = set(written)
+        written.clear()
+        await s.ratings.remove("admin", third.id, resume.id)
+        return third.id, chosen, set(written)
+
+    third, chosen, removed = run(scenario)
+    assert chosen == {third} and removed == {third}
+
+
+def test_an_answer_updates_every_chosen_requirement_that_shares_it_and_no_other(run, world, brain):
+    async def scenario(s):
+        resume = await upload(s, world, brain, "alpha", "Built payment APIs", "Led a team")
+        edited, unrelated = await require(s, "Mentors"), await require(s, "Writes reports")
+        await choose(s, world, edited, resume)
+        await choose(s, world, unrelated, resume)
+        await s.requirements.update("admin", edited.id,
+                                    requirement_form(must_have="Mentors\nBuilds APIs", nice_to_have=""))
+        asking = await require(s)
+        written = recompute_log(s)
+        await choose(s, world, asking, resume)
+        rows = [r for r in await s.rating_store.ratings(edited.id) if r.resume_id is None]
+        return edited.id, asking.id, set(written), rows[0].unchecked
+
+    edited, asking, written, unchecked = run(scenario)
+    assert written == {edited, asking} and unchecked == 0
