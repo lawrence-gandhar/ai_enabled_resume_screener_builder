@@ -16,4 +16,5 @@ def settings_values(tmp_path) -> dict:
         "redis_url": "redis://localhost:6379/0",
         "cookie_secure": False,
         "files_dir": str(tmp_path / "files"),
+        "interview_files_dir": str(tmp_path / "interview-files"),
     }

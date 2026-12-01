@@ -1,0 +1,51 @@
+"""Interview Management: documents that tests are written from. The application uses only `build`."""
+
+from pathlib import Path
+
+from ai_kit.jobs import JobQueue
+from ai_kit.llm.base import Embedder
+from ai_kit.vectors import VectorStore
+from litestar import Request
+from service_kit.app import Resources
+from ui_kit import Tile
+
+from app.module import DashboardSection, Module, RequirementDirectory
+from app.modules.interview_management.container import build_services
+from app.modules.interview_management.settings import InterviewSettings
+
+
+async def _dashboard(request: Request) -> DashboardSection:
+    documents = await request.app.state.interviews.documents.list()
+    ready = sum(d.status == "ready" for d in documents)
+    failed = sum(d.status == "failed" for d in documents)
+    return DashboardSection("Interview Management", [
+        Tile("Documents", str(len(documents)), "la-file-pdf"),
+        Tile("Vectorized", str(ready), "la-check-circle", "success" if ready else "neutral"),
+        Tile("Failed documents", str(failed), "la-exclamation-triangle", "danger" if failed else "neutral"),
+    ])
+
+
+def build(
+    settings: InterviewSettings,
+    resources: Resources,
+    *,
+    requirements: RequirementDirectory,
+    queue: JobQueue,
+    embedder: Embedder | None = None,
+    vectors: VectorStore | None = None,
+) -> Module:
+    services = build_services(settings, resources.sessions, resources.audit, queue=queue, embedder=embedder,
+                              vectors=vectors)
+    return Module(
+        name="Interview Management",
+        navigation=(),
+        audit_actions={
+            "document.upload": "Uploaded document", "document.vectorize": "Vectorized document",
+            "document.delete": "Deleted document", "document.link": "Changed document links",
+        },
+        handlers=[],
+        state={"interviews": services},
+        dashboard=_dashboard,
+        templates=Path(__file__).parent / "templates",
+        jobs=services.jobs,
+    )

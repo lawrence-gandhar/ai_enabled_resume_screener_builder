@@ -3,12 +3,13 @@
 from service_kit.config import ConfigError, load
 
 from app.modules.data_management.settings import DataManagementSettings
+from app.modules.interview_management.settings import InterviewSettings
 from app.modules.resume_builder.settings import ResumeBuilderSettings
 
 __all__ = ["ConfigError", "Settings", "load_settings"]
 
 
-class Settings(DataManagementSettings, ResumeBuilderSettings):
+class Settings(DataManagementSettings, ResumeBuilderSettings, InterviewSettings):
     pass
 
 

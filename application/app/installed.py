@@ -27,12 +27,17 @@ def build_modules(
     model: LanguageModel | None = None,
     vectors: VectorStore | None = None,
     model_status: ModelStatus | None = None,
+    document_vectors: VectorStore | None = None,
 ) -> list[Module]:
+    resume = modules.resume_builder.build(settings, resources, queue=queue, embedder=embedder, model=model,
+                                          vectors=vectors, model_status=model_status)
     # A new module is added to this list; the menu, dashboard, audit names and jobs follow from it.
     return [
         modules.data_management.build(settings, resources, adapters=adapters, resolve=resolve),
-        modules.resume_builder.build(settings, resources, queue=queue, embedder=embedder, model=model,
-                                     vectors=vectors, model_status=model_status),
+        resume,
+        modules.interview_management.build(
+            settings, resources, requirements=resume.requirements, queue=queue, embedder=embedder,
+            vectors=document_vectors),
     ]
 
 

@@ -61,6 +61,7 @@ def test_migrated_tables_match_the_models(database):
     from alembic.migration import MigrationContext
     from service_kit.db import Base
 
+    from app.modules.interview_management import models as interview_models  # noqa: F401
     from app.modules.resume_builder import models  # noqa: F401
 
     migrate("head")

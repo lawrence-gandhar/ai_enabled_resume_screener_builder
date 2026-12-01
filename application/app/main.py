@@ -34,11 +34,13 @@ def create_app(
     model: LanguageModel | None = None,
     vectors: VectorStore | None = None,
     model_status: ModelStatus | None = None,
+    document_vectors: VectorStore | None = None,
 ) -> Litestar:
     resources = build_resources(settings)
     installed = build_modules(
         settings, resources, queue=queue or CeleryQueue(create_celery_app(settings)), adapters=adapters,
-        resolve=resolve, embedder=embedder, model=model, vectors=vectors, model_status=model_status)
+        resolve=resolve, embedder=embedder, model=model, vectors=vectors, model_status=model_status,
+        document_vectors=document_vectors)
     job_handlers(installed)  # a job kind claimed twice stops start-up
     state: dict = {"modules": installed, "settings": settings}
     for module in installed:

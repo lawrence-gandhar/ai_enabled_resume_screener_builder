@@ -29,7 +29,8 @@ def client(settings_values):
     app = create_app(load_settings(**settings_values), stores={"sessions": MemoryStore()}, limiter=MemoryLoginLimiter(),
                      health_checks={"database": ok, "redis": ok}, adapters={"postgresql": FakeAdapter()},
                      resolve=resolve, queue=RecordingQueue(), embedder=FakeEmbedder(), model=model,
-                     vectors=MemoryVectorStore(), model_status=model)
+                     vectors=MemoryVectorStore(), model_status=model,
+                     document_vectors=MemoryVectorStore())
     with TestClient(app) as test_client:
         test_client.get("/login")
         test_client.post("/login", data={"username": "admin", "password": "correct-horse-battery",
@@ -64,7 +65,10 @@ def _imports(path: Path) -> set[str]:
     return found
 
 
-@pytest.mark.parametrize(("module", "other"), [("data_management", "resume_builder"), ("resume_builder", "data_management")])
+NAMES = ("data_management", "resume_builder", "interview_management")
+
+
+@pytest.mark.parametrize(("module", "other"), [(one, two) for one in NAMES for two in NAMES if one != two])
 def test_modules_do_not_import_each_other_or_the_application(module, other):
     allowed_from_app = ("app.module", f"app.modules.{module}")
     for path in (MODULES / module).rglob("*.py"):
