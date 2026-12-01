@@ -1,5 +1,7 @@
 """A person and the six kinds of detail kept about them."""
 
+from datetime import datetime
+
 from sqlalchemy import JSON, Boolean, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, declared_attr, mapped_column
 from service_kit.db import Base
@@ -22,8 +24,8 @@ class Person(Base):
     locked: Mapped[list] = mapped_column(JSON, default=list)  # fields corrected by hand
     other_emails: Mapped[list] = mapped_column(JSON, default=list)
     profile_version: Mapped[int] = mapped_column(Integer, default=0)
-    created_at = created()
-    updated_at = updated()
+    created_at: Mapped[datetime] = created()
+    updated_at: Mapped[datetime] = updated()
 
 
 class ProfileItem:
@@ -48,8 +50,8 @@ class ProfileItem:
     replaces: Mapped[str] = mapped_column(String(500), default="")  # the CV key a correction stands for
     hidden: Mapped[bool] = mapped_column(Boolean, default=False)
     added_by: Mapped[str] = mapped_column(String(150), default="")
-    created_at = created()
-    updated_at = updated()
+    created_at: Mapped[datetime] = created()
+    updated_at: Mapped[datetime] = updated()
 
 
 class PersonSkill(ProfileItem, Base):

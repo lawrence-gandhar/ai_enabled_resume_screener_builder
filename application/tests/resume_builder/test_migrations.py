@@ -70,3 +70,18 @@ def test_migrated_tables_match_the_models(database):
                ("add_table", "remove_table", "add_column", "remove_column")
                and "audit" not in str(d[:3]) and "connection" not in str(d[:3])]
     assert changed == []
+
+
+def test_person_tables_allow_the_same_empty_values_as_the_models(database):
+    from alembic.autogenerate import compare_metadata
+    from alembic.migration import MigrationContext
+    from service_kit.db import Base
+
+    from app.modules.resume_builder import models  # noqa: F401
+
+    migrate("head")
+    with database.connect() as connection:
+        differences = compare_metadata(MigrationContext.configure(connection), Base.metadata)
+    changed = [(change[2], change[3]) for group in differences if isinstance(group, list) for change in group
+               if change[0] == "modify_nullable" and change[2].startswith("person")]
+    assert changed == []
