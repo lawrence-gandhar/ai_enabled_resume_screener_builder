@@ -8,6 +8,7 @@ from app.modules.resume_builder.settings import ResumeBuilderSettings as Setting
 from app.modules.resume_builder.errors import Rejected
 from app.modules.resume_builder.jobs import JobQueue, guarded, is_busy, submit
 from app.modules.resume_builder.llm.base import Embedder, ModelError
+from app.modules.resume_builder.matching.criteria import criteria_of
 from app.modules.resume_builder.matching.judge import Judge
 from app.modules.resume_builder.matching.redaction import redact
 from app.modules.resume_builder.matching.scoring import Verdict, score
@@ -18,13 +19,6 @@ from app.modules.resume_builder.resumes.vectors import VectorStore
 
 TOP = 3
 EXCERPTS = 12
-
-
-def criteria_of(requirement: Requirement) -> list[dict]:
-    found = [{"kind": "must", "text": text} for text in requirement.must_have]
-    if requirement.min_years:
-        found.append({"kind": "must", "text": f"At least {requirement.min_years} years of relevant experience"})
-    return found + [{"kind": "nice", "text": text} for text in requirement.nice_to_have]
 
 
 @dataclass(frozen=True)
