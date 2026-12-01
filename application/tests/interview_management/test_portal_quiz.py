@@ -203,3 +203,22 @@ def test_a_deleted_requirement_stops_the_running_test(client, admin):
 
     admin(lambda s: s.repository.remove(Requirement, Requirement.id == role))
     assert answer(client, link, first.id, 1).status_code == 404 and MISSING in page(client, link)
+
+
+def test_the_page_can_ask_the_server_how_long_is_left(client, admin):
+    _, _, link = prepare(admin)
+    admin.participant("ben")
+    sign_in(client)
+    assert client.get(f"{link}/time").json() == {"seconds": 0}
+    post(client, f"{link}/start")
+    assert f'data-sync="{link}/time"' in client.get(link).text
+    assert 1190 <= client.get(f"{link}/time").json()["seconds"] <= 1200
+    attempt = attempts(admin)[0]
+    admin(lambda s: s.repository.change(Attempt, attempt.id, deadline=now() + timedelta(seconds=90)))
+    assert 80 <= client.get(f"{link}/time").json()["seconds"] <= 90
+    sign_in(client, "ben")
+    assert client.get(f"{link}/time").status_code == 404
+    sign_in(client)
+    admin(lambda s: s.repository.change(Attempt, attempt.id, deadline=now() - timedelta(minutes=1)))
+    assert client.get(f"{link}/time").json() == {"seconds": 0}
+    assert attempts(admin)[0].status == "expired"

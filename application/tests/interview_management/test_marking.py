@@ -74,3 +74,24 @@ def test_drawn_questions_lose_their_labels():
     labelled = ["A) right", "B) wrong one", "C) wrong two", "D) wrong three"]
     [drawn] = draw([question(1, labelled)], 1, random.Random(1))
     assert sorted(drawn["options"]) == sorted(OPTIONS) and drawn["options"][drawn["correct"]] == "right"
+
+
+@pytest.mark.parametrize("referring", [
+    "All of the above", "None of the above.", "Both A and B", "A and C only", "Neither (B) nor (D)",
+    "Any of these", "Both of the above", "none of the other options", "Options A or B", "Both B & C",
+])
+def test_options_that_refer_to_the_others_keep_their_written_order(referring):
+    options = ["first", "second", "third", referring]
+    for seed in range(30):
+        [drawn] = draw([question(1, options, correct=3)], 1, random.Random(seed))
+        assert drawn["options"] == options and drawn["correct"] == 3
+
+
+@pytest.mark.parametrize("plain", [
+    "Values above ten", "A list and a dictionary", "Use a or b", "Vitamin A", "All requests are logged",
+    "Plan B and then retry", "The layer below the API",
+])
+def test_ordinary_options_are_still_shuffled(plain):
+    options = ["first", "second", "third", plain]
+    orders = {tuple(draw([question(1, options)], 1, random.Random(seed))[0]["options"]) for seed in range(30)}
+    assert len(orders) > 1

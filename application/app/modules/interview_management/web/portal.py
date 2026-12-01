@@ -85,7 +85,18 @@ def _quiz(request: Request, participant: Participant, requirement: RequirementIn
           rows: list) -> Template:
     return _page(request, participant, "interview_portal_quiz.html", requirement.title, attempt_id=attempt.id,
                  submit=f"{base}/submit", questions=presenter.questions(rows, f"{base}/answers"),
-                 timer=Countdown(request.app.state.attempts.seconds_left(attempt), "quiz"))
+                 timer=Countdown(request.app.state.attempts.seconds_left(attempt), "quiz", f"{base}/time"))
+
+
+@get("/tests/{assignment_id:str}/time", guards=[TAKE_TESTS])
+async def time_left(request: Request, assignment_id: str) -> Response:
+    """The countdown's source of truth; 0 when nothing is running."""
+    participant, requirement = await _assigned(request, assignment_id)
+    if requirement is None:
+        return Response(None, status_code=404)
+    attempts = request.app.state.attempts
+    attempt = await attempts.latest(participant.id, requirement.id)
+    return Response({"seconds": attempts.seconds_left(attempt) if attempt else 0})
 
 
 @post("/tests/{assignment_id:str}/start", guards=[TAKE_TESTS])
@@ -128,4 +139,4 @@ async def submit(request: Request, assignment_id: str, data: FormData) -> Redire
     return _back(assignment_id)
 
 
-PAGES = [my_tests, one_test, start, save_answer, submit]
+PAGES = [my_tests, one_test, time_left, start, save_answer, submit]

@@ -209,11 +209,15 @@ def test_a_quiz_question_shows_text_safely_and_marks_only_the_choice():
     assert html.count('type="radio" class="form-check-input" name="q_q1"') == 4 and html.count(" checked") == 1
     assert 'value="1" checked' in html and 'hx-post="/t/answers"' in html and 'hx-trigger="click"' in html
     assert 'hx-params="question,option"' in html and 'role="status"' in html
+    assert html.count('hx-request=\'{"timeout": 8000}\'') == 4
 
 
 def test_a_countdown_shows_the_time_left_and_submits_its_form():
     html = render(use("countdown") + "{{ countdown(c) }}", c=Countdown(605, "quiz"))
     assert 'data-seconds="605"' in html and "10:05" in html and 'form="quiz"' in html and "data-confirm=" in html
+    assert "data-sync" not in html
+    synced = render(use("countdown") + "{{ countdown(c) }}", c=Countdown(5, "quiz", "/t/time"))
+    assert 'data-sync="/t/time"' in synced
 
 
 def test_an_answer_review_tags_the_chosen_and_correct_options():

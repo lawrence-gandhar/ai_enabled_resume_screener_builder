@@ -3,15 +3,17 @@
 import random
 
 from app.modules.interview_management.models import Attempt, AttemptQuestion, Question
-from app.modules.interview_management.questions.labels import without_labels
+from app.modules.interview_management.questions.labels import keeps_order, without_labels
 
 
 def draw(questions: list[Question], count: int, rng: random.Random) -> list[dict]:
-    """That many of the questions in random order, each with its options shuffled."""
+    """That many of the questions in random order, options shuffled unless they refer to each other."""
     drawn = []
     for question in rng.sample(questions, count):
         options = without_labels(question.options)
-        order = rng.sample(range(len(options)), len(options))
+        order = list(range(len(options)))
+        if not keeps_order(options):
+            rng.shuffle(order)
         drawn.append({"text": question.text, "options": [options[i] for i in order],
                       "correct": order.index(question.correct), "marks": question.marks})
     return drawn

@@ -178,6 +178,7 @@ class Countdown:
 
     seconds: int
     form_id: str
+    sync_url: str = ""  # replies {"seconds": n}: the time left by the server's clock
 
     @property
     def shown(self) -> str:

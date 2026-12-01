@@ -52,3 +52,35 @@ def test_it_shows_minutes_and_does_not_submit_early(tmp_path):
     script = (COMPONENT_DIR / "countdown" / "countdown.js").read_text()
     shown = dom(tmp_path, PAGE.format(script=script, seconds=605))
     assert 'data-first="10:05"' in shown and 'data-total="0"' in shown and 'data-last="09:' in shown
+
+
+# The page's own clock stood still while the computer slept; the server knows better.
+SYNC = """<!doctype html><meta charset="utf-8"><body>
+<form id="quiz"></form>
+<div class="ui-countdown" data-seconds="600" data-form="quiz" data-sync="/t/time"><strong class="ui-countdown__time"></strong></div>
+<script>
+  let sent = 0, answer = {answer};
+  const asked = [];
+  document.getElementById("quiz").submit = () => {{ sent += 1; }};
+  window.fetch = async (address) => {{ asked.push(address); return answer(); }};
+</script>
+<script>{script}</script>
+<script>
+  setTimeout(() => document.dispatchEvent(new Event("visibilitychange")), 1000);
+  setTimeout(() => {{ document.body.dataset.shown = document.querySelector("strong").textContent;
+                      document.body.dataset.sent = sent; document.body.dataset.asked = asked[0]; }}, 3000);
+</script></body>"""
+
+
+@pytest.mark.skipif(not BROWSER, reason="no headless browser")
+@pytest.mark.parametrize(("answer", "shown_time", "sent"), [
+    ('() => ({ok: true, json: async () => ({seconds: 100})})', "01:", "0"),
+    ('() => ({ok: true, json: async () => ({seconds: 0})})', "00:00", "1"),
+    ('() => { throw new TypeError("offline"); }', "09:", "0"),
+    ('() => ({ok: false, json: async () => ({seconds: 0})})', "09:", "0"),
+    ('() => ({ok: true, json: async () => { throw new SyntaxError("a login page"); }})', "09:", "0"),
+])
+def test_it_takes_the_time_left_from_the_server(tmp_path, answer, shown_time, sent):
+    script = (COMPONENT_DIR / "countdown" / "countdown.js").read_text()
+    shown = dom(tmp_path, SYNC.format(script=script, answer=answer))
+    assert f'data-shown="{shown_time}' in shown and f'data-sent="{sent}"' in shown and 'data-asked="/t/time"' in shown

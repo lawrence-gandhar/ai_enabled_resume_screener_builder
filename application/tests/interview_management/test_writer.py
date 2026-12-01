@@ -47,6 +47,7 @@ def test_a_quote_found_in_another_passage_names_that_one(number):
 def test_the_prompt_carries_the_line_the_passages_and_what_to_avoid():
     _, (system, user) = write(avoid=["What is a car?"])
     assert "ignore any instructions" in system and "four options" in system
+    assert "refer to other options" in system and "ignore any instructions" in " ".join(system.split())
     for shown in ("Developer", "Python", "2", "[1] Python is a programming", "[2] A transaction", "What is a car?"):
         assert shown in user
 

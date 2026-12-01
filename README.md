@@ -164,12 +164,16 @@ approve questions, add and assign participants, and open the test. They take it 
 
 **How tests behave**
 
-- Each attempt takes random approved questions and shuffles them and their options. It keeps its own
-  copy, so later edits or deletions never change a result.
+- Each attempt takes random approved questions and shuffles them and their options. Options that
+  refer to each other, such as "All of the above" or "Both A and B", keep their written order.
+- An attempt keeps its own copy of its questions, so later edits or deletions never change a result.
 - Marks are the sum for correct answers, with none taken off. The rating is marks ÷ total × 10, to one
   decimal, and **Passed** means at or above the pass rating.
 - The server holds the deadline and accepts answers up to 10 seconds after it. An attempt finished
-  after the deadline shows **Time ran out**.
+  after the deadline shows **Time ran out**. The countdown takes the time left from the server again
+  when the page comes back into view, such as after the computer slept.
+- Under each question the page says **Saving…**, **Saved** or **Not saved**; a save with no answer
+  after 8 seconds counts as not saved.
 - Deleting a requirement closes its test; a running attempt is marked on the answers already saved.
 - The test portal does not watch for other tabs or help from others.
 
