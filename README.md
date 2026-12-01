@@ -4,24 +4,110 @@ One web application, running in Docker, made of modules:
 
 | Module | What it does |
 |---|---|
-| Data Management | PostgreSQL connections with encrypted passwords |
-| Resume Builder | Upload PDF resumes, rate chosen CVs against requirements, generate CVs |
+| Data Management | Stores PostgreSQL connections, with encrypted passwords |
+| Resume Builder | Analyzes PDF CVs, rates the CVs you choose against requirements and generates tailored CVs |
 
-One sign-in, menu, dashboard and audit log cover both. Choosing tables, building queries and pipelines are not built yet.
+The modules share one sign-in, menu, dashboard and audit log. In Data Management, choosing tables,
+building queries and pipelines are not built yet. In Resume Builder, editing a CV or a profile by
+hand and merging people are not built yet.
 
 ## Run
+
+Requires Docker with Docker Compose, and an [Ollama](https://ollama.com) server for Resume Builder.
 
 ```bash
 python3 scripts/init_env.py      # once: creates .env (random secrets; PostgreSQL is postgres / 1234)
 docker compose up -d --build
 ```
 
-Open http://localhost:8000 (or your `WEB_PORT`) and log in with `ADMIN_USERNAME` and `ADMIN_PASSWORD` from `.env`.
+Open http://localhost:8000 (or your `WEB_PORT`) and log in with `ADMIN_USERNAME` and `ADMIN_PASSWORD`
+from `.env`.
 
-- Stop: `docker compose down`. Data stays in the volumes.
-- `docker compose down -v` also deletes the data.
-- Changing `POSTGRES_PASSWORD` after the first start does not change the stored database password.
-- Back up `ENCRYPTION_KEY` separately from the database.
+| Task | Command |
+|---|---|
+| Stop, keeping the data | `docker compose down` |
+| Delete the application **and all its data** | `docker compose down -v` |
+| Apply a change in `.env` | `docker compose up -d` |
+| Follow background jobs | `docker compose logs -f worker` |
+
+- The web port is reachable from this computer only, unless you change `WEB_BIND`.
+- Set a strong `POSTGRES_PASSWORD` outside local development. Changing it after the first start does
+  not change the password stored in the database.
+- Back up `ENCRYPTION_KEY` separately from the database. Stored connection passwords cannot be
+  recovered without it.
+
+## Resume Builder
+
+### Connect Ollama
+
+Set `OLLAMA_URL` in `.env`, for example `http://192.168.1.20:11434`, then run `docker compose up -d`.
+For Ollama on this computer use `http://host.docker.internal:11434`; `localhost` means the container
+itself. The server needs the chat model (`OLLAMA_CHAT_MODEL`) and the embedding model
+(`OLLAMA_EMBED_MODEL`). The **Dashboard** shows whether both are available.
+
+### Use it
+
+The model runs only when you press **Analyze selected**, **Analyze all**, **Analyze**,
+**Rate selected**, **Rate again**, **Create CV** or **Generate again**.
+
+1. **Upload** CVs on **People**. Uploading only stores them, listed under **CVs not analyzed**.
+2. **Analyze** them: tick files and press **Analyze selected**, or press **Analyze all**. Each CV is
+   analyzed once. CVs with the same email belong to one person, who appears after the analysis.
+3. **Add a requirement** on **Requirements**: must-have and nice-to-have lines, optional years of
+   experience and a pass score from 1 to 10 (7 unless changed).
+4. **Choose what to rate**, from either side, then press **Rate selected**:
+   - on a requirement's **Matches** page, tick one or more CVs;
+   - on a person's page, press **Choose requirements** beside a CV and tick one or more.
+
+   Both lists put likely matches first, from listed skills and earlier answers, without a score.
+5. **Read the results** on the **Matches** page. People are listed under **Meets requirement** or
+   **Below pass score**. Expand one to see each criterion with the quote behind it. The best CV is
+   marked **Recommended**. **Download** it, **Create CV** for a tailored PDF, or **Remove** it from
+   the requirement.
+
+**People** shows each person's skills and the five best requirements they fit, with **+N more** for
+the rest. A person's page shows which requirements each CV fits and every score.
+
+### How scores work
+
+- Only the CVs you chose for a requirement are scored. A person's **combined** score takes the best
+  answer to each criterion from those CVs.
+- The score is calculated by the application, from 1 to 10. Must-have lines count three times as much
+  as nice-to-have lines; a partial match counts half.
+- A criterion that matches a listed skill needs no model. An answer is saved and reused when the same
+  criterion appears again, ignoring case, spacing and punctuation. Similar wording is not treated as
+  the same.
+- A score marked **provisional** has criteria not checked yet. **Rate again** appears beside a CV that
+  failed or is not fully checked, for example after Ollama was unreachable or after the requirement
+  was edited.
+- Scores support a person's decision, they do not make it.
+
+### Limits
+
+- Text PDFs only; scanned pages do not work. Up to 10 MB and 20 pages per file, 20 files per upload.
+  An identical file is rejected.
+- Background jobs run one at a time, in the order you started them, and cannot be cancelled. A large
+  selection delays anything started after it.
+- To analyze a CV again, delete it and upload the file.
+- Deleting a requirement also deletes its results and generated CVs. Deleting a person deletes their
+  files, profile, results and CVs.
+
+### Privacy
+
+Uploaded files, profiles and vectors stay in this project's Docker volumes. CV text is sent to your
+Ollama address, so use a server you control, over HTTPS if it is on another computer. Names,
+email addresses, phone numbers and links are removed from the text before it is rated.
+
+### If something fails
+
+| Message or symptom | What to do |
+|---|---|
+| No Ollama address is set | Set `OLLAMA_URL` in `.env`, then `docker compose up -d` |
+| Ollama cannot be reached | Check the address and that Ollama accepts connections from this computer's Docker |
+| Ollama does not have the configured model | Pull the model on the Ollama server |
+| Ollama took too long to answer | Raise `OLLAMA_TIMEOUT` (seconds) |
+| No text found | The PDF is scanned; upload a text PDF |
+| A job stays **Queued** | Check `docker compose logs worker`. After an hour it can be started again |
 
 ## Add a database connection
 
@@ -32,27 +118,35 @@ Open **Connections**, choose **Add connection**, fill in the form, **Test connec
 - Encryption is verified by default. Choose another setting for a server without TLS.
 - Use a database account that can only read.
 
-## Resume Builder
+## Settings
 
-1. Set `OLLAMA_URL` in `.env`, for example `http://192.168.1.20:11434`, then run `docker compose up -d`.
-   The server needs the chat model (`OLLAMA_CHAT_MODEL`) and `nomic-embed-text`.
-2. Upload CVs on **People**. Uploading only stores them. Tick files and press **Analyze selected**
-   (or **Analyze all**). A CV is analyzed once; CVs with the same email belong to one person.
-3. Add a role on **Requirements**. Saving it starts nothing.
-4. Choose what to rate, from either side:
-   - on the requirement's **Matches** page, tick CVs and press **Rate selected**;
-   - on a person's page, press **Choose requirements** beside a CV, tick them and press **Rate selected**.
-   Both lists put likely matches first, from listed skills and earlier answers, without a score.
-5. Expand a person in the results, pick a CV (the best is marked **Recommended**), then **Download**
-   it or **Create CV**. **Remove** takes a CV off the requirement.
+All settings are in `.env`; [.env.example](.env.example) lists them with their defaults.
 
-Only chosen CVs are scored, and a person's combined score uses only those. Criteria answered before
-are not asked again. **Rate again** appears beside a chosen CV that failed or is not fully checked, for
-example after Ollama was unreachable or after a requirement was edited. Upgrading to this version
-clears earlier scores; analyses and saved answers are kept.
+| Setting | Purpose |
+|---|---|
+| `ADMIN_USERNAME`, `ADMIN_PASSWORD` | The one sign-in |
+| `WEB_BIND`, `WEB_PORT` | Where the web page listens |
+| `COOKIE_SECURE` | `false` for plain HTTP, `true` behind HTTPS |
+| `ALLOWED_DB_HOSTS` | Optional list of database hosts that may be connected to |
+| `OLLAMA_URL`, `OLLAMA_CHAT_MODEL`, `OLLAMA_EMBED_MODEL` | The Ollama server and its models |
+| `OLLAMA_TIMEOUT`, `OLLAMA_CONTEXT_SIZE` | Seconds to wait for a reply, and the model's context size |
+| `MAX_UPLOAD_MB`, `MAX_PAGES` | Upload limits |
 
-Only text PDFs work; scanned pages do not. Scores support a person's decision, they do not make it.
-Uploaded files and vectors stay in Docker volumes; resume text is sent to your Ollama address.
+## Back up and upgrade
+
+Back up the database and the uploaded files before an upgrade:
+
+```bash
+docker compose exec -T postgres pg_dump -U postgres resume_screener > ../backup.sql
+docker compose cp web:/data/resumes ../resume-files-backup
+```
+
+Both copies contain personal data. Keep them out of the repository and delete them when no longer
+needed.
+
+Then, with the new code checked out, run `docker compose up -d --build`. The database is upgraded
+automatically. Upgrading from a version that rated CVs automatically **clears earlier scores**;
+analyzed CVs and saved answers are kept, so choose the CVs again and press **Rate selected**.
 
 ## Test
 
@@ -64,13 +158,24 @@ pip install -e shared/ui_kit -e shared/service_kit -e "application[test]"
 (cd shared/ui_kit && pytest) && (cd application && pytest)
 ```
 
+The tests use SQLite and need no Ollama server. Browser script tests are skipped without Chrome or
+Chromium. PostgreSQL tests are skipped unless `TEST_PGVECTOR_URL` points to a **throwaway** database,
+because they empty its tables:
+
+```bash
+docker run -d --rm --name rs-throwaway -e POSTGRES_PASSWORD=throwaway -p 127.0.0.1:55432:5432 pgvector/pgvector:pg16
+export TEST_PGVECTOR_URL=postgresql+psycopg://postgres:throwaway@127.0.0.1:55432/postgres
+(cd application && DATABASE_URL=$TEST_PGVECTOR_URL alembic upgrade head && pytest)
+docker stop rs-throwaway
+```
+
 ## Layout
 
 | Path | Contents |
 |---|---|
 | `application/app/` | Sign-in wiring, menu, dashboard and worker |
 | `application/app/modules/<module>/` | One module each; modules never import each other |
-| `shared/ui_kit/` | Reusable components, one folder each with template and CSS |
+| `shared/ui_kit/` | Reusable components, one folder each with its template and CSS |
 | `shared/service_kit/` | Settings, logging, audit, login and web setup |
-| `docs/<module>/` | Module design and plans |
+| `docs/` | [Architecture](docs/architecture.md), and each module's design and plans |
 | `system_designs/` | System and data flow diagrams |
