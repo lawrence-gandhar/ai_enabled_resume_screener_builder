@@ -16,12 +16,17 @@ def fit_badges(fits: Fits, person_id: str, resume_id: str | None = None) -> Badg
     """The requirements a person, or one of their CVs, reaches the pass score for."""
     found: list[Fit] = fits.of(person_id, resume_id)
     items = [Badge(f"{f.requirement.title} · {f.score}/10" + (" (provisional)" if f.unchecked else ""), "success")
-             for f in found]
+             for f in found[:FITS_SHOWN]]
+    if len(found) > FITS_SHOWN:
+        items.append(Badge(f"+{len(found) - FITS_SHOWN} more", href=f"/people/{person_id}"))
     return Badges(items, "Fits none yet" if person_id in fits.rated else "Not rated yet")
 
 
 PAIR_STATUS = {"queued": Badge("Queued", "warning"), "processing": Badge("Rating", "warning"),
                "failed": Badge("Failed", "danger"), "ready": Badge("Not fully rated")}
+
+
+FITS_SHOWN = 5
 
 
 def suggestion_rows(suggestions: list[Suggestion]) -> list[PickRow]:
@@ -61,6 +66,15 @@ def unfinished_table(requirement_id: str, pairs: list[Unfinished]) -> Table:
 
 def _fit(requirement: Requirement, rating: Rating) -> Badge:
     return Badge("Fits", "success") if rating.score >= requirement.pass_score else Badge("Below pass score")
+
+
+def fits_first(entries: list[tuple[Requirement, list[Rating]]]) -> list[tuple[Requirement, list[Rating]]]:
+    """Requirements the person reaches the pass score for, before the rest; otherwise as given."""
+    def fits(entry) -> bool:
+        requirement, ratings = entry
+        return any(r.resume_id is None and r.score >= requirement.pass_score for r in ratings)
+
+    return sorted(entries, key=lambda entry: not fits(entry))
 
 
 def person_ratings_table(entries: list[tuple[Requirement, list[Rating]]], resumes: list[Resume]) -> Table:

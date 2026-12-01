@@ -2,6 +2,7 @@
 {% from "page_header/page_header.html" import page_header %}
 {% from "card/card.html" import card %}
 {% from "table/table.html" import table %}
+{% from "pagination/pagination.html" import pagination %}
 {% from "badge_list/badge_list.html" import badge_list %}
 {% from "page_grid/page_grid.html" import page_stack, page_split %}
 {% from "profile_section/profile_section.html" import profile_section %}
@@ -10,10 +11,10 @@
   <a class="btn btn-light ui-button" href="/people"><i class="las la-arrow-left"></i>All people</a>
   <button type="button" class="btn btn-link-danger ui-button" hx-post="/people/{{ person.id }}/delete" hx-confirm="Delete {{ person.name }}, with all their CVs and match results? This cannot be undone."><i class="las la-trash"></i>Delete person</button>
 {% endcall %}
-<div id="person-region"{% if polling %} hx-get="/people/{{ person.id }}" hx-select="#person-region" hx-trigger="every 3s" hx-swap="outerHTML"{% endif %}>
+<div id="person-region"{% if polling %} hx-get="/people/{{ person.id }}?page={{ pages.current }}" hx-select="#person-region" hx-trigger="every 3s" hx-swap="outerHTML"{% endif %}>
   {% call page_stack() %}
   {% call card("Uploaded CVs") %}{{ table(files) }}{% endcall %}
-  {% call card("Ratings") %}{{ table(ratings) }}{% endcall %}
+  {% call card("Ratings") %}{{ table(ratings) }}{{ pagination(pages) }}{% endcall %}
   {% call page_split() %}
     {% call page_stack() %}
       {% call card("Skills") %}<div class="p-3">{{ badge_list(skills) }}</div>{% endcall %}

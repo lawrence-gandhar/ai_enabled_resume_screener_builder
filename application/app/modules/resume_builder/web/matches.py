@@ -1,20 +1,27 @@
 """Web handlers for a requirement's results."""
 
 from litestar import Controller, Request, Response, get, post
+from litestar.params import Parameter
 from litestar.response import Template
 from service_kit.auth.guards import require
 from service_kit.web import app_page, page
+from ui_kit import Page
 
+from app.modules.resume_builder import paging
+from app.modules.resume_builder.paging import link, paged
 from app.modules.resume_builder.permissions import Permission
 from app.modules.resume_builder.presenters import matches as presenter
 from app.modules.resume_builder.web import NOTICES, actor, redirect, refused, services
 
 
-async def _results_context(request: Request, requirement_id: str) -> dict:
+async def _results_context(request: Request, requirement_id: str, number: int = 1, choose: int = 1,
+                           q: str = "") -> dict:
     found = services(request)
-    view = await found.matches.view(requirement_id)
+    view = await found.matches.view(requirement_id, number)
+    base = link(f"/requirements/{requirement_id}/matches", q=q, choose=choose)
     return {"requirement_id": requirement_id, "view": view, "cvs": await found.cvs.existing(requirement_id),
-            "unfinished": presenter.unfinished_table(requirement_id, view.unfinished)}
+            "unfinished": presenter.unfinished_table(requirement_id, view.unfinished),
+            "pages": Page(view.page, view.pages, base), "choose": choose, "page_size": paging.PAGE_SIZE}
 
 
 class MatchController(Controller):
@@ -22,21 +29,26 @@ class MatchController(Controller):
     guards = [require(Permission.RUN_MATCHES, "matches")]
 
     @get("/matches")
-    async def matches(self, request: Request, requirement_id: str, q: str = "", notice: str = "") -> Template:
+    async def matches(self, request: Request, requirement_id: str, q: str = "", notice: str = "",
+                      number: int = Parameter(query="page", default=1), choose: int = 1) -> Template:
         requirement = await services(request).requirements.get(requirement_id)
-        context = await _results_context(request, requirement_id)
-        suggestions = await services(request).matches.choices(requirement_id, q)
+        base = link(f"/requirements/{requirement_id}/matches", q=q, page=number)
+        suggestions, choosing = paged(
+            await services(request).matches.choices(requirement_id, q), choose, base, "choose")
+        context = await _results_context(request, requirement_id, number, choosing.current, q)
         await request.app.state.audit.record(actor(request), "match.view", requirement.title, "success")
         return app_page(request, "matches.html", "/requirements", title="Matches", requirement=requirement,
-                        query=q, chooser=presenter.choose_cvs(requirement_id, suggestions),
+                        query=q, chooser=presenter.choose_cvs(requirement_id, suggestions), choosing=choosing,
                         notice=NOTICES.get(notice), **context)
 
     @get("/results")
-    async def results(self, request: Request, requirement_id: str, seen: str = "") -> Response:
+    async def results(self, request: Request, requirement_id: str, seen: str = "",
+                      number: int = Parameter(query="page", default=1), choose: int = 1) -> Response:
         # 204 makes HTMX keep the screen as it is.
         if seen and seen == await services(request).matches.version(requirement_id):
             return Response(None, status_code=204)
-        return page(request, "results_region.html", **await _results_context(request, requirement_id))
+        context = await _results_context(request, requirement_id, number, choose)
+        return page(request, "results_region.html", **context)
 
     @post("/rate", status_code=200)
     async def rate(self, request: Request, requirement_id: str) -> Response | Template:

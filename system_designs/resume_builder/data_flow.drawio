@@ -37,13 +37,13 @@
         <mxCell id="req" value="Requirement&lt;br&gt;with pass score" style="rounded=1;whiteSpace=wrap;html=1;fontStyle=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
           <mxGeometry x="210" y="330" width="170" height="60" as="geometry" />
         </mxCell>
-        <mxCell id="dbm" value="Saved answers and&lt;br&gt;stored skills (at once)" style="rounded=1;whiteSpace=wrap;html=1;fontStyle=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+        <mxCell id="dbm" value="Admin chooses pairs of&lt;br&gt;CV and requirement&lt;br&gt;(likely matches first)" style="rounded=1;whiteSpace=wrap;html=1;fontStyle=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
           <mxGeometry x="470" y="330" width="170" height="60" as="geometry" />
         </mxCell>
-        <mxCell id="judge" value="[job] Per CV: model judges&lt;br&gt;only unanswered criteria" style="rounded=1;whiteSpace=wrap;html=1;fontStyle=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+        <mxCell id="judge" value="[job] Per CV: model judges&lt;br&gt;unanswered criteria of&lt;br&gt;chosen pairs only" style="rounded=1;whiteSpace=wrap;html=1;fontStyle=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
           <mxGeometry x="730" y="330" width="170" height="60" as="geometry" />
         </mxCell>
-        <mxCell id="score" value="Verify quotes, save answers,&lt;br&gt;score each CV and combined" style="rounded=1;whiteSpace=wrap;html=1;fontStyle=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+        <mxCell id="score" value="Verify quotes, save answers,&lt;br&gt;score chosen CVs and combined" style="rounded=1;whiteSpace=wrap;html=1;fontStyle=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
           <mxGeometry x="990" y="330" width="170" height="60" as="geometry" />
         </mxCell>
         <mxCell id="list" value="Meets / Below pass score,&lt;br&gt;recommended CV" style="rounded=1;whiteSpace=wrap;html=1;fontStyle=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
@@ -79,7 +79,7 @@
         <mxCell id="e2" value="" edge="1" parent="1" source="up" target="files" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;labelBackgroundColor=#ffffff;">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="e3" value="queued" edge="1" parent="1" source="up" target="read" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;labelBackgroundColor=#ffffff;">
+        <mxCell id="e3" value="Analyze clicked" edge="1" parent="1" source="up" target="read" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;labelBackgroundColor=#ffffff;">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
         <mxCell id="e4" value="store" edge="1" parent="1" source="read" target="vec" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;labelBackgroundColor=#ffffff;">
@@ -100,13 +100,13 @@
         <mxCell id="e9" value="" edge="1" parent="1" source="ba2" target="req" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;labelBackgroundColor=#ffffff;">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="e10" value="saved" edge="1" parent="1" source="req" target="dbm" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;labelBackgroundColor=#ffffff;">
+        <mxCell id="e10" value="choose" edge="1" parent="1" source="req" target="dbm" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;labelBackgroundColor=#ffffff;">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
         <mxCell id="e11" value="stored readings" edge="1" parent="1" source="people" target="dbm" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;labelBackgroundColor=#ffffff;exitX=0;exitY=0.5;entryX=0.5;entryY=0;">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="e12" value="unmatched" edge="1" parent="1" source="dbm" target="judge" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;labelBackgroundColor=#ffffff;">
+        <mxCell id="e12" value="Rate selected" edge="1" parent="1" source="dbm" target="judge" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;labelBackgroundColor=#ffffff;">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
         <mxCell id="e13" value="verdicts" edge="1" parent="1" source="judge" target="score" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;labelBackgroundColor=#ffffff;">

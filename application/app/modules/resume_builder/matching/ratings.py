@@ -1,6 +1,7 @@
 """Chosen pairs of CV and requirement, and the scores computed for them from what is stored."""
 
 import logging
+from collections.abc import Mapping
 from dataclasses import dataclass
 
 from service_kit.audit.service import AuditService
@@ -42,6 +43,16 @@ def skills_of(resume: Resume) -> list[str]:
 
 def _met(verdicts: list[Verdict]) -> int:
     return sum(v.verdict == "met" for v in verdicts)
+
+
+def unanswered(resume: Resume, requirements: list[Requirement], answers: Mapping[str, object]) -> list[dict]:
+    found: dict[str, dict] = {}
+    for requirement in requirements:
+        criteria = criteria_of(requirement)
+        for criterion, verdict in zip(criteria, cv_verdicts(criteria, skills_of(resume), answers)):
+            if verdict.verdict == "not_checked":
+                found.setdefault(criterion_key(criterion["text"]), criterion)
+    return list(found.values())
 
 
 class RatingService:
@@ -102,14 +113,7 @@ class RatingService:
         """Criteria that neither a skill nor a saved answer settles, one per key."""
         if not resume.is_read:
             return []
-        answers = (await self._ratings.answers([resume.id]))[resume.id]
-        found: dict[str, dict] = {}
-        for requirement in requirements:
-            criteria = criteria_of(requirement)
-            for criterion, verdict in zip(criteria, cv_verdicts(criteria, skills_of(resume), answers)):
-                if verdict.verdict == "not_checked":
-                    found.setdefault(criterion_key(criterion["text"]), criterion)
-        return list(found.values())
+        return unanswered(resume, requirements, (await self._ratings.answers([resume.id]))[resume.id])
 
     async def choose(self, actor: str, wanted: list[tuple[str, str]]) -> tuple[int, int]:
         """Choose (requirement, CV) pairs and queue what needs the model. Returns pairs and CVs queued."""

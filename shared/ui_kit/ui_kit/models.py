@@ -47,6 +47,7 @@ class Page:
     current: int
     total: int
     base_url: str
+    param: str = "page"  # the query parameter holding the page number
 
 
 @dataclass(frozen=True)
@@ -68,6 +69,7 @@ class Badge:
     label: str
     tone: str = "neutral"  # neutral, success, danger, warning
     kind: str = "badge"
+    href: str = ""  # makes the badge a link
 
 
 @dataclass(frozen=True)

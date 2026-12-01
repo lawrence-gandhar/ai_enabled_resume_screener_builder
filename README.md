@@ -5,7 +5,7 @@ One web application, running in Docker, made of modules:
 | Module | What it does |
 |---|---|
 | Data Management | PostgreSQL connections with encrypted passwords |
-| Resume Builder | Upload PDF resumes, match them to requirements, generate CVs |
+| Resume Builder | Upload PDF resumes, rate chosen CVs against requirements, generate CVs |
 
 One sign-in, menu, dashboard and audit log cover both. Choosing tables, building queries and pipelines are not built yet.
 
@@ -36,15 +36,20 @@ Open **Connections**, choose **Add connection**, fill in the form, **Test connec
 
 1. Set `OLLAMA_URL` in `.env`, for example `http://192.168.1.20:11434`, then run `docker compose up -d`.
    The server needs the chat model (`OLLAMA_CHAT_MODEL`) and `nomic-embed-text`.
-2. Upload CVs on **People** and wait until each is read. A CV is read once; CVs with the same
-   email belong to one person.
-3. Add a role on **Requirements**. Every CV is rated in the background, and each person gets a score
-   per CV and a combined score. Criteria asked before are not asked again.
-4. Open **Find matches**, expand a person, pick a CV (the best is marked **Recommended**), then
-   **Download** it or **Create CV**.
+2. Upload CVs on **People**. Uploading only stores them. Tick files and press **Analyze selected**
+   (or **Analyze all**). A CV is analyzed once; CVs with the same email belong to one person.
+3. Add a role on **Requirements**. Saving it starts nothing.
+4. Choose what to rate, from either side:
+   - on the requirement's **Matches** page, tick CVs and press **Rate selected**;
+   - on a person's page, press **Choose requirements** beside a CV, tick them and press **Rate selected**.
+   Both lists put likely matches first, from listed skills and earlier answers, without a score.
+5. Expand a person in the results, pick a CV (the best is marked **Recommended**), then **Download**
+   it or **Create CV**. **Remove** takes a CV off the requirement.
 
-**Rate now** appears if ratings are incomplete, for example after Ollama was unreachable or after
-upgrading an existing installation.
+Only chosen CVs are scored, and a person's combined score uses only those. Criteria answered before
+are not asked again. **Rate again** appears beside a chosen CV that failed or is not fully checked, for
+example after Ollama was unreachable or after a requirement was edited. Upgrading to this version
+clears earlier scores; analyses and saved answers are kept.
 
 Only text PDFs work; scanned pages do not. Scores support a person's decision, they do not make it.
 Uploaded files and vectors stay in Docker volumes; resume text is sent to your Ollama address.

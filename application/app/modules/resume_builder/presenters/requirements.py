@@ -23,7 +23,7 @@ def requirements_table(requirements: list[Requirement]) -> Table:
     columns = [Column("title", "Requirement"), Column("must", "Must have"), Column("pass", "Pass score"),
                Column("added", "Added"),
                Column("actions", "")]
-    return Table("requirements-table", columns, rows)
+    return Table("requirements-table", columns, rows, "No requirements match your search.")
 
 
 def requirement_fields(values: dict, errors: dict) -> list[Field]:

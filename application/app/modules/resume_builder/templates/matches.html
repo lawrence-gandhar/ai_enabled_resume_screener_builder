@@ -3,6 +3,7 @@
 {% from "card/card.html" import card %}
 {% from "search/search.html" import search %}
 {% from "pick_list/pick_list.html" import pick_list %}
+{% from "pagination/pagination.html" import pagination %}
 {% from "page_grid/page_grid.html" import page_stack %}
 {% block content %}
 {% call page_header(requirement.title, "Scores support a person's decision. Check the evidence before acting on a score.") %}
@@ -10,7 +11,7 @@
   <a class="btn btn-light ui-button" href="/requirements"><i class="las la-arrow-left"></i>All requirements</a>
 {% endcall %}
 {% call page_stack() %}
-  {% call card("Choose CVs") %}{{ pick_list(chooser) }}{% endcall %}
+  {% call card("Choose CVs") %}{{ pick_list(chooser) }}{{ pagination(choosing) }}{% endcall %}
   {% include "results_region.html" %}
 {% endcall %}
 {% endblock %}

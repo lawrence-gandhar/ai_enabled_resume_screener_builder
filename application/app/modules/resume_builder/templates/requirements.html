@@ -3,11 +3,14 @@
 {% from "button/button.html" import button %}
 {% from "card/card.html" import card %}
 {% from "table/table.html" import table %}
+{% from "search/search.html" import search %}
+{% from "pagination/pagination.html" import pagination %}
 {% from "empty_state/empty_state.html" import empty_state %}
 {% block content %}
 {% call page_header("Requirements", "Describe a role, then choose the CVs to rate against it.") %}
+  {% if total %}{{ search("/requirements", query, "Search by title", "Search requirements") }}{% endif %}
   {{ button("Add requirement", "la-plus", get="/requirements/new") }}
 {% endcall %}
-{% if total %}{{ table(table_data) }}
+{% if total %}{{ table(table_data) }}{{ pagination(pages) }}
 {% else %}{% call card() %}{% call empty_state("No requirements yet", "la-clipboard-list", "Add the skills a role needs, then choose CVs to rate.") %}{{ button("Add requirement", "la-plus", get="/requirements/new") }}{% endcall %}{% endcall %}{% endif %}
 {% endblock %}

@@ -1,11 +1,13 @@
 """Web handlers for requirements."""
 
 from litestar import Controller, Request, Response, get, post
+from litestar.params import Parameter
 from litestar.response import Template
 from service_kit.auth.guards import require
 from service_kit.web import app_page, page
 
 from app.modules.resume_builder.errors import Rejected
+from app.modules.resume_builder.paging import link, paged
 from app.modules.resume_builder.permissions import Permission
 from app.modules.resume_builder.presenters import requirements as presenter
 from app.modules.resume_builder.web import NOTICES, FormData, actor, redirect, services
@@ -22,10 +24,14 @@ class RequirementController(Controller):
     guards = [require(Permission.MANAGE_REQUIREMENTS, "requirements")]
 
     @get()
-    async def index(self, request: Request, notice: str = "") -> Template:
+    async def index(self, request: Request, q: str = "", notice: str = "",
+                    number: int = Parameter(query="page", default=1)) -> Template:
         found = await services(request).requirements.list()
-        return app_page(request, "requirements.html", "/requirements", title="Requirements",
-                        total=len(found), table_data=presenter.requirements_table(found), notice=NOTICES.get(notice))
+        wanted = q.strip().casefold()
+        shown, pages = paged([r for r in found if wanted in r.title.casefold()], number, link("/requirements", q=q))
+        return app_page(request, "requirements.html", "/requirements", title="Requirements", query=q,
+                        total=len(found), table_data=presenter.requirements_table(shown), pages=pages,
+                        notice=NOTICES.get(notice))
 
     @get("/new")
     async def new(self, request: Request) -> Template:

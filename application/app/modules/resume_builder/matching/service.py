@@ -3,10 +3,11 @@
 from dataclasses import dataclass
 from hashlib import sha256
 
+from app.modules.resume_builder import paging
 from app.modules.resume_builder.errors import message
 from app.modules.resume_builder.jobs import is_busy
 from app.modules.resume_builder.matching.models import Rating, RatingState
-from app.modules.resume_builder.matching.ratings import PersonRating, RatingService
+from app.modules.resume_builder.matching.ratings import PersonRating, RatingService, unanswered
 from app.modules.resume_builder.matching.repository import RatingRepository
 from app.modules.resume_builder.matching.scoring import Verdict
 from app.modules.resume_builder.matching.suggestions import Suggestion, cvs_for, requirements_for
@@ -56,6 +57,11 @@ class ResultsView:
     pass_score: int
     version: str  # changes whenever the screen would
     polling: bool  # a CV is being rated
+    meets_total: int
+    below_total: int
+    unfinished_total: int
+    page: int
+    pages: int
 
 
 def _cv_results(found: PersonRating, stored: dict[str | None, Rating]) -> list[CvResult]:
@@ -126,15 +132,20 @@ class MatchService:
         seen = (str(requirement.updated_at), ratings, pairs)
         return sha256(repr(seen).encode()).hexdigest()[:16]
 
-    async def view(self, requirement_id: str) -> ResultsView:
+    async def view(self, requirement_id: str, number: int = 1) -> ResultsView:
         requirement = await self._requirements.get(requirement_id)
         version = await self.version(requirement_id)  # read first, so a later change is not missed
-        candidates = await self._candidates(requirement)
-        meets = [c for c in candidates if c.score >= requirement.pass_score]
-        below = [c for c in candidates if c.score < requirement.pass_score]
+        ranked = await self._ranked(requirement_id)
+        meets_total = sum(stored[None].score >= requirement.pass_score for _, stored in ranked)
+        current, pages, start = paging.window(len(ranked), number)
+        candidates = await self._candidates(requirement, ranked[start:start + paging.PAGE_SIZE])
         pairs = await self._store.pairs(requirement_id=requirement_id)
-        return ResultsView(meets, below, await self._unfinished(requirement, pairs), requirement.pass_score,
-                           version, any(is_busy(p) for p in pairs))
+        unfinished = await self._unfinished(requirement, pairs)
+        return ResultsView(
+            [c for c in candidates if c.score >= requirement.pass_score],
+            [c for c in candidates if c.score < requirement.pass_score],
+            unfinished[:paging.PAGE_SIZE], requirement.pass_score, version, any(is_busy(p) for p in pairs),
+            meets_total, len(ranked) - meets_total, len(unfinished), current, pages)
 
     async def choices(self, requirement_id: str, query: str = "") -> list[Suggestion]:
         """Analyzed CVs that could be chosen: all but those chosen and fully rated."""
@@ -160,33 +171,43 @@ class MatchService:
         return [s for s in found
                 if not (s.value in chosen and not s.to_ask) and wanted in s.title.casefold()]
 
-    async def _candidates(self, requirement: Requirement) -> list[Candidate]:
+    async def _ranked(self, requirement_id: str) -> list[tuple[Person, dict[str | None, Rating]]]:
+        """Everyone with a combined score, best first, with their stored scores."""
         by_person: dict[str, dict[str | None, Rating]] = {}
-        for rating in await self._store.ratings(requirement.id):
+        for rating in await self._store.ratings(requirement_id):
             by_person.setdefault(rating.person_id, {})[rating.resume_id] = rating
+        people = await self._repository.find(Person, Person.id.in_(list(by_person)))
+        found = [(person, by_person[person.id]) for person in people if None in by_person[person.id]]
+        return sorted(found, key=lambda item: (
+            -item[1][None].score, -item[1][None].met, item[0].name.casefold()))
+
+    async def _candidates(self, requirement: Requirement, ranked: list) -> list[Candidate]:
         found = []
-        for person_id, stored in by_person.items():
-            person = await self._repository.get(Person, person_id)
-            evaluation = await self._ratings.evaluate(requirement, person_id)
-            combined = stored.get(None)
-            if person is None or evaluation is None or combined is None:
+        for person, stored in ranked:
+            evaluation = await self._ratings.evaluate(requirement, person.id)
+            if evaluation is None:
                 continue
-            found.append(Candidate(person_id, person.name, combined.score, combined.met, combined.unchecked,
+            combined = stored[None]
+            found.append(Candidate(person.id, person.name, combined.score, combined.met, combined.unchecked,
                                    evaluation.verdicts, _cv_results(evaluation, stored)))
-        return sorted(found, key=lambda c: (-c.score, -c.met, c.name.casefold()))
+        return found
 
     async def _unfinished(self, requirement: Requirement, pairs: list[RatingState]) -> list[Unfinished]:
+        """Chosen CVs without a complete score, failed ones first."""
+        resume_ids = [pair.resume_id for pair in pairs]
+        resumes = {r.id: r for r in await self._repository.find(Resume, Resume.id.in_(resume_ids))}
+        answers = await self._store.answers(resume_ids)
+        names = {p.id: p.name for p in await self._repository.find(
+            Person, Person.id.in_([r.person_id for r in resumes.values()]))}
         found = []
         for pair in pairs:
-            resume = await self._repository.get(Resume, pair.resume_id)
+            resume = resumes.get(pair.resume_id)
             if resume is None:
                 continue
-            busy = is_busy(pair)
-            if pair.status == "ready" and not await self._ratings.missing(resume, [requirement]):
+            busy, failed = is_busy(pair), pair.status == "failed"
+            if pair.status == "ready" and not unanswered(resume, [requirement], answers[resume.id]):
                 continue
-            person = await self._repository.get(Person, resume.person_id)
-            failed = pair.status == "failed"
-            found.append(Unfinished(resume.id, resume.filename, person.name if person else resume.display_name,
+            found.append(Unfinished(resume.id, resume.filename, names.get(resume.person_id, resume.display_name),
                                     pair.status if busy or failed else "ready",
                                     message(pair.error_code) if failed else ""))
-        return found
+        return sorted(found, key=lambda item: item.status != "failed")

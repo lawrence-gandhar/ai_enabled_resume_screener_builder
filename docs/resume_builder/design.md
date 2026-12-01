@@ -1,7 +1,7 @@
 # Resume Builder: Module Design
 
 Date: 2026-11-30
-Status: **Version 2 approved 2026-11-30, partly built.** People and profiles (stage 1) and stored ratings (`plans/2026-12-01-stored-ratings.md`) are built; BA editing, merge and the CV editor are not. **Revision 3 (manual analyze, and rating of chosen CVs) is agreed and not built.**
+Status: **Version 2 approved 2026-11-30, partly built.** People and profiles (stage 1) and stored ratings (`plans/2026-12-01-stored-ratings.md`) are built; BA editing, merge and the CV editor are not. **Revision 3 (manual analyze, and rating of chosen CVs) is built** (`plans/2026-12-01-manual-analyze-rate.md`).
 Data flow: `system_designs/resume_builder/data_flow.drawio`
 Original diagram: `system_designs/resume_builder.drawio`
 System shape: `docs/architecture.md` (one web application made of modules)

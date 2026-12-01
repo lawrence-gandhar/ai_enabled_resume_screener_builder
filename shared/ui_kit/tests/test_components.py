@@ -51,6 +51,16 @@ def test_pick_list_posts_the_ticked_values():
     assert "&lt;b&gt;cv" in html and "Python" in html
 
 
+def test_pagination_keeps_an_existing_query():
+    html = render(use("pagination") + "{{ pagination(p) }}", p=Page(1, 2, "/r?q=a", "cvs"))
+    assert 'href="/r?q=a&amp;cvs=2"' in html
+
+
+def test_a_badge_can_be_a_link():
+    html = render(use("badge") + "{{ badge(b) }}", b=Badge("+2 more", href="/people/x"))
+    assert '<a class="ui-badge ui-badge--neutral" href="/people/x">+2 more</a>' in html
+
+
 def test_empty_table_shows_empty_state():
     html = render(use("table") + "{{ table(data) }}", data=Table("t1", [Column("name", "Name")], [], "Nothing yet"))
     assert "Nothing yet" in html and "<table" not in html

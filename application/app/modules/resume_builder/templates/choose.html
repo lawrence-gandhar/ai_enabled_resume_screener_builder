@@ -3,10 +3,11 @@
 {% from "card/card.html" import card %}
 {% from "search/search.html" import search %}
 {% from "pick_list/pick_list.html" import pick_list %}
+{% from "pagination/pagination.html" import pagination %}
 {% block content %}
 {% call page_header("Choose requirements", person.name ~ " · " ~ resume.filename) %}
   {{ search("/people/" ~ person.id ~ "/cv/" ~ resume.id ~ "/choose", query, "Search by title", "Search requirements") }}
   <a class="btn btn-light ui-button" href="/people/{{ person.id }}"><i class="las la-arrow-left"></i>Back to person</a>
 {% endcall %}
-{% call card("Requirements") %}{{ pick_list(chooser) }}{% endcall %}
+{% call card("Requirements") %}{{ pick_list(chooser) }}{{ pagination(pages) }}{% endcall %}
 {% endblock %}

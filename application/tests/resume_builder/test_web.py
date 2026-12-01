@@ -333,7 +333,7 @@ def test_a_poll_with_nothing_new_leaves_the_results_alone(app_client, world):
     requirement_id = re.search(r"/requirements/([0-9a-f]{32})/matches", app_client.get("/requirements").text).group(1)
     post_ids(app_client, f"/requirements/{requirement_id}/rate", resume.id)
     shown = app_client.get(f"/requirements/{requirement_id}/matches").text
-    poll = re.search(r'hx-get="(/requirements/[0-9a-f]{32}/results\?seen=[0-9a-f]+)"', shown).group(1)
+    poll = re.search(r'hx-get="(/requirements/[0-9a-f]{32}/results\?seen=[0-9a-f]+[^"]*)"', shown).group(1).replace("&amp;", "&")
     quiet = app_client.get(poll, headers=HTMX)
     assert quiet.status_code == 204 and quiet.content == b""
     work(app_client, world)
@@ -503,3 +503,65 @@ def test_search_narrows_the_requirements(app_client, world):
     titled(app_client, "Rust role", "Rust")
     page = app_client.get(choose_url(resume) + "?q=rust").text
     assert "Rust role" in page and "Python role" not in page
+
+
+def test_requirements_are_paged_and_searched(app_client):
+    for number in range(26):
+        post(app_client, "/requirements", requirement_form(title=f"Role {number:02d}"))
+    first = app_client.get("/requirements").text
+    assert "Page 1 of 2" in first and "Role 25" in first and "Role 00" not in first
+    assert "Role 00" in app_client.get("/requirements?page=2").text
+    assert "Role 00" in app_client.get("/requirements?page=99").text
+    found = app_client.get("/requirements?q=role 07").text
+    assert "Role 07" in found and "Role 08" not in found and "Page 1" not in found
+    assert "No requirements match" in app_client.get("/requirements?q=cobol").text
+
+
+def test_people_show_five_fits_and_a_count(app_client, world):
+    resume = ready_resume(app_client, world)
+    for number in range(7):
+        rate(app_client, world, titled(app_client, f"Role {number}", "Python"), resume.id)
+    page = app_client.get("/people").text
+    assert page.count("10/10") == 5
+    assert f'<a class="ui-badge ui-badge--neutral" href="/people/{resume.person_id}">+2 more</a>' in page
+
+
+def test_results_page_two_keeps_polling_that_page(app_client, world, monkeypatch):
+    monkeypatch.setattr("app.modules.resume_builder.paging.PAGE_SIZE", 1)
+    first = ready_resume(app_client, world)
+    second = ready_resume(app_client, world, "Ben Ode", "ben@example.com", "SQL tuning", filename="ben.pdf")
+    requirement_id = titled(app_client, "API role", "Builds APIs")
+    post_ids(app_client, f"/requirements/{requirement_id}/rate", first.id, second.id)
+    page = app_client.get(f"/requirements/{requirement_id}/matches?page=2").text
+    results = page[page.index('id="results-region"'):]
+    assert "results?seen=" in results and "page=2" in results.split("hx-trigger")[0]
+    assert "Below pass score (2)" in results and results.count('class="ui-match" ') == 1
+    assert "Page 2 of 2" in results
+
+
+def test_choosing_lists_are_paged_apart_from_the_results(app_client, world, monkeypatch):
+    monkeypatch.setattr("app.modules.resume_builder.paging.PAGE_SIZE", 1)
+    ready_resume(app_client, world)
+    ready_resume(app_client, world, "Ben Ode", "ben@example.com", "SQL tuning", filename="ben.pdf")
+    requirement_id = titled(app_client, "Python role", "Python")
+    base = f"/requirements/{requirement_id}/matches"
+    first, second = app_client.get(base).text, app_client.get(base + "?choose=2").text
+    assert "asha.pdf" in first and "ben.pdf" not in first and "choose=2" in first
+    assert "ben.pdf" in second and "asha.pdf" not in second
+    resume = found(app_client, "asha.pdf")
+    titled(app_client, "SQL role", "SQL")
+    chooser = app_client.get(choose_url(resume)).text
+    assert "Page 1 of 2" in chooser and "SQL role" in chooser and "Python role" not in chooser  # newest first on a tie
+
+
+def test_a_persons_ratings_are_paged_with_fits_first(app_client, world, monkeypatch):
+    resume = ready_resume(app_client, world)
+    rate(app_client, world, titled(app_client, "Fitting role", "Python"), resume.id)
+    rate(app_client, world, titled(app_client, "Rust role", "Rust"), resume.id)
+    page = app_client.get(f"/people/{resume.person_id}").text
+    table = page[page.index('id="person-ratings"'):]
+    assert table.index("Fitting role") < table.index("Rust role")
+    monkeypatch.setattr("app.modules.resume_builder.paging.PAGE_SIZE", 1)
+    second = app_client.get(f"/people/{resume.person_id}?page=2").text
+    table = second[second.index('id="person-ratings"'):second.index("Skills</h2>")]
+    assert "Rust role" in table and "Fitting role" not in table

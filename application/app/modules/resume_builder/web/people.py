@@ -4,6 +4,7 @@ from urllib.parse import quote
 
 from litestar import Controller, Request, Response, get, post
 from litestar.datastructures import UploadFile
+from litestar.params import Parameter
 from litestar.response import Template
 from service_kit.auth.guards import require
 from service_kit.errors import AppError, ErrorCode
@@ -12,6 +13,7 @@ from service_kit.web import app_page, page
 from app.modules.resume_builder.errors import Rejected, message
 from app.modules.resume_builder.jobs import is_busy
 from app.modules.resume_builder.models import Resume
+from app.modules.resume_builder.paging import link, paged
 from app.modules.resume_builder.people.models import Person
 from app.modules.resume_builder.permissions import Permission
 from app.modules.resume_builder.presenters import matches as match_presenter
@@ -48,14 +50,15 @@ async def _region(request: Request, messages: list[tuple[str, str]] = ()) -> Tem
     return page(request, "people_region.html", messages=messages, **await _list_context(request))
 
 
-async def _person_context(request: Request, person_id: str) -> dict:
+async def _person_context(request: Request, person_id: str, number: int = 1) -> dict:
     profile = await services(request).people.profile(person_id)
-    ratings = await services(request).matches.for_person(person_id)
+    ratings = match_presenter.fits_first(await services(request).matches.for_person(person_id))
+    ratings, pages = paged(ratings, number, f"/people/{person_id}")
     fits = await services(request).matches.fits()
     cv_ids = [r.id for r in profile.resumes]
     cv_fits = {r.id: match_presenter.fit_badges(fits, person_id, r.id) for r in profile.resumes if r.is_read}
     return {
-        "ratings": match_presenter.person_ratings_table(ratings, profile.resumes),
+        "ratings": match_presenter.person_ratings_table(ratings, profile.resumes), "pages": pages,
         "skills": presenter.skill_badges(profile),
         "person": profile.person, "contact": presenter.contact_rows(profile.person),
         "sections": presenter.profile_sections(profile),
@@ -108,8 +111,9 @@ class PeopleController(Controller):
         return await _region(request, messages)
 
     @get("/{person_id:str}")
-    async def show(self, request: Request, person_id: str, notice: str = "") -> Template:
-        context = await _person_context(request, person_id)
+    async def show(self, request: Request, person_id: str, notice: str = "",
+                   number: int = Parameter(query="page", default=1)) -> Template:
+        context = await _person_context(request, person_id, number)
         if not request.headers.get("hx-request"):  # the page refreshes itself during background work
             await request.app.state.audit.record(actor(request), "person.view", context["person"].name, "success")
         return app_page(request, "person.html", "/people", title=context["person"].name,
@@ -136,11 +140,13 @@ class PeopleController(Controller):
         return await _region(request, [(f"Analyzing {queued} CV{'s' if queued > 1 else ''}.", "success")])
 
     @get("/{person_id:str}/cv/{resume_id:str}/choose", guards=[require(Permission.RUN_MATCHES, "matches")])
-    async def choose(self, request: Request, person_id: str, resume_id: str, q: str = "") -> Template:
+    async def choose(self, request: Request, person_id: str, resume_id: str, q: str = "",
+                     number: int = Parameter(query="page", default=1)) -> Template:
         person, resume = await _analyzed_cv(request, person_id, resume_id)
-        suggestions = await services(request).matches.choices_for_cv(resume_id, q)
+        base = link(f"/people/{person_id}/cv/{resume_id}/choose", q=q)
+        suggestions, pages = paged(await services(request).matches.choices_for_cv(resume_id, q), number, base)
         return app_page(request, "choose.html", "/people", title="Choose requirements", person=person,
-                        resume=resume, query=q,
+                        resume=resume, query=q, pages=pages,
                         chooser=match_presenter.choose_requirements(person_id, resume_id, suggestions))
 
     @post("/{person_id:str}/cv/{resume_id:str}/choose", status_code=200,
