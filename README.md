@@ -115,9 +115,9 @@ email addresses, phone numbers and links are removed from the text before it is 
 
 ## Interview Management
 
-Tests with timed multiple-choice questions are being built in stages. Today you can prepare documents,
-generate and approve questions, add participants, assign them and let them log in to the test portal.
-Taking a test is not built yet.
+Timed multiple-choice tests for hiring candidates and assessing staff: prepare documents, generate and
+approve questions, add and assign participants, and open the test. They take it on the
+[test portal](#test-portal) and see their rating at once.
 
 1. **Upload** PDFs on **Documents**. Uploading only stores them.
 2. **Vectorize** them: tick files and press **Vectorize selected**, or press **Vectorize all**. Each
@@ -146,8 +146,12 @@ Taking a test is not built yet.
    number of questions (1 to 50), the time limit for the whole test (1 to 180 minutes) and the pass
    rating (1 to 10, starting at the requirement's pass score), **Save settings**, then **Open test**.
    Opening needs at least that many approved questions. **Close test** stops new starts.
-10. **Participants** open their link, or the portal's address, and log in. They see **My tests**: the
-   titles of the tests assigned to them. A test cannot be started yet. Resetting a password, disabling
+10. **Participants** open their link, or the portal's address, and log in. They see **My tests**, press **Open**,
+   read the instructions and press **Start**. All questions are on one page with a countdown. Each
+   answer is saved when chosen, and the answers are submitted when the time runs out. Closing the page
+   does not stop the clock; opening it again resumes. Marks, a rating out of 10 and **Passed** or
+   **Not passed** show at once; correct answers are never shown to participants. One attempt, unless
+   you allow another. Resetting a password, disabling
    or deleting an account signs the person out. A link only opens for the account it was made for.
    After 5 failed logins for one username from one address, or 50 from one address, logins are blocked
    for 15 minutes.

@@ -13,6 +13,8 @@ from ui_kit import Tile
 
 from app.module import DashboardSection, Module, PortalPart, RequirementDirectory
 from app.modules.interview_management.container import build_services
+from app.modules.interview_management.exams.attempts import AttemptService
+from app.modules.interview_management.exams.setup import SetupService
 from app.modules.interview_management.participants.assignments import AssignmentService
 from app.modules.interview_management.participants.authenticator import ParticipantAuthenticator, ParticipantChecker
 from app.modules.interview_management.repository import Repository
@@ -45,11 +47,13 @@ def portal(sessions: async_sessionmaker[AsyncSession], audit: AuditService,
            requirements: RequirementDirectory) -> PortalPart:
     """The portal's share: it needs no model, queue, files or Admin settings."""
     repository = Repository(sessions)
+    setups = SetupService(repository, requirements, audit)
     return PortalPart(
         handlers=PORTAL_PAGES,
         authenticator=ParticipantAuthenticator(repository),
         permissions=ParticipantChecker(),
-        state={"assignments": AssignmentService(repository, requirements, audit)},
+        state={"assignments": AssignmentService(repository, requirements, audit), "setups": setups,
+               "attempts": AttemptService(repository, requirements, setups, audit)},
         templates=Path(__file__).parent / "templates",
     )
 

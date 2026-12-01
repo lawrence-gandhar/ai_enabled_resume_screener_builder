@@ -5,14 +5,14 @@ from jinja2 import Environment, FileSystemLoader
 
 from ui_kit import (
     COMPONENT_DIR, TEMPLATE_DIR, Action, Actions, Badge, Column, Field, NavItem, Page, Stacked, Step, Table, Tile,
-    Brand, Badge, Badges, CopyText, PickList, PickRow, QuestionCard, component_scripts, component_stylesheets,
+    Brand, Badge, Badges, CopyText, Countdown, QuizQuestion, PickList, PickRow, QuestionCard, component_scripts, component_stylesheets,
 )
 
 NAMES = ["layout", "sidebar", "topbar", "table", "pagination", "offcanvas", "tile", "modal",
          "form_field", "toast", "empty_state", "auth_card",
          "button", "badge", "card", "page_header", "connection_route",
          "form_section", "form_actions", "search", "page_grid",
-         "cv_document", "file_upload", "match_row", "badge_list", "pick_list", "job_progress", "section", "profile_section", "question_review", "copy_field"]
+         "cv_document", "file_upload", "match_row", "badge_list", "pick_list", "job_progress", "section", "profile_section", "question_review", "copy_field", "quiz_question", "countdown"]
 
 
 def render(source: str, **data) -> str:
@@ -200,3 +200,17 @@ def test_a_table_cell_can_hold_a_value_to_copy():
     table = Table("t1", [Column("link", "Link")], [{"link": CopyText("https://tests.example/t/1")}])
     html = render(use("table") + "{{ table(data) }}", data=table)
     assert 'value="https://tests.example/t/1"' in html and "data-copy" in html
+
+
+def test_a_quiz_question_shows_text_safely_and_marks_only_the_choice():
+    data = QuizQuestion("q1", 2, "<b>Which?</b>", "1 mark", ["<i>a</i>", "b", "c", "d"], 1, "/t/answers")
+    html = render(use("quiz_question") + "{{ quiz_question(q) }}", q=data)
+    assert "<b>Which" not in html and "&lt;i&gt;a" in html and "1 mark" in html
+    assert html.count('type="radio" class="form-check-input" name="q_q1"') == 4 and html.count(" checked") == 1
+    assert 'value="1" checked' in html and 'hx-post="/t/answers"' in html and 'hx-trigger="click"' in html
+    assert 'hx-params="question,option"' in html and 'role="status"' in html
+
+
+def test_a_countdown_shows_the_time_left_and_submits_its_form():
+    html = render(use("countdown") + "{{ countdown(c) }}", c=Countdown(605, "quiz"))
+    assert 'data-seconds="605"' in html and "10:05" in html and 'form="quiz"' in html and "data-confirm=" in html

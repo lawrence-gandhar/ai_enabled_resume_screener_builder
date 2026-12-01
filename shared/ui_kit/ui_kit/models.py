@@ -160,6 +160,31 @@ class CopyText:
 
 
 @dataclass(frozen=True)
+class QuizQuestion:
+    """A multiple-choice question being answered. It has nothing that says which option is right."""
+
+    id: str
+    number: int
+    text: str
+    marks: str
+    options: Sequence[str]
+    chosen: int | None  # position in options, from 0
+    save_url: str  # each choice is posted here as `question` and `option`
+
+
+@dataclass(frozen=True)
+class Countdown:
+    """The time left, which submits the form when it runs out."""
+
+    seconds: int
+    form_id: str
+
+    @property
+    def shown(self) -> str:
+        return f"{self.seconds // 60:02d}:{self.seconds % 60:02d}"
+
+
+@dataclass(frozen=True)
 class Step:
     key: str
     label: str
