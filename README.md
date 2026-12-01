@@ -156,6 +156,23 @@ approve questions, add and assign participants, and open the test. They take it 
    After 5 failed logins for one username from one address, or 50 from one address, logins are blocked
    for 15 minutes.
 
+11. **Results:** open **Results** for every attempt, with marks, rating, pass or not, and time taken.
+    **View** shows each question with the chosen and the correct option. **Allow another attempt** on a
+    participant's latest finished attempt gives them one more. An attempt nobody finished is marked
+    when its time has run out and someone looks at it. Results stay when a requirement is deleted;
+    deleting a participant deletes theirs.
+
+**How tests behave**
+
+- Each attempt takes random approved questions and shuffles them and their options. It keeps its own
+  copy, so later edits or deletions never change a result.
+- Marks are the sum for correct answers, with none taken off. The rating is marks ÷ total × 10, to one
+  decimal, and **Passed** means at or above the pass rating.
+- The server holds the deadline and accepts answers up to 10 seconds after it. An attempt finished
+  after the deadline shows **Time ran out**.
+- Deleting a requirement closes its test; a running attempt is marked on the answers already saved.
+- The test portal does not watch for other tabs or help from others.
+
 **Read every question before approving it.** A question is kept only if its quote really is in a
 document, but that does not prove the marked answer is right or the other options are wrong.
 

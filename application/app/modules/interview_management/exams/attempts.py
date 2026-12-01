@@ -39,6 +39,17 @@ class AttemptService:
         self._audit, self._clock = audit, clock
         self._rng = rng or random.SystemRandom()
 
+    async def get(self, attempt_id: str) -> Attempt:
+        found = await self._repository.get(Attempt, attempt_id)
+        if found is None:
+            raise AppError(ErrorCode.NOT_FOUND, "That attempt no longer exists", 404)
+        return await self.settle(found)
+
+    async def everything(self) -> list[Attempt]:
+        """Every attempt, newest first, with those out of time marked."""
+        found = await self._repository.find(Attempt, order=Attempt.created_at.desc())
+        return [await self.settle(attempt) for attempt in found]
+
     async def latest(self, participant_id: str, requirement_id: str) -> Attempt | None:
         found = await self._repository.find(
             Attempt, Attempt.participant_id == participant_id, Attempt.requirement_id == requirement_id,
@@ -109,9 +120,7 @@ class AttemptService:
 
     async def allow_retake(self, actor: str, attempt_id: str) -> None:
         """One more attempt, granted on the latest finished one."""
-        attempt = await self._repository.get(Attempt, attempt_id)
-        if attempt is None:
-            raise AppError(ErrorCode.NOT_FOUND, "That attempt no longer exists", 404)
+        attempt = await self.get(attempt_id)
         latest = await self.latest(attempt.participant_id, attempt.requirement_id)
         if latest.id != attempt.id or latest.status == "open":
             raise Rejected("not_latest")

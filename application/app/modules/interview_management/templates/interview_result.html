@@ -1,0 +1,16 @@
+{% extends "layout/layout.html" %}
+{% from "page_header/page_header.html" import page_header %}
+{% from "page_grid/page_grid.html" import page_stack %}
+{% from "tile/tile.html" import tile_grid %}
+{% from "answer_review/answer_review.html" import answer_review %}
+{% block content %}
+{% call page_header("Result", summary) %}
+  {% if retake %}<button type="button" class="btn btn-primary ui-button" hx-post="{{ retake }}" hx-swap="none" hx-disabled-elt="this"><i class="las la-redo"></i>Allow another attempt</button>{% endif %}
+  <a class="btn btn-light ui-button" href="/interview/results"><i class="las la-arrow-left"></i>All results</a>
+{% endcall %}
+{% call page_stack() %}
+  {% if allowed %}<div class="alert alert-info mb-0" role="status">Another attempt is allowed. It starts when the participant presses Start again; the test must be open.</div>{% endif %}
+  {{ tile_grid(tiles) }}
+  {% for answer in answers %}{{ answer_review(answer) }}{% endfor %}
+{% endcall %}
+{% endblock %}

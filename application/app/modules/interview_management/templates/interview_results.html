@@ -1,0 +1,12 @@
+{% extends "layout/layout.html" %}
+{% from "page_header/page_header.html" import page_header %}
+{% from "card/card.html" import card %}
+{% from "search/search.html" import search %}
+{% from "table/table.html" import table %}
+{% from "pagination/pagination.html" import pagination %}
+{% block content %}
+{% call page_header("Results", "Every test attempt, newest first.") %}
+  {% if total %}{{ search("/interview/results", query, "Search by person or requirement", "Search results") }}{% endif %}
+{% endcall %}
+{% call card() %}{{ table(table_data) }}{{ pagination(pages) }}{% endcall %}
+{% endblock %}

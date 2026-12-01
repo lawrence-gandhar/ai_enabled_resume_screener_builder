@@ -185,6 +185,18 @@ class Countdown:
 
 
 @dataclass(frozen=True)
+class AnswerReview:
+    """A question as it was answered, with the right option. For the person marking, not the one tested."""
+
+    number: int
+    text: str
+    options: Sequence[str]
+    chosen: int | None  # position in options, from 0
+    correct: int
+    marks: str
+
+
+@dataclass(frozen=True)
 class Step:
     key: str
     label: str

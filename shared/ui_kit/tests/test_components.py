@@ -5,14 +5,14 @@ from jinja2 import Environment, FileSystemLoader
 
 from ui_kit import (
     COMPONENT_DIR, TEMPLATE_DIR, Action, Actions, Badge, Column, Field, NavItem, Page, Stacked, Step, Table, Tile,
-    Brand, Badge, Badges, CopyText, Countdown, QuizQuestion, PickList, PickRow, QuestionCard, component_scripts, component_stylesheets,
+    Brand, Badge, Badges, AnswerReview, CopyText, Countdown, QuizQuestion, PickList, PickRow, QuestionCard, component_scripts, component_stylesheets,
 )
 
 NAMES = ["layout", "sidebar", "topbar", "table", "pagination", "offcanvas", "tile", "modal",
          "form_field", "toast", "empty_state", "auth_card",
          "button", "badge", "card", "page_header", "connection_route",
          "form_section", "form_actions", "search", "page_grid",
-         "cv_document", "file_upload", "match_row", "badge_list", "pick_list", "job_progress", "section", "profile_section", "question_review", "copy_field", "quiz_question", "countdown"]
+         "cv_document", "file_upload", "match_row", "badge_list", "pick_list", "job_progress", "section", "profile_section", "question_review", "copy_field", "quiz_question", "countdown", "answer_review"]
 
 
 def render(source: str, **data) -> str:
@@ -214,3 +214,14 @@ def test_a_quiz_question_shows_text_safely_and_marks_only_the_choice():
 def test_a_countdown_shows_the_time_left_and_submits_its_form():
     html = render(use("countdown") + "{{ countdown(c) }}", c=Countdown(605, "quiz"))
     assert 'data-seconds="605"' in html and "10:05" in html and 'form="quiz"' in html and "data-confirm=" in html
+
+
+def test_an_answer_review_tags_the_chosen_and_correct_options():
+    html = render(use("answer_review") + "{{ answer_review(a) }}",
+                  a=AnswerReview(1, "<b>Which?</b>", ["<i>a</i>", "b", "c", "d"], 1, 2, "0 of 1 mark"))
+    assert "<b>Which" not in html and "&lt;i&gt;a" in html and "0 of 1 mark" in html
+    assert html.count("ui-answer__tag--chosen") == 1 and html.count("ui-answer__tag--correct") == 1
+    assert "Not answered" not in html
+    unanswered = render(use("answer_review") + "{{ answer_review(a) }}",
+                        a=AnswerReview(1, "Q", ["a", "b", "c", "d"], None, 0, "0 of 1 mark"))
+    assert "Not answered" in unanswered and "ui-answer__tag--chosen" not in unanswered
