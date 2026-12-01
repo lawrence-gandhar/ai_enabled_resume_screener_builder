@@ -122,3 +122,19 @@ def test_delete_removes_file_vectors_and_links(run, world):
     document_id, status, links = run(scenario)
     assert status == 404 and links == []
     assert files(world) == [] and world.vectors.count(document_id) == 0
+
+
+def test_documents_have_their_own_page_limit(run, world):
+    """Study material is longer than a CV: MAX_PAGES does not apply, INTERVIEW_MAX_PAGES does."""
+    assert (world.settings.max_pages, world.settings.interview_max_pages) == (20, 200)
+
+    async def scenario(s):
+        long = await s.documents.upload("admin", "book.pdf", pdf(*[f'<div style="page-break-after: always">{TEXT}</div>'] * 25))
+        accepted = (await vectorized(s, world, long))[1]
+        world.settings.interview_max_pages = 2
+        short = await s.documents.upload("admin", "three.pdf", pdf(*[f'<div style="page-break-after: always">More {TEXT}</div>'] * 3))
+        return accepted, (await vectorized(s, world, short))[1]
+
+    accepted, refused = run(scenario)
+    assert accepted.status == "ready" and accepted.page_count > 20
+    assert (refused.status, refused.error_code) == ("failed", "too_many_pages")

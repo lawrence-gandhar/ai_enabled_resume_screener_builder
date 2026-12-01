@@ -126,7 +126,9 @@ documents they will be written from.
 4. After changing `OLLAMA_EMBED_MODEL`, vectorize the documents again; they show **Not vectorized**.
 
 - It needs the embedding model on your [Ollama server](#connect-ollama).
-- Text PDFs only, with the same size, page and upload limits as CVs. An identical file is rejected.
+- Text PDFs only, with the same size and upload limits as CVs. A document may have up to 200 pages
+  (`INTERVIEW_MAX_PAGES`). An identical file is rejected.
+- After raising the limit, run `docker compose up -d`, then vectorize a failed document again.
 - Document text is sent to your Ollama address. Files and vectors stay in this project's Docker volumes.
 
 ## Add a database connection
@@ -150,7 +152,8 @@ All settings are in `.env`; [.env.example](.env.example) lists them with their d
 | `ALLOWED_DB_HOSTS` | Optional list of database hosts that may be connected to |
 | `OLLAMA_URL`, `OLLAMA_CHAT_MODEL`, `OLLAMA_EMBED_MODEL` | The Ollama server and its models |
 | `OLLAMA_TIMEOUT`, `OLLAMA_CONTEXT_SIZE` | Seconds to wait for a reply, and the model's context size |
-| `MAX_UPLOAD_MB`, `MAX_PAGES` | Upload limits |
+| `MAX_UPLOAD_MB`, `MAX_PAGES` | Upload size for all PDFs; pages in a CV |
+| `INTERVIEW_MAX_PAGES` | Pages in an interview document |
 
 ## Back up and upgrade
 

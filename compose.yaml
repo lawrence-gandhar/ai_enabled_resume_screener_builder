@@ -24,6 +24,8 @@ x-app-env: &app-env
   OLLAMA_CONTEXT_SIZE: ${OLLAMA_CONTEXT_SIZE:-8192}
   MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-10}
   MAX_PAGES: ${MAX_PAGES:-20}
+  # Interview Management
+  INTERVIEW_MAX_PAGES: ${INTERVIEW_MAX_PAGES:-200}
 
 x-app: &app
   image: resume-screener/app:dev

@@ -36,7 +36,7 @@ Items marked (my call) were chosen by the builder and approved with this design.
 **Documents**
 - Upload PDFs. Uploading only stores them. An identical file is rejected; link the existing one instead. (my call)
 - Tick files, press **Vectorize**. States: Not vectorized, Queued, Processing, Ready, Failed with reason.
-- Link each document to one or more requirements, from the document or from the requirement. Text PDFs only, same size and page limits as CVs.
+- Link each document to one or more requirements, from the document or from the requirement. Text PDFs only, same size limit as CVs; up to 200 pages (`INTERVIEW_MAX_PAGES`, changed 2026-12-01: the 20-page CV limit was too low for study material).
 
 **Interviews** (one test per requirement, my call)
 - Requirements are the existing Resume Builder ones. Select one to see its documents, questions, settings, participants and results.

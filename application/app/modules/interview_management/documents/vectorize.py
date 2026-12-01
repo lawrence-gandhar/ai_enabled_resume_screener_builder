@@ -27,7 +27,7 @@ class VectorizeJob:
 
         async def work() -> None:
             data = self._files.read(document_id)
-            text, pages = await asyncio.to_thread(extract_text, data, self._settings.max_pages)
+            text, pages = await asyncio.to_thread(extract_text, data, self._settings.interview_max_pages)
             chunks = split(text)
             vectors = await self._embedder.embed_documents(chunks)
             if await self._repository.get(Document, document_id) is None:
