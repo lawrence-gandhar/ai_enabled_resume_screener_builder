@@ -344,3 +344,12 @@ def test_question_posts_need_a_login_and_csrf(client, path):
     assert client.post(address, headers=HTMX).status_code == 403
     client.cookies.clear()
     assert client.post(address, follow_redirects=False).status_code in (303, 403)
+
+
+def test_a_shortfall_is_explained(client, world):
+    role, path = prepared(client, world)
+    world.model.reply = lambda schema, prompt: {"questions": []}
+    post(client, f"{path}/generate", {"count": "2"})
+    work(client, world)
+    page = client.get(path).text
+    assert "Added 0 of 2. 0 discarded." in page and "did not give enough usable questions" in page

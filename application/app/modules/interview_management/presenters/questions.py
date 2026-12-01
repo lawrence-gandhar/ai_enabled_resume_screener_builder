@@ -38,7 +38,10 @@ def run_summary(run: GenerationRun | None) -> tuple[str, str] | None:
         return f"Writing stopped after {counts}. Press Generate again.", "warning"
     if run.status == "failed":
         return f"{message(run.error_code)} Added {counts}.", "danger"
-    return f"Added {counts}. {run.discarded} discarded.", "success" if run.added == run.requested else "warning"
+    done = f"Added {counts}. {run.discarded} discarded."
+    if run.added >= run.requested:
+        return done, "success"
+    return f"{done} The model did not give enough usable questions; press Generate again for the rest.", "warning"
 
 
 def count_field() -> Field:

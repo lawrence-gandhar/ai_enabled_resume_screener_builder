@@ -134,8 +134,9 @@ generate questions from them and approve them. Taking a test is not built yet.
 **Read every question before approving it.** A question is kept only if its quote really is in a
 document, but that does not prove the marked answer is right or the other options are wrong.
 
-- You may get fewer than you asked for: drafts that are incomplete, unsupported or repeated are
-  discarded and counted. Press **Generate** again for more.
+- Drafts that are incomplete, unsupported or repeated are discarded and counted, and the model is
+  asked a few more times for what is missing. If you still get fewer than you asked for, the page says
+  so; press **Generate** again for more.
 - Deleting a document keeps its approved questions, marked **source removed**, and deletes its other
   questions.
 

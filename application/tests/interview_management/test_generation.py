@@ -2,6 +2,7 @@ import re
 
 import pytest
 from ai_kit.errors import Rejected
+from ai_kit.llm.base import ModelError
 
 from app.module import RequirementInfo
 from app.modules.interview_management.models import GenerationRun, Question
@@ -122,7 +123,8 @@ def test_bad_drafts_are_counted_not_saved(generating, world):
         return await generate(s, world, "4"), await stored(s)
 
     run, questions = generating(scenario)
-    assert (run.status, run.added, run.discarded) == ("ready", 0, 4) and questions == []
+    # two lines, two questions each, asked three times
+    assert (run.status, run.added, run.discarded) == ("ready", 0, 12) and questions == []
 
 
 def test_a_repeat_is_discarded(generating, world):
@@ -131,7 +133,7 @@ def test_a_repeat_is_discarded(generating, world):
         return await generate(s, world, "4"), await stored(s)
 
     run, questions = generating(scenario)
-    assert (run.added, run.discarded) == (1, 3) and len(questions) == 1
+    assert (run.added, run.discarded) == (1, 9) and len(questions) == 1
 
 
 def test_a_second_run_asks_to_avoid_earlier_questions_and_sees_other_pieces(generating, world):
@@ -155,7 +157,7 @@ def test_a_run_with_nothing_accepted_still_moves_on(generating, world):
         await generate(s, world, "1")
 
     generating(scenario)
-    (_, one), (_, two) = world.model.prompts
+    one, two = world.model.prompts[0][1], world.model.prompts[3][1]  # the first call of each run
     assert re.search(r"\[1\] (.*)", one)[1] != re.search(r"\[1\] (.*)", two)[1]
 
 
@@ -224,3 +226,68 @@ def test_a_redelivered_job_writes_only_what_is_missing(generating, world):
 
     run, questions = generating(scenario)
     assert (run.status, run.added) == ("ready", 4) and len(questions) == 1
+
+
+def one_at_a_time(writer):
+    """A model that returns a single question however many are asked for."""
+    return lambda schema, prompt: {"questions": writer(schema, prompt)["questions"][:1]}
+
+
+def test_what_the_model_leaves_out_is_asked_for_again(generating, world):
+    async def scenario(s, writer, documents):
+        world.model.reply = one_at_a_time(writer)
+        return await generate(s, world, "4")
+
+    run = generating(scenario)
+    assert (run.status, run.added) == ("ready", 4)
+    assert len(world.model.prompts) == 4  # two for each line
+
+
+def test_asking_again_stops_after_a_few_calls(generating, world):
+    async def scenario(s, writer, documents):
+        world.model.reply = one_at_a_time(writer)
+        return await generate(s, world, "20")
+
+    run = generating(scenario)
+    # ten for each line: two calls for the share and two more
+    assert (run.status, run.added, len(world.model.prompts)) == ("ready", 8, 8)
+
+
+def test_an_empty_reply_moves_on_to_other_text(generating, world):
+    async def scenario(s, writer, documents):
+        world.model.reply = lambda schema, prompt: {"questions": []}
+        return await generate(s, world, "1")
+
+    run = generating(scenario)
+    passages = [re.search(r"\[1\] (.*)", user)[1] for _, user in world.model.prompts]
+    assert (run.status, run.added, len(passages)) == ("ready", 0, 3) and passages[0] != passages[1]
+
+
+def unreadable(writer, when):
+    def reply(schema, prompt):
+        if when(prompt):
+            raise ModelError("model_bad_reply")
+        return writer(schema, prompt)
+    return reply
+
+
+def test_one_unreadable_reply_does_not_end_the_run(generating, world):
+    async def scenario(s, writer, documents):
+        world.model.reply = unreadable(writer, lambda prompt: len(world.model.prompts) == 1)
+        return await generate(s, world, "4")
+
+    run = generating(scenario)
+    assert (run.status, run.added, run.error_code) == ("ready", 4, "")
+
+
+def test_only_unreadable_replies_say_so_and_the_next_run_differs(generating, world):
+    async def scenario(s, writer, documents):
+        world.model.reply = unreadable(writer, lambda prompt: True)
+        failed = await generate(s, world, "1")
+        await generate(s, world, "1")
+        return failed
+
+    run = generating(scenario)
+    assert (run.status, run.error_code, run.added) == ("failed", "model_bad_reply", 0)
+    first, second = world.model.prompts[0][1], world.model.prompts[3][1]
+    assert first != second
