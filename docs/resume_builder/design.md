@@ -1,13 +1,15 @@
 # Resume Builder: Module Design
 
 Date: 2026-11-30
-Status: **Version 2 approved 2026-11-30, partly built.** People and profiles (stage 1) and stored ratings (`plans/2026-12-01-stored-ratings.md`) are built; BA editing, merge and the CV editor are not.
+Status: **Version 2 approved 2026-11-30, partly built.** People and profiles (stage 1) and stored ratings (`plans/2026-12-01-stored-ratings.md`) are built; BA editing, merge and the CV editor are not. **Revision 3 (manual analyze, and rating of chosen CVs) is agreed and not built.**
 Data flow: `system_designs/resume_builder/data_flow.drawio`
 Original diagram: `system_designs/resume_builder.drawio`
 System shape: `docs/architecture.md` (one web application made of modules)
 
 Items marked *(call)* were decided while writing the design and can be changed.
-Revised 2026-12-01: CVs are read once, every CV is rated in the background and answers are reused.
+Revised 2026-12-01: CVs are read once and answers are reused.
+Revision 3, 2026-12-01: nothing is analyzed or rated until the BA or admin clicks. The model never starts on its own.
+The admin also chooses which CVs are rated against which requirements; a CV sent for one kind of role is not matched to another unless chosen.
 
 ## Intent
 
@@ -16,10 +18,12 @@ The BA team needs one record per person with all their details in PostgreSQL, a 
 Version 1 falls short: every uploaded PDF is an unlinked candidate holding only text and vectors, only 10 are assessed, only the top 3 are explained, and a generated CV cannot be edited and is overwritten on regeneration.
 
 ## Goals
-- Uploading a CV creates or updates a person and stores all their details.
+- Analyzing an uploaded CV creates or updates a person and stores all their details.
+- The BA decides when the model runs, and on what.
+- The screens stay usable with thousands of requirements.
 - A person has many CVs: uploaded files and created ones.
 - The BA team edits CVs and adds sections, experience and skills.
-- Everyone reaching a requirement's pass score is listed, with evidence per skill.
+- Everyone chosen for a requirement who reaches its pass score is listed, with evidence per skill.
 - A CV is generated only when the BA asks.
 
 ## Not included
@@ -41,7 +45,20 @@ BA accounts (the shared admin login stays), candidate logins, upskill list, appr
 
 Chosen by the product owner: each CV has its own score as well as a combined one, and answers are reused only for the same criterion.
 
-## Data (migrations `0004` to `0006`, one per build stage that changes tables)
+## Approaches to starting the model (revision 3)
+
+| Approach | Trade-off |
+|---|---|
+| **Rate one requirement at a time (chosen)** | Short, predictable runs that answer "who fits this job?"; rating many requirements takes a click on each |
+| Tick several requirements and CVs | More flexible; needs a new selection screen and runs can get long |
+| Choose pairs from either side | Added by the product owner: several CVs for one requirement, or one CV for several requirements |
+| Automatic rating of everything (previous design) | No clicks; with 1,000 requirements of 5 distinct criteria, an estimated 1.7 hours of model time per CV |
+
+For CVs not chosen: **suggestions only** (chosen) keeps earlier matches first without scoring anyone; showing nothing loses that; scoring everything can show unrelated CVs under a role.
+
+Chosen by the product owner: manual start, pairs chosen from either side, suggestions only. The estimate assumes 8 criteria per request and 10 seconds per request.
+
+## Data (migrations `0004` to `0007`, one per build stage that changes tables)
 
 | Table | Contents |
 |---|---|
@@ -52,15 +69,19 @@ Chosen by the product owner: each CV has its own score as well as a combined one
 | `requirement` | Gains `pass_score`, 1 to 10, default 7 |
 | `criterion_answer` | One CV's answer to one criterion: verdict and quote. Replaces `match_run` and `match_result` |
 | `rating` | Score per requirement and person: one row per CV and one combined |
-| `rating_state` | Progress and failure of each CV's rating job |
+| `rating_state` | One row per chosen pair of CV and requirement, with its progress and failure. A pair with no row is not rated or listed |
 
-## Upload and reading
+## Upload and analysis
 
-PDF → check file → save → text → vectors → model extracts every detail into a fixed shape → code keeps only what is found in the text → saved on the resume → person profile rebuilt.
+Upload: PDF → check file → save, shown as **Not analyzed**. No model is called.
+
+**Analyze** (clicked): text → vectors → model extracts every detail into a fixed shape → code keeps only what is found in the text → saved on the resume → person profile rebuilt.
 
 - PDF only (checked by content), up to 10 MB and 20 pages, several at once. Identical files are rejected.
-- Status: queued, processing, ready, failed (reason shown, retry button).
-- A CV is read once. Only a failed or unread file can be read again; to force it, delete and upload the file. Scanned PDFs fail with a clear message.
+- Status: not analyzed, queued, processing, analyzed, failed (reason shown).
+- **Analyze** on one file, **Analyze selected** for ticked files, or **Analyze all** for every file not analyzed. One job per file.
+- A person appears only after their CV is analyzed, because the name and email come from the analysis. Until then the file is listed on People under **CVs not analyzed**.
+- A CV is analyzed once. **Analyze** is offered only for a file not analyzed or failed; to force it again, delete and upload the file. Scanned PDFs fail with a clear message.
 - The same email attaches the CV to that person; otherwise a new person is created. A CV without an email is flagged, and the person takes the file name if no name is read.
 - Long CVs are read in several parts and the parts combined *(call)*.
 - Items that could not be verified in the text are listed on the CV so the BA can add them by hand *(call)*.
@@ -82,20 +103,37 @@ Title, description, must-have skills, nice-to-have skills, optional minimum year
 
 ## Matching
 
-- Every read CV is rated against every requirement, in the background. There is no shortlist and no manual match run.
-- Uploading a CV rates only that CV. Saving a requirement rates only criteria not answered before.
+### Choosing
+- The admin chooses pairs of CV and requirement, from either side: on a requirement's matches page tick one or more CVs; from a CV on a person's page tick one or more requirements. Then **Rate selected**.
+- Only chosen pairs are scored, listed or shown as fitting. Saving a requirement and analyzing a CV choose nothing.
+- **Remove** takes a pair out of the results; its saved answers are kept *(call)*.
+- Only analyzed CVs can be chosen.
+
+### Suggestions
+- Both choosing lists put likely matches first, from listed skills and saved answers, so earlier matches come up first for a similar requirement. They show which criteria are already known to be met and how many would be asked, with no score and no model call.
+- Tick boxes apply to the page shown; search narrows the list (person or file name, or requirement title) *(call)*.
+
+### Rating
+- The model judges criteria only when **Rate selected** or **Rate again** is clicked. There is no shortlist.
+- Only criteria with no saved answer and no matching skill are asked. One job per CV, run in the background, asks a criterion shared by several chosen requirements once.
 - A criterion is the same as an earlier one when it matches ignoring case, spacing and punctuation. Its saved answer is reused, also after the earlier requirement is deleted.
 - Step 1, stored data: a criterion equal to a skill read from the CV is met (keeping `+` and `#` so that C, C++ and C# stay different *(call)*).
 - Step 2, model: the remaining criteria are judged against the CV's stored reading, redacted, as met, partial or not met, with a quote. A quote not found counts as not met. Eight criteria per request. Neither the PDF nor its raw text is used.
-- A criterion the model leaves out of its reply is not saved; the CV's rating is marked failed and can be retried.
+- A criterion the model leaves out of its reply is not saved; that pair is marked failed, and **Rate again** tries again.
 - Score, computed by code: must-have weight 3, nice-to-have 1; met = 1, partial = 0.5; `score = 1 + round(9 × weighted fraction)`.
-- **Combined score** *(call)*: for each criterion the best answer from any of the person's CVs, plus their profile skills. The model does not add up evidence spread over CVs.
+- **Combined score** *(call)*: for each criterion the best answer from the person's CVs chosen for that requirement, plus skills the BA added. CVs not chosen do not count. The model does not add up evidence spread over CVs.
 - A person meets the requirement when the combined score is at least the pass score.
-- The highest scoring CV is recommended, the newest on a tie. Any CV can be chosen.
+- The highest scoring chosen CV is recommended, the newest on a tie.
 - A criterion not yet judged shows as **Not checked**, adds nothing, and marks the score provisional.
-- Saving a requirement ranks people at once from saved answers; the rest fill in, best ranked first *(call)*.
+- Editing a requirement updates its chosen pairs from stored data; new criteria stay **Not checked** until **Rate again** *(call)*.
 - The years criterion reads "At least N years of work experience" *(call)*.
-- **Rate now** appears when something is unrated and nothing is running. Changing the Ollama model does not re-rate *(call)*.
+- Changing the Ollama model does not re-rate *(call)*.
+
+### Size
+- No screen asks the database once per requirement while it loads.
+- Requirements, results, choosing lists and a person's ratings are paged, 25 to a page, and requirements can be searched by title *(call)*.
+- People shows each person's five best fitting requirements and "+N more", which opens the person *(call)*. Every skill is still shown.
+- A person's ratings list fitting requirements first.
 
 ## CVs
 
@@ -113,10 +151,11 @@ Title, description, must-have skills, nice-to-have skills, optional minimum year
 | Screen | Contents |
 |---|---|
 | Dashboard | Counts (people, CVs, failed uploads, requirements), recent activity, services including Ollama |
-| People (replaces Resumes) | Upload area, searchable table with status, merge |
-| Person | Details and skills with origin badges; add, correct and hide; uploaded and created CVs; combined and per-CV score for every requirement |
-| Requirements | List; add and edit in the side panel, including pass score |
-| Results | Progress; **Meets requirement** and **Below pass score** lists; each row expands to the combined verdicts and each CV's score and evidence; View person, Create CV, Download |
+| People (replaces Resumes) | Upload area; **CVs not analyzed** with tick boxes, **Analyze selected** and **Analyze all**; searchable table, merge; every skill and the best fitting requirements as badges |
+| Person | Skills as badges and other details, with origin badges; add, correct and hide; uploaded CVs, each with the requirements it fits, **Analyze** where needed or **Choose requirements**, and created CVs; combined and per-CV score for every chosen requirement, marked as fitting or below the pass score |
+| Requirements | Paged, searchable list; add and edit in the side panel, including pass score |
+| Results | **Choose CVs** list with tick boxes and **Rate selected**; chosen CVs not fully rated, with any failure, **Rate again** and **Remove**; progress; **Meets requirement** and **Below pass score** lists; each row expands to the combined verdicts and each CV's score and evidence; View person, Create CV, Download, Remove |
+| Choose requirements | From one CV: searchable list of requirements with tick boxes, likely matches first, and **Rate selected** |
 | CV editor | Sections with add, edit and reorder; preview; download PDF |
 | Audit log | As in Data Management |
 
@@ -134,20 +173,20 @@ Highlighting uses colour and a mark or word, never colour alone.
 - The server needs an embedding model (default `nomic-embed-text`, 768 dimensions) and a chat model. The dashboard shows whether the address answers and both models exist.
 
 ## Existing data *(call)*
-Each existing resume gets a person (by email) and a **Read again** action to extract details. Existing CVs are carried over to `cv_document`. Old match results are cleared.
+Each existing resume gets a person (by email) and an **Analyze** action to extract details. Analyses and saved answers already stored are kept. Scores made before revision 3 are cleared, because no pair was chosen; choosing them again reuses the saved answers. Existing CVs are carried over to `cv_document`. Old match results are cleared.
 
 ## Privacy and operations
 - Files, vectors and profiles stay in this project's Docker volumes. CV text goes only to your Ollama address; use a server you control, over HTTPS if remote.
 - Name, email, phone and links are removed before matching, and the model is told to judge only the listed criteria. The screen states that scores assist a person's decision.
 - CV text is untrusted: it is passed as data and replies must match a fixed shape. Hidden instructions can still influence a model; the quote check limits this but cannot rule it out. It proves words exist, not that they support the verdict.
 - Uploads, views, edits, merges, moves, matches, CV generation, downloads and deletes are audited without CV text. Logs never contain CV text or prompts.
-- If Ollama is unreachable, jobs fail with a retry button and the app stays up.
+- If Ollama is unreachable, jobs fail with the reason shown, to be started again with **Analyze** or **Rate again**, and the app stays up.
 - Permissions gain `MANAGE_PEOPLE`.
 
 ## Code to reuse
 In `application/app/modules/resume_builder/`: `matching/` (evidence, scoring, judge, redaction), `cv/` (grounding, schema, render), `jobs.py`, `repository.py`, `container.py`, `presenter.py`, and the test fakes. Extraction, profile building and merging go in a new `people/` package, one responsibility per file.
 
 ## Risks
-Rating time grows with CVs × new criteria on a local model, and one worker means uploads wait behind queued ratings.
+Rating time grows with CVs × new criteria on a local model. One worker runs jobs in the order clicked, so an analysis waits behind queued ratings. A queued run cannot be cancelled.
 
 Extraction now carries the whole design, and the module has never run against a real model. Check `qwen3:4b` (or the chosen model) on real CVs during the first build stage.
