@@ -83,13 +83,14 @@ def test_a_corrected_name_survives_a_newer_cv(run, world):
     assert run(scenario).name == "Asha R. Rao"
 
 
-def test_overlong_values_are_cut_to_fit(run, world):
+def test_long_values_are_kept_whole(run, world):
+    title = "Developer " * 40
+
     async def scenario(s):
-        title = "Developer " * 40
         resume = await s.resumes.upload("admin", "cv.pdf", pdf(title))
         world.model.reply = lambda schema, prompt: {"experience": [{"title": title.strip()}]}
         await s.run_job("ingest", resume.id)
         return await s.repository.find(PersonExperience)
 
     [job] = run(scenario)
-    assert len(job.title) == 200
+    assert job.title == title.strip()

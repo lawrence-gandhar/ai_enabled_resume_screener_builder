@@ -4,7 +4,7 @@ from collections.abc import Awaitable, Callable
 
 from app.modules.resume_builder.models import Resume
 from app.modules.resume_builder.people.kinds import KINDS, items_of
-from app.modules.resume_builder.people.models import Person
+from app.modules.resume_builder.people.models import EMAIL_LENGTH, Person
 from app.modules.resume_builder.people.repository import PeopleRepository
 from app.modules.resume_builder.people.schema import Extraction
 
@@ -59,15 +59,14 @@ class ProfileBuilder:
 
     async def _details(self, person: Person, resumes: list[Resume], found: list[Extraction]) -> dict:
         """The newest CV wins, except for fields corrected by hand."""
-        fields = {name: (_newest(found, name) or "")[:getattr(Person, name).type.length]
-                  for name in TEXT_FIELDS}
+        fields = {name: _newest(found, name) or "" for name in TEXT_FIELDS}
         fields["links"] = _newest(found, "links") or []
         fields["name"] = fields["name"] or person.name
         fields["email"] = await self._email(person, resumes, found)
         return {name: value for name, value in fields.items() if name not in person.locked}
 
     async def _email(self, person: Person, resumes: list[Resume], found: list[Extraction]) -> str | None:
-        read = [item.email.strip().lower()[:200] for item in found if item.email.strip()]
+        read = [item.email.strip().lower()[:EMAIL_LENGTH] for item in found if item.email.strip()]
         # An address remembered from a merge never replaces the main one.
         for email in (e for e in read if e not in person.other_emails):
             if email == person.email:

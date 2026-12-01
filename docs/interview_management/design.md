@@ -65,6 +65,7 @@ Items marked (my call) were chosen by the builder and approved with this design.
 - The Admin sees every attempt, answer by answer, and time taken.
 
 ## Rules for data
+- Database text columns are `TEXT` with no length limit.
 - An attempt stores its own copy of questions, options, answers and marks, so later edits or deletions never change a result.
 - Deleting a document removes its file and vectors; approved questions stay, marked "source removed". (my call)
 - Deleting a requirement in Resume Builder keeps interview results under the saved title and closes its test. (my call)

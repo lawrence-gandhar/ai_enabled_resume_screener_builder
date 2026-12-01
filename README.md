@@ -146,7 +146,7 @@ Both copies contain personal data. Keep them out of the repository and delete th
 needed.
 
 Then, with the new code checked out, run `docker compose up -d --build`. The database is upgraded
-automatically. Upgrading from a version that rated CVs automatically **clears earlier scores**;
+automatically; text columns become `TEXT` and keep their data. Upgrading from a version that rated CVs automatically **clears earlier scores**;
 analyzed CVs and saved answers are kept, so choose the CVs again and press **Rate selected**.
 
 ## Test

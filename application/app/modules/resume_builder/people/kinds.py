@@ -9,6 +9,7 @@ from app.modules.resume_builder.people.models import (PersonCertification, Perso
                                                       PersonProject, PersonSection, PersonSkill)
 from app.modules.resume_builder.people.schema import Extraction
 
+# Keys are in a unique index, which cannot hold text of any size.
 KEY_LENGTH = 500
 
 
@@ -21,7 +22,7 @@ class Kind:
     key_fields: tuple[str, ...]
 
     def fit(self, values: dict) -> dict:
-        """The kind's own fields, with text cut to what its column holds."""
+        """The kind's own fields, with text trimmed of surrounding space."""
         fitted = {}
         for field in self.fields:
             column = self.table.__table__.c[field]
@@ -29,7 +30,7 @@ class Kind:
             if isinstance(column.type, JSON):
                 fitted[field] = list(value or [])
             else:
-                fitted[field] = str(value or "").strip()[:getattr(column.type, "length", None)]
+                fitted[field] = str(value or "").strip()
         return fitted
 
     def key(self, values: dict) -> str:

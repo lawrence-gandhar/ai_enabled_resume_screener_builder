@@ -3,7 +3,7 @@
 from datetime import UTC, datetime
 from uuid import uuid4
 
-from sqlalchemy import DateTime, ForeignKey, String
+from sqlalchemy import DateTime, ForeignKey, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 
@@ -16,11 +16,11 @@ def new_id() -> str:
 
 
 def primary_id() -> Mapped[str]:
-    return mapped_column(String(32), primary_key=True, default=new_id)
+    return mapped_column(Text, primary_key=True, default=new_id)
 
 
 def owner(table: str) -> Mapped[str]:
-    return mapped_column(String(32), ForeignKey(f"{table}.id", ondelete="CASCADE"), index=True)
+    return mapped_column(Text, ForeignKey(f"{table}.id", ondelete="CASCADE"), index=True)
 
 
 def created() -> Mapped[datetime]:

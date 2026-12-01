@@ -2,9 +2,9 @@ from pathlib import Path, PurePosixPath
 
 
 def clean_filename(name: str, default: str = "document.pdf") -> str:
-    """The name without any folder or control characters, short enough to store."""
+    """The name without any folder or control characters."""
     name = PurePosixPath(name.replace("\\", "/")).name
-    return "".join(c for c in name if c.isprintable())[:200] or default
+    return "".join(c for c in name if c.isprintable()) or default
 
 
 class FileStore:

@@ -5,7 +5,7 @@ from datetime import datetime
 from ai_kit.llm.base import EMBEDDING_SIZE
 from pgvector.sqlalchemy import Vector
 from service_kit.db import Base
-from sqlalchemy import JSON, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import JSON, ForeignKey, Integer, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.modules.resume_builder.columns import created, new_id, now, owner, primary_id, updated
@@ -17,17 +17,17 @@ class Resume(Base):
     __tablename__ = "resume"
 
     id: Mapped[str] = primary_id()
-    filename: Mapped[str] = mapped_column(String(200))
-    sha256: Mapped[str] = mapped_column(String(64), unique=True)
+    filename: Mapped[str] = mapped_column(Text)
+    sha256: Mapped[str] = mapped_column(Text, unique=True)
     size: Mapped[int] = mapped_column(Integer)
-    status: Mapped[str] = mapped_column(String(20), default="queued")
-    error_code: Mapped[str] = mapped_column(String(50), default="")
-    candidate_name: Mapped[str] = mapped_column(String(150), default="")
-    candidate_email: Mapped[str] = mapped_column(String(200), default="")
+    status: Mapped[str] = mapped_column(Text, default="queued")
+    error_code: Mapped[str] = mapped_column(Text, default="")
+    candidate_name: Mapped[str] = mapped_column(Text, default="")
+    candidate_email: Mapped[str] = mapped_column(Text, default="")
     text: Mapped[str] = mapped_column(Text, default="")
     page_count: Mapped[int] = mapped_column(Integer, default=0)
     person_id: Mapped[str | None] = mapped_column(
-        String(32), ForeignKey("person.id", ondelete="SET NULL"), nullable=True, index=True)
+        Text, ForeignKey("person.id", ondelete="SET NULL"), nullable=True, index=True)
     extracted: Mapped[dict | None] = mapped_column(JSON, nullable=True)  # what was read from this file
     unverified: Mapped[list] = mapped_column(JSON, default=list)
     created_at: Mapped[datetime] = created()
@@ -50,7 +50,7 @@ class ResumeChunk(Base):
     resume_id: Mapped[str] = owner("resume")
     position: Mapped[int] = mapped_column(Integer)
     content: Mapped[str] = mapped_column(Text)
-    model: Mapped[str] = mapped_column(String(100))  # vectors from different models are never compared
+    model: Mapped[str] = mapped_column(Text)  # vectors from different models are never compared
     embedding = mapped_column(Vector(EMBEDDING_SIZE))
 
 
@@ -58,7 +58,7 @@ class Requirement(Base):
     __tablename__ = "requirement"
 
     id: Mapped[str] = primary_id()
-    title: Mapped[str] = mapped_column(String(150))
+    title: Mapped[str] = mapped_column(Text)
     description: Mapped[str] = mapped_column(Text, default="")
     must_have: Mapped[list] = mapped_column(JSON, default=list)
     nice_to_have: Mapped[list] = mapped_column(JSON, default=list)
@@ -75,8 +75,8 @@ class TailoredCV(Base):
     id: Mapped[str] = primary_id()
     requirement_id: Mapped[str] = owner("requirement")
     resume_id: Mapped[str] = owner("resume")
-    status: Mapped[str] = mapped_column(String(20), default="queued")
-    error_code: Mapped[str] = mapped_column(String(50), default="")
+    status: Mapped[str] = mapped_column(Text, default="queued")
+    error_code: Mapped[str] = mapped_column(Text, default="")
     content: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     removed: Mapped[list] = mapped_column(JSON, default=list)
     created_at: Mapped[datetime] = created()

@@ -52,7 +52,7 @@ class IngestJob:
             await self._repository.change(
                 Resume, resume_id, text=text, page_count=pages, status="ready", error_code="",
                 extracted=found.model_dump(), unverified=unverified,
-                person_id=person_id, candidate_name=found.name[:150], candidate_email=found.email[:200])
+                person_id=person_id, candidate_name=found.name, candidate_email=found.email)
             await self._profiles.rebuild(person_id)
 
         await guarded(self._repository, Resume, resume_id, "ingest", work)

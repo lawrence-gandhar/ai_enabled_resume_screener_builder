@@ -3,10 +3,6 @@ from service_kit.audit.repository import AuditRepository
 from service_kit.logs import redact, request_id_var
 
 
-def _fit(column: str, value: str) -> str:
-    return value[: AuditEvent.__table__.c[column].type.length]
-
-
 class AuditService:
     def __init__(self, repository: AuditRepository) -> None:
         self._repository = repository
@@ -18,7 +14,7 @@ class AuditService:
                   "request_id": request_id_var.get()}
         await self._repository.add(
             AuditEvent(
-                **{name: _fit(name, value) for name, value in values.items()},
+                **values,
                 detail=redact(detail) if detail else None,
             )
         )

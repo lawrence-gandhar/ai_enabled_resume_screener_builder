@@ -28,7 +28,7 @@ def test_record_persists_with_sensitive_detail_masked(tmp_path):
     assert event.occurred_at is not None
 
 
-def test_overlong_values_are_trimmed_to_column_size():
+def test_long_values_are_kept_whole():
     saved = []
 
     class Memory:
@@ -36,7 +36,7 @@ def test_overlong_values_are_trimmed_to_column_size():
             saved.append(event)
 
     asyncio.run(AuditService(Memory()).record("a" * 500, "login", "session", "failure"))
-    assert len(saved[0].actor) == 150
+    assert len(saved[0].actor) == 500
 
 
 def test_only_admin_is_allowed():
