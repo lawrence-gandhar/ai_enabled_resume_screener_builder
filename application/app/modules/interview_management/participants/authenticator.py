@@ -5,6 +5,7 @@ import asyncio
 from service_kit.permissions import Actor
 
 from app.modules.interview_management.models import Participant
+from app.modules.interview_management.permissions import Permission
 from app.modules.interview_management.participants.passwords import generate_password, hash_password, password_matches
 from app.modules.interview_management.participants.service import normalise_username
 from app.modules.interview_management.repository import Repository
@@ -44,3 +45,10 @@ class ParticipantAuthenticator:
     async def _by_username(self, username: str) -> Participant | None:
         found = await self._repository.find(Participant, Participant.username == normalise_username(username))
         return found[0] if found else None
+
+
+class ParticipantChecker:
+    """A signed-in participant may take tests and nothing else."""
+
+    def allows(self, actor: Actor | None, permission: str, target: str) -> bool:
+        return actor is not None and not actor.is_admin and permission == Permission.TAKE_TESTS

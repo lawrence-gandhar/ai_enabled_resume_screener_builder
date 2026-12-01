@@ -1,0 +1,9 @@
+{% extends "interview_portal.html" %}
+{% from "page_header/page_header.html" import page_header %}
+{% from "button/button.html" import button %}
+{% from "card/card.html" import card %}
+{% from "empty_state/empty_state.html" import empty_state %}
+{% block content %}
+{% call page_header(title) %}{{ button("My tests", "la-arrow-left", "light", href="/") }}{% endcall %}
+{% call card() %}{{ empty_state("This test isn't open yet.", "la-hourglass-half", "You'll be able to start it here when it is.") }}{% endcall %}
+{% endblock %}

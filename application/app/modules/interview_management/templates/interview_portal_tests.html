@@ -1,0 +1,8 @@
+{% extends "interview_portal.html" %}
+{% from "page_header/page_header.html" import page_header %}
+{% from "card/card.html" import card %}
+{% from "table/table.html" import table %}
+{% block content %}
+{{ page_header("My tests", "The tests you have been invited to take.") }}
+{% call card() %}{{ table(table_data) }}{% endcall %}
+{% endblock %}

@@ -13,7 +13,7 @@ from app.modules.interview_management.settings import InterviewSettings
 
 class AssignmentService:
     def __init__(self, repository: Repository, requirements: RequirementDirectory, audit: AuditService,
-                 settings: InterviewSettings) -> None:
+                 settings: InterviewSettings | None = None) -> None:
         self._repository, self._requirements = repository, requirements
         self._audit, self._settings = audit, settings
 
@@ -24,6 +24,7 @@ class AssignmentService:
         return found
 
     def link(self, assignment_id: str) -> str:
+        """For the Admin application only: the portal has no settings and makes no links."""
         return f"{self._settings.portal_url.rstrip('/')}/tests/{assignment_id}"
 
     async def for_requirement(self, requirement_id: str) -> list[tuple[Assignment, Participant]]:

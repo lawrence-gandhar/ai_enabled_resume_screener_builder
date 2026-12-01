@@ -1,4 +1,4 @@
-"""Interview Management: documents that tests are written from. The application uses only `build`."""
+"""Interview Management: documents, questions and participants. The application uses `build`, the portal `portal`."""
 
 from pathlib import Path
 
@@ -7,13 +7,19 @@ from ai_kit.llm.base import Embedder, LanguageModel
 from ai_kit.vectors import VectorStore
 from litestar import Request
 from service_kit.app import Resources
+from service_kit.audit.service import AuditService
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from ui_kit import Tile
 
-from app.module import DashboardSection, Module, RequirementDirectory
+from app.module import DashboardSection, Module, PortalPart, RequirementDirectory
 from app.modules.interview_management.container import build_services
+from app.modules.interview_management.participants.assignments import AssignmentService
+from app.modules.interview_management.participants.authenticator import ParticipantAuthenticator, ParticipantChecker
+from app.modules.interview_management.repository import Repository
 from app.modules.interview_management.settings import InterviewSettings
 from app.modules.interview_management.web.documents import DocumentController
 from app.modules.interview_management.web.participants import AssignmentController, ParticipantController
+from app.modules.interview_management.web.portal import PAGES as PORTAL_PAGES
 from app.modules.interview_management.web.questions import QuestionController
 from app.modules.interview_management.web.requirements import InterviewController
 
@@ -32,6 +38,19 @@ async def _dashboard(request: Request) -> DashboardSection:
         Tile("Approved questions", str(approved), "la-question-circle", "success" if approved else "neutral"),
         Tile("Participants", str(len(await found.participants.list())), "la-user-graduate"),
     ])
+
+
+def portal(sessions: async_sessionmaker[AsyncSession], audit: AuditService,
+           requirements: RequirementDirectory) -> PortalPart:
+    """The portal's share: it needs no model, queue, files or Admin settings."""
+    repository = Repository(sessions)
+    return PortalPart(
+        handlers=PORTAL_PAGES,
+        authenticator=ParticipantAuthenticator(repository),
+        permissions=ParticipantChecker(),
+        state={"assignments": AssignmentService(repository, requirements, audit)},
+        templates=Path(__file__).parent / "templates",
+    )
 
 
 def build(

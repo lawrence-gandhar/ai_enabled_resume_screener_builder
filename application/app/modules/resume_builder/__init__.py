@@ -8,11 +8,13 @@ from ai_kit.llm.ollama import ollama_client
 from ai_kit.vectors import VectorStore
 from litestar import Request
 from service_kit.app import Resources
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from ui_kit import Badge, Tile
 
-from app.module import DashboardSection, Module
+from app.module import DashboardSection, Module, RequirementDirectory
 from app.modules.resume_builder.container import build_services
 from app.modules.resume_builder.errors import message
+from app.modules.resume_builder.repository import Repository
 from app.modules.resume_builder.requirements.directory import Directory
 from app.modules.resume_builder.settings import ResumeBuilderSettings
 from app.modules.resume_builder.web.cvs import CVController
@@ -40,6 +42,11 @@ async def _dashboard(request: Request) -> DashboardSection:
         Tile("Requirements", str(len(await state.resume_builder.requirements.list())), "la-clipboard-list"),
     ]
     return DashboardSection("Resume Builder", tiles, services=[await _model_row(state.model_status)])
+
+
+def directory(sessions: async_sessionmaker[AsyncSession]) -> RequirementDirectory:
+    """The requirements alone, for a service that runs nothing else of this module."""
+    return Directory(Repository(sessions))
 
 
 def build(

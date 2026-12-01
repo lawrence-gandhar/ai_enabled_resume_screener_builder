@@ -139,7 +139,12 @@ generate questions from them and approve them. Taking a test is not built yet.
 8. **Assign** them: open **Interviews**, press **Participants** beside a requirement, tick the people and
    **Save participants**. Copy each person's **test link** and send it yourself; no email is sent. The
    links start with `PORTAL_URL`. Removing someone ends their link; assigning them again makes a new
-   one. Signing in to the test portal is not built yet.
+   one.
+9. **Participants** open their link, or the portal's address, and log in. They see **My tests**: the
+   titles of the tests assigned to them. A test cannot be started yet. Resetting a password, disabling
+   or deleting an account signs the person out. A link only opens for the account it was made for.
+   After 5 failed logins for one username from one address, or 50 from one address, logins are blocked
+   for 15 minutes.
 
 **Read every question before approving it.** A question is kept only if its quote really is in a
 document, but that does not prove the marked answer is right or the other options are wrong.
