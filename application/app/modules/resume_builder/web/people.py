@@ -11,6 +11,7 @@ from service_kit.web import app_page, page
 from app.modules.resume_builder.errors import Rejected, message
 from app.modules.resume_builder.jobs import is_busy
 from app.modules.resume_builder.permissions import Permission
+from app.modules.resume_builder.presenters import matches as match_presenter
 from app.modules.resume_builder.presenters import people as presenter
 from app.modules.resume_builder.web import NOTICES, actor, redirect, services
 
@@ -46,7 +47,9 @@ async def _region(request: Request, messages: list[tuple[str, str]] = ()) -> Tem
 
 async def _person_context(request: Request, person_id: str) -> dict:
     profile = await services(request).people.profile(person_id)
+    ratings = await services(request).matches.for_person(person_id)
     return {
+        "ratings": match_presenter.person_ratings_table(ratings, profile.resumes),
         "person": profile.person, "contact": presenter.contact_rows(profile.person),
         "sections": presenter.profile_sections(profile),
         "files": presenter.person_files(profile.person, profile.resumes),

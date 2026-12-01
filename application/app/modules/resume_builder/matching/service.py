@@ -62,6 +62,14 @@ class MatchService:
     async def rate(self, actor: str) -> int:
         return await self._ratings.rate_now(actor)
 
+    async def for_person(self, person_id: str) -> list[tuple[Requirement, list[Rating]]]:
+        """The person's stored ratings, newest requirement first."""
+        by_requirement: dict[str, list[Rating]] = {}
+        for rating in await self._store.person_ratings(person_id):
+            by_requirement.setdefault(rating.requirement_id, []).append(rating)
+        requirements = await self._requirements.list()
+        return [(r, by_requirement[r.id]) for r in requirements if r.id in by_requirement]
+
     async def view(self, requirement_id: str) -> ResultsView:
         requirement = await self._requirements.get(requirement_id)
         candidates = await self._candidates(requirement)

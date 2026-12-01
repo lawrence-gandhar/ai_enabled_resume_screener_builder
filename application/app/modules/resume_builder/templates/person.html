@@ -10,6 +10,7 @@
   <button type="button" class="btn btn-link-danger ui-button" hx-post="/people/{{ person.id }}/delete" hx-confirm="Delete {{ person.name }}, with all their CVs and match results? This cannot be undone."><i class="las la-trash"></i>Delete person</button>
 {% endcall %}
 <div id="person-region"{% if polling %} hx-get="/people/{{ person.id }}" hx-select="#person-region" hx-trigger="every 3s" hx-swap="outerHTML"{% endif %}>
+  {% call card("Ratings") %}{{ table(ratings) }}{% endcall %}
   {% call page_split() %}
     {% call page_stack() %}
       {% for title, rows in sections %}{{ profile_section(title, rows) }}{% endfor %}

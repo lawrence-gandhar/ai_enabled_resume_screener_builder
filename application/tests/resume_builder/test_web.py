@@ -316,3 +316,14 @@ def test_reading_skills_needs_a_cv_a_known_person_and_csrf(app_client, world):
     post(app_client, f"/people/files/{resume.id}/delete")
     assert f'hx-post="{url}"' not in app_client.get("/people").text
     assert "no uploaded CV" in post(app_client, url).text
+
+
+def test_a_person_page_lists_every_rating(app_client, world):
+    resume = ready_resume(app_client, world)
+    page = f"/people/{resume.person_id}"
+    assert "Not rated yet" in app_client.get(page).text
+    requirement_id = new_requirement(app_client)
+    shown = app_client.get(page).text
+    for text in ("Ratings", "Backend developer", "Combined", "10 / 10", "asha.pdf: 10 / 10",
+                 f'href="/requirements/{requirement_id}/matches"'):
+        assert text in shown

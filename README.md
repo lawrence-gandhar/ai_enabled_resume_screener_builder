@@ -36,9 +36,15 @@ Open **Connections**, choose **Add connection**, fill in the form, **Test connec
 
 1. Set `OLLAMA_URL` in `.env`, for example `http://192.168.1.20:11434`, then run `docker compose up -d`.
    The server needs the chat model (`OLLAMA_CHAT_MODEL`) and `nomic-embed-text`.
-2. Upload resumes on **Resumes** and wait until they are **Ready**.
-3. Add a role on **Requirements**, then choose **Find matches**.
-4. On a ranked candidate choose **Create CV**, check it, and download the PDF.
+2. Upload CVs on **People** and wait until each is read. A CV is read once; CVs with the same
+   email belong to one person.
+3. Add a role on **Requirements**. Every CV is rated in the background, and each person gets a score
+   per CV and a combined score. Criteria asked before are not asked again.
+4. Open **Find matches**, expand a person, pick a CV (the best is marked **Recommended**), then
+   **Download** it or **Create CV**.
+
+**Rate now** appears if ratings are incomplete, for example after Ollama was unreachable or after
+upgrading an existing installation.
 
 Only text PDFs work; scanned pages do not. Scores support a person's decision, they do not make it.
 Uploaded files and vectors stay in Docker volumes; resume text is sent to your Ollama address.

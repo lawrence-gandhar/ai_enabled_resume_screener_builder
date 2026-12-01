@@ -1,7 +1,7 @@
 # Resume Builder: Module Design
 
 Date: 2026-11-30
-Status: **Version 2 approved 2026-11-30, not yet built.** Version 1 is built but has not been run against the real Ollama server. The code is version 1 until the build plan is carried out.
+Status: **Version 2 approved 2026-11-30, partly built.** People and profiles (stage 1) and stored ratings (`plans/2026-12-01-stored-ratings.md`) are built; BA editing, merge and the CV editor are not.
 Data flow: `system_designs/resume_builder/data_flow.drawio`
 Original diagram: `system_designs/resume_builder.drawio`
 System shape: `docs/architecture.md` (one web application made of modules)
