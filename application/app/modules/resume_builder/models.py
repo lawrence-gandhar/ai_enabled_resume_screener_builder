@@ -9,6 +9,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from app.modules.resume_builder.columns import created, new_id, now, owner, primary_id, updated
 from app.modules.resume_builder.llm.base import EMBEDDING_SIZE
+from app.modules.resume_builder.matching import models as rating_models  # noqa: F401  registers tables
 from app.modules.resume_builder.people import models as people_models  # noqa: F401  registers tables
 
 
@@ -62,6 +63,7 @@ class Requirement(Base):
     must_have: Mapped[list] = mapped_column(JSON, default=list)
     nice_to_have: Mapped[list] = mapped_column(JSON, default=list)
     min_years: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    pass_score: Mapped[int] = mapped_column(Integer, default=7)
     created_at: Mapped[datetime] = created()
     updated_at: Mapped[datetime] = updated()
 

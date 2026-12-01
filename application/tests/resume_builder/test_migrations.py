@@ -85,3 +85,15 @@ def test_person_tables_allow_the_same_empty_values_as_the_models(database):
     changed = [(change[2], change[3]) for group in differences if isinstance(group, list) for change in group
                if change[0] == "modify_nullable" and change[2].startswith("person")]
     assert changed == []
+
+
+def test_existing_requirements_get_the_default_pass_score(database):
+    migrate("0004")
+    with database.begin() as connection:
+        connection.execute(text(
+            "INSERT INTO requirement (id, title, description, must_have, nice_to_have, created_at, updated_at) "
+            "VALUES (:id, 'Dev', '', '[]', '[]', :at, :at)"), {"id": "r" * 32, "at": "2026-01-01 00:00:00"})
+    migrate("head")
+    with database.connect() as connection:
+        assert connection.execute(text("SELECT pass_score FROM requirement")).scalar_one() == 7
+    migrate("0004", down=True)

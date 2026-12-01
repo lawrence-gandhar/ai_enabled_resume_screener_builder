@@ -12,6 +12,7 @@ from app.modules.resume_builder.jobs import JobQueue
 from app.modules.resume_builder.llm.base import Embedder, LanguageModel
 from app.modules.resume_builder.llm.ollama import OllamaClient
 from app.modules.resume_builder.matching.judge import Judge
+from app.modules.resume_builder.matching.repository import RatingRepository
 from app.modules.resume_builder.matching.service import MatchService
 from app.modules.resume_builder.people.extractor import Extractor
 from app.modules.resume_builder.people.profile import ProfileBuilder
@@ -37,6 +38,7 @@ class Services:
     repository: Repository
     profiles: ProfileBuilder
     people: PeopleService
+    rating_store: RatingRepository
 
     async def run_job(self, kind: str, item_id: str) -> None:
         jobs = {"ingest": self.ingest.run, "match": self.matches.run, "cv": self.cvs.run}
@@ -77,4 +79,5 @@ def build_services(
         audit=audit,
         repository=repository,
         profiles=profiles,
+        rating_store=RatingRepository(sessions),
     )

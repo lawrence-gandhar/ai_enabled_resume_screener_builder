@@ -4,6 +4,7 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.modules.resume_builder.columns import now
+from app.modules.resume_builder.matching.models import Rating
 from app.modules.resume_builder.models import Resume
 from app.modules.resume_builder.people.kinds import KINDS
 from app.modules.resume_builder.people.models import Person, PersonSkill
@@ -46,6 +47,7 @@ class PeopleRepository:
 
     async def delete(self, person_id: str) -> None:
         async with self._sessions.begin() as session:
+            await session.execute(delete(Rating).where(Rating.person_id == person_id))
             for kind in KINDS.values():
                 await session.execute(delete(kind.table).where(kind.table.person_id == person_id))
             await session.execute(delete(Person).where(Person.id == person_id))

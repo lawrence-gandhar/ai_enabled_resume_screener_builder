@@ -22,9 +22,13 @@ def parse(data: dict[str, str]) -> dict:
     years = int(years_text) if re.fullmatch(r"[0-9]{1,2}", years_text) else None
     if years_text and (years is None or years > 50):
         errors["min_years"] = "Enter a whole number from 0 to 50, or leave it blank."
+    pass_text = str(data.get("pass_score", "")).strip() or "7"
+    pass_score = int(pass_text) if re.fullmatch(r"[0-9]{1,2}", pass_text) else 0
+    if not 1 <= pass_score <= 10:
+        errors["pass_score"] = "Enter a whole number from 1 to 10."
     if errors:
         raise Rejected(errors=errors)
-    return {"title": title, "description": description, "min_years": years, **skills}
+    return {"title": title, "description": description, "min_years": years, "pass_score": pass_score, **skills}
 
 
 class RequirementService:
