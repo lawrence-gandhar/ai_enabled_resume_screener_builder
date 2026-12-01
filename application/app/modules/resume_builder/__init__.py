@@ -13,6 +13,7 @@ from ui_kit import Badge, Tile
 from app.module import DashboardSection, Module
 from app.modules.resume_builder.container import build_services
 from app.modules.resume_builder.errors import message
+from app.modules.resume_builder.requirements.directory import Directory
 from app.modules.resume_builder.settings import ResumeBuilderSettings
 from app.modules.resume_builder.web.cvs import CVController
 from app.modules.resume_builder.web.matches import MatchController
@@ -70,4 +71,5 @@ def build(
         dashboard=_dashboard,
         templates=Path(__file__).parent / "templates",
         jobs=services.jobs,
+        requirements=Directory(services.repository),
     )

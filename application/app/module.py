@@ -2,6 +2,7 @@
 
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
+from typing import Protocol
 
 from litestar import Request
 from ui_kit import Table, Tile
@@ -9,6 +10,25 @@ from ui_kit import Table, Tile
 
 # Runs one queued job for the saved item with this ID.
 JobHandler = Callable[[str], Awaitable[None]]
+
+
+@dataclass(frozen=True)
+class RequirementInfo:
+    """A requirement as modules other than its owner see it."""
+
+    id: str
+    title: str
+    description: str
+    must_have: tuple[str, ...]
+    nice_to_have: tuple[str, ...]
+    pass_score: int
+
+
+class RequirementDirectory(Protocol):
+    async def list(self) -> list[RequirementInfo]:
+        """All requirements, newest first."""
+
+    async def find(self, requirement_id: str) -> RequirementInfo | None: ...
 
 
 @dataclass(frozen=True)
@@ -39,3 +59,4 @@ class Module:
     dashboard: Callable[[Request], Awaitable[DashboardSection]]
     templates: object  # folder
     jobs: dict[str, JobHandler] = field(default_factory=dict)  # by kind, unique across modules
+    requirements: RequirementDirectory | None = None  # set by the module that owns requirements
