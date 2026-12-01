@@ -15,7 +15,7 @@ Test takers ─→ portal (participant sign-in, their own tests only)
 
 - A module lives in `application/app/modules/<name>/` and is added through its `build` function, which returns the contract in `application/app/module.py`: menu links, pages, audit names and its dashboard section.
 - A module declares the background jobs it runs in the same contract. Job kinds are unique across modules.
-- The portal is the same code started by `application/app/portal.py`. A module gives it pages and its sign-in as a `PortalPart`. It gets no Admin password, no encryption key and no uploaded files, but shares the database and Redis passwords.
+- The portal is the same code started by `application/app/portal.py`. A module gives it pages and its sign-in as a `PortalPart`. It gets no Admin password, no encryption key and no uploaded files, and its Docker network holds only the database and Redis. It shares the database superuser and Redis password, so a break-in there still reaches all stored data, sessions and the job queue.
 - A module never imports another module. A test enforces this.
 - A module owns its tables. If one module needs another's data, it goes through an interface defined for that purpose.
 - Interview Management reads Resume Builder's requirements through `RequirementDirectory` in `application/app/module.py`. Its tables refer to a requirement by ID only, without a foreign key.

@@ -167,10 +167,19 @@ document, but that does not prove the marked answer is right or the other option
 ### Test portal
 
 Participants log in at http://localhost:8001 (or your `PORTAL_PORT`), a separate web page that has
-none of the Admin's pages. It accepts participant accounts only, and is given neither the Admin
-password nor `ENCRYPTION_KEY`. It does use the same database and Redis passwords as the Admin page, so
-someone who broke into the portal could read CVs and stored connections (connection passwords stay
-encrypted).
+none of the Admin's pages. It accepts participant accounts only, is given neither the Admin password
+nor `ENCRYPTION_KEY`, and runs on its own Docker network with only the database and Redis.
+
+**It uses the same database superuser and Redis password as the rest of the application.** Someone who
+broke into the portal could:
+
+- read and change everything in the database, including CVs (stored connection passwords stay
+  encrypted), and run commands inside the PostgreSQL container;
+- read and change everything in Redis, including Admin sessions and the queue of background jobs, so
+  they could make the worker run jobs.
+
+Separate, restricted database and Redis accounts for the portal are not set up yet. Open it only to
+people and networks where that risk is acceptable.
 
 ### Open the portal to other computers
 
@@ -182,9 +191,12 @@ passwords cross the network in the clear. To open it:
    `PORTAL_COOKIE_SECURE=true`.
 3. If the HTTPS server runs on another computer, set `PORTAL_BIND` to the address of this computer
    that it connects to. Do not use `0.0.0.0` unless a firewall limits who reaches the port.
-4. Set `PORTAL_PROXY_IPS` to the HTTPS server's address as the portal sees it, so that blocked logins
-   count each visitor's address instead of the server's. For a server on this computer this is
-   usually the Docker network's gateway.
+4. **Set `PORTAL_PROXY_IPS`** to the HTTPS server's address as the portal sees it:
+   `172.31.250.1` for a server on this computer (`PORTAL_SUBNET_PREFIX` followed by `.1`), otherwise
+   that computer's address. The server must send `X-Forwarded-For`. Without this every visitor looks
+   like the server, so 5 wrong passwords from anyone block that username for everyone, and 50 block
+   all logins, for 15 minutes. Set it only when such a server is in place, because the address it
+   names may say where a visitor comes from.
 5. Run `docker compose up -d`.
 
 Leave the Admin page (`WEB_BIND`) on this computer.
@@ -209,6 +221,7 @@ All settings are in `.env`; [.env.example](.env.example) lists them with their d
 | `PORTAL_BIND`, `PORTAL_PORT` | Where the test portal listens |
 | `PORTAL_URL` | The address test links start with |
 | `PORTAL_COOKIE_SECURE`, `PORTAL_PROXY_IPS` | For a portal behind HTTPS |
+| `PORTAL_SUBNET_PREFIX` | The portal's Docker network, if `172.31.250` is already in use |
 | `COOKIE_SECURE` | `false` for plain HTTP, `true` behind HTTPS |
 | `ALLOWED_DB_HOSTS` | Optional list of database hosts that may be connected to |
 | `OLLAMA_URL`, `OLLAMA_CHAT_MODEL`, `OLLAMA_EMBED_MODEL` | The Ollama server and its models |
