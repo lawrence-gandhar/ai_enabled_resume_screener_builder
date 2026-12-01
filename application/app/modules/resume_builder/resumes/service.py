@@ -1,5 +1,7 @@
 """Uploading and managing resumes."""
 
+from __future__ import annotations
+
 import hashlib
 from pathlib import PurePosixPath
 
@@ -46,7 +48,7 @@ class ResumeService:
         digest = hashlib.sha256(data).hexdigest()
         if await self._repository.find(Resume, Resume.sha256 == digest):
             raise Rejected("duplicate")
-        resume = Resume(id=new_id(), filename=clean_filename(filename), sha256=digest, size=len(data), status="queued")
+        resume = Resume(id=new_id(), filename=clean_filename(filename), sha256=digest, size=len(data), status="new")
         self._files.save(resume.id, data)
         try:
             await self._repository.add(resume)
@@ -54,19 +56,20 @@ class ResumeService:
             self._files.delete(resume.id)
             raise Rejected("duplicate") from None
         await self._audit.record(actor, "resume.upload", resume.filename, "success", {"resume_id": resume.id})
-        await submit(self._queue, self._repository, resume, "ingest")
         return await self.get(resume.id)
 
-    async def retry(self, actor: str, resume_id: str) -> Resume:
-        resume = await self.get(resume_id)
-        if resume.is_read:
-            raise Rejected("already_read")
-        if is_busy(resume):
-            raise Rejected("busy")
-        await self._repository.change(Resume, resume_id, status="queued", error_code="")
-        await self._audit.record(actor, "resume.retry", resume.filename, "success", {"resume_id": resume_id})
-        await submit(self._queue, self._repository, resume, "ingest")
-        return await self.get(resume_id)
+    async def analyze(self, actor: str, resume_ids: list[str]) -> int:
+        """Queue a reading of each CV that was never read and is not waiting. Returns how many."""
+        queued = 0
+        for resume_id in dict.fromkeys(resume_ids):
+            resume = await self._repository.get(Resume, resume_id)
+            if resume is None or resume.is_read or is_busy(resume):
+                continue
+            await self._repository.change(Resume, resume_id, status="queued", error_code="")
+            await self._audit.record(actor, "resume.analyze", resume.filename, "success", {"resume_id": resume_id})
+            await submit(self._queue, self._repository, resume, "ingest")
+            queued += 1
+        return queued
 
     async def original(self, actor: str, person_id: str, resume_id: str) -> tuple[str, bytes]:
         """The uploaded file, only through the person it belongs to."""

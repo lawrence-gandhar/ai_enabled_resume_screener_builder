@@ -3,7 +3,7 @@
 {% from "search/search.html" import search %}
 {% from "file_upload/file_upload.html" import file_upload %}
 {% block content %}
-{% call page_header("People", "Upload PDF CVs. Each one is read in the background and added to a person's profile.") %}
+{% call page_header("People", "Upload PDF CVs, then analyze them to add each one to a person's profile.") %}
   {% if total %}{{ search("/people", query, "Search by name, email or skill", "Search people") }}{% endif %}
 {% endcall %}
 {{ file_upload("/people", "#people-region", "PDF files up to " ~ max_mb ~ " MB each, 20 at a time.") }}

@@ -10,7 +10,7 @@ from app.modules.resume_builder.container import Services
 
 FormData = Annotated[dict[str, str], Body(media_type=RequestEncodingType.URL_ENCODED)]
 NOTICES = {"updated": "Changes saved.", "created": "Requirement saved.", "deleted": "Requirement deleted.",
-           "person_deleted": "Person deleted.", "reading": "The CV is being read.",
+           "person_deleted": "Person deleted.", "reading": "The CV is being analyzed.",
            "file_deleted": "CV deleted."}
 
 

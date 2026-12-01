@@ -30,14 +30,13 @@ async def _list_context(request: Request, query: str = "") -> dict:
     for resume in resumes:
         if resume.person_id:
             file_counts[resume.person_id] = file_counts.get(resume.person_id, 0) + 1
-    waiting = [r for r in resumes if r.status != "ready"]
-    # Offered to people with an unread CV, none of which is being read now.
-    unread = {r.person_id for r in resumes if r.person_id and not r.is_read}
-    readable = unread - {r.person_id for r in resumes if is_busy(r)}
+    reading = [r for r in resumes if is_busy(r)]
+    pending = [r for r in resumes if not r.is_read and not is_busy(r)]
     return {
         "table_data": presenter.people_table(
-            shown, skills, {p.id: match_presenter.fit_badges(fits, p.id) for p in shown}, file_counts, readable),
-        "uploads": presenter.uploads_table(waiting) if waiting else None, "total": len(people), "query": query,
+            shown, skills, {p.id: match_presenter.fit_badges(fits, p.id) for p in shown}, file_counts),
+        "uploads": presenter.uploads_table(reading) if reading else None,
+        "pending": presenter.pending_list(pending) if pending else None, "total": len(people), "query": query,
         "polling": any(is_busy(r) for r in resumes) or await found.matches.rating_busy([r.id for r in resumes]),
     }
 
@@ -93,7 +92,7 @@ class PeopleController(Controller):
             except Rejected as refused:
                 messages.append((f"{file.filename}: {message(refused.code)}", "danger"))
         if added:
-            messages.append((f"{added} CV{'s' if added > 1 else ''} uploaded.", "success"))
+            messages.append((f"{added} CV{'s' if added > 1 else ''} uploaded. Tick them and press Analyze.", "success"))
         return await _region(request, messages)
 
     @get("/{person_id:str}")
@@ -104,14 +103,25 @@ class PeopleController(Controller):
         return app_page(request, "person.html", "/people", title=context["person"].name,
                         notice=NOTICES.get(notice), **context)
 
-    @post("/{person_id:str}/read", status_code=200)
-    async def read(self, request: Request, person_id: str) -> Template:
-        try:
-            person, count = await services(request).people.read_cvs(actor(request), person_id)
-        except Rejected as refused:
-            return await _region(request, [(message(refused.code), "danger")])
-        text = f"Reading {count} CV{'s' if count > 1 else ''} for {person.name}. Skills appear when it finishes."
-        return await _region(request, [(text, "success")])
+    @post("/analyze", status_code=200)
+    async def analyze(self, request: Request) -> Response | Template:
+        form = await request.form()
+        resumes = services(request).resumes
+        if form.get("all"):
+            ids = [r.id for r in await resumes.list() if not r.is_read and not is_busy(r)]
+        else:
+            ids = form.getall("ids", [])
+        if not ids:
+            return await _region(request, [("Tick at least one CV.", "danger")])
+        queued = await resumes.analyze(actor(request), ids)
+        person_id = form.get("back")
+        if person_id and queued:
+            await services(request).people.get(person_id)
+            return redirect(f"/people/{person_id}?notice=reading")
+        if not queued:
+            nothing = "Nothing to analyze: those CVs are analyzed, being analyzed or deleted."
+            return await _region(request, [(nothing, "warning")])
+        return await _region(request, [(f"Analyzing {queued} CV{'s' if queued > 1 else ''}.", "success")])
 
     @post("/{person_id:str}/delete", status_code=200)
     async def remove(self, request: Request, person_id: str) -> Response:
@@ -123,17 +133,6 @@ class PeopleController(Controller):
         filename, data = await services(request).resumes.original(actor(request), person_id, resume_id)
         return Response(data, media_type="application/pdf",
                         headers={"content-disposition": f"attachment; filename*=UTF-8''{quote(filename)}"})
-
-    @post("/files/{resume_id:str}/retry", status_code=200)
-    async def retry(self, request: Request, resume_id: str) -> Response | Template:
-        from_person = (await request.form()).get("back") == "person"
-        try:
-            resume = await services(request).resumes.retry(actor(request), resume_id)
-        except Rejected as refused:
-            return await _region(request, [(message(refused.code), "danger")])
-        if from_person and resume.person_id:
-            return redirect(f"/people/{resume.person_id}?notice=reading")
-        return await _region(request)
 
     @post("/files/{resume_id:str}/delete", status_code=200)
     async def remove_file(self, request: Request, resume_id: str) -> Response | Template:

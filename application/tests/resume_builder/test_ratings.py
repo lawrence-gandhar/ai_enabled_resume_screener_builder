@@ -69,6 +69,7 @@ async def upload(s, world, brain, marker: str, *proofs: str, skills=(), email="a
                          "experience": [{"title": "Engineer", "employer": "Acme", "highlights": highlights}]}
     lines = ["Asha Rao", email, "Engineer", "Acme", *highlights, *skills, marker]
     resume = await s.resumes.upload("admin", f"{marker}.pdf", pdf(*lines))
+    await s.resumes.analyze("admin", [resume.id])
     await work(s, world)
     done = await s.resumes.get(resume.id)
     assert done.status == "ready", done.error_code

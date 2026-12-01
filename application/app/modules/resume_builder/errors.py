@@ -16,9 +16,7 @@ MESSAGES = {
     "model_error": "Ollama reported an error.",
     "model_bad_reply": "The model's reply could not be understood. Try again.",
     "embedding_size": "The embedding model returns vectors of the wrong size.",
-    "nothing_read": "No details could be read from this CV. Check the file or the model, then try again.",
-    "no_files": "This person has no uploaded CV to read.",
-    "already_read": "This CV has already been read. To read it again, delete it and upload the file.",
+    "nothing_read": "No details could be read from this CV. Check the file or the model, then analyze it again.",
     "busy": "This is still being processed.",
     "internal_error": "Something went wrong. Try again.",
 }

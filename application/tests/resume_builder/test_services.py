@@ -12,15 +12,42 @@ def requirement_form(**changes) -> dict:
 
 async def ingest(services, *lines, filename="cv.pdf"):
     resume = await services.resumes.upload("admin", filename, pdf(*lines))
+    await services.resumes.analyze("admin", [resume.id])
     await services.run_job("ingest", resume.id)
     return await services.resumes.get(resume.id)
+
+
+def test_upload_waits_for_analyze(run, world):
+    async def scenario(s):
+        resume = await s.resumes.upload("admin", "a.pdf", pdf(*PYTHON_CV))
+        return resume.status, list(world.queue.jobs)
+
+    assert run(scenario) == ("new", [])
+
+
+def test_analyze_queues_only_cvs_that_need_it(run, world):
+    world.model.reply = reply
+
+    async def scenario(s):
+        read = await ingest(s, *PYTHON_CV)
+        busy = await s.resumes.upload("admin", "b.pdf", pdf("Ben Ode", "ben@example.com", "SQL work"))
+        await s.resumes.analyze("admin", [busy.id])
+        new = await s.resumes.upload("admin", "c.pdf", pdf("Cara Lim", "cara@example.com", "SQL work"))
+        world.queue.jobs.clear()
+        count = await s.resumes.analyze("admin", [read.id, busy.id, new.id, new.id, "0" * 32])
+        return count, list(world.queue.jobs), new.id
+
+    count, jobs, new_id = run(scenario)
+    assert count == 1 and jobs == [("ingest", new_id)]
 
 
 def test_upload_is_queued_then_indexed(run, world):
     world.model.reply = reply
 
     async def scenario(s):
-        queued = await s.resumes.upload("admin", "../../evil name.pdf", pdf(*PYTHON_CV))
+        uploaded = await s.resumes.upload("admin", "../../evil name.pdf", pdf(*PYTHON_CV))
+        await s.resumes.analyze("admin", [uploaded.id])
+        queued = await s.resumes.get(uploaded.id)
         await s.run_job("ingest", queued.id)
         return queued, await s.resumes.get(queued.id)
 
@@ -58,6 +85,7 @@ def test_identical_file_is_rejected(run):
 def test_unusable_pdf_fails_with_a_reason(run, data, code):
     async def scenario(s):
         resume = await s.resumes.upload("admin", "a.pdf", data)
+        await s.resumes.analyze("admin", [resume.id])
         await s.run_job("ingest", resume.id)
         return await s.resumes.get(resume.id)
 
@@ -72,7 +100,7 @@ def test_model_outage_fails_and_retry_succeeds(run, world):
     async def scenario(s):
         failed = await ingest(s, *PYTHON_CV)
         world.embedder.failure = None
-        await s.resumes.retry("admin", failed.id)
+        await s.resumes.analyze("admin", [failed.id])
         await s.run_job("ingest", failed.id)
         return failed, await s.resumes.get(failed.id)
 
@@ -80,11 +108,13 @@ def test_model_outage_fails_and_retry_succeeds(run, world):
     assert failed.error_code == "model_unreachable" and retried.status == "ready" and retried.error_code == ""
 
 
-def test_queue_outage_marks_the_upload_failed(run, world):
+def test_queue_outage_marks_the_analysis_failed(run, world):
     world.queue.fail = True
 
     async def scenario(s):
-        return await s.resumes.upload("admin", "a.pdf", pdf(*PYTHON_CV))
+        resume = await s.resumes.upload("admin", "a.pdf", pdf(*PYTHON_CV))
+        await s.resumes.analyze("admin", [resume.id])
+        return await s.resumes.get(resume.id)
 
     resume = run(scenario)
     assert (resume.status, resume.error_code) == ("failed", "queue_unavailable")
@@ -319,10 +349,9 @@ def test_a_read_cv_is_not_read_again(run, world):
     async def scenario(s):
         done = await ingest(s, *PYTHON_CV)
         calls = len(world.model.prompts)
-        with pytest.raises(Rejected) as error:
-            await s.resumes.retry("admin", done.id)
+        queued = await s.resumes.analyze("admin", [done.id])
         await s.run_job("ingest", done.id)  # a second delivery of the same job
-        return error.value.code, calls, await s.resumes.get(done.id)
+        return queued, calls, await s.resumes.get(done.id)
 
-    code, calls, after = run(scenario)
-    assert code == "already_read" and len(world.model.prompts) == calls and after.status == "ready"
+    queued, calls, after = run(scenario)
+    assert queued == 0 and len(world.model.prompts) == calls and after.status == "ready"

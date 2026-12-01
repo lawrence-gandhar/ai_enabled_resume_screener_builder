@@ -62,11 +62,17 @@ def stored(client, call, *args):
         return portal.call(call, *args)
 
 
-def ready_resume(client, world, *lines, filename="asha.pdf"):
-    upload(client, (filename, pdf(*(lines or PYTHON_CV))))
-    work(client, world)
+def found(client, filename):
     resumes = stored(client, client.app.state.resume_builder.resumes.list)
     return next(r for r in resumes if r.filename == filename)
+
+
+def ready_resume(client, world, *lines, filename="asha.pdf"):
+    upload(client, (filename, pdf(*(lines or PYTHON_CV))))
+    resume = found(client, filename)
+    post(client, "/people/analyze", {"ids": resume.id})
+    work(client, world)
+    return found(client, filename)
 
 
 def new_requirement(client) -> str:
@@ -95,12 +101,41 @@ def test_dashboard_reports_a_model_problem_but_health_stays_ok(app_client, world
     assert app_client.get("/health").status_code == 200
 
 
-def test_upload_one_and_several(app_client, world):
+def test_uploads_are_listed_as_not_analyzed(app_client, world):
     one = upload(app_client, ("asha.pdf", pdf(*PYTHON_CV)))
-    assert one.status_code == 200 and "asha.pdf" in one.text and "Queued" in one.text and "every 3s" in one.text
+    assert one.status_code == 200 and "asha.pdf" in one.text
     two = upload(app_client, ("a.pdf", pdf("Second resume text here, enough")), ("notes.txt", b"hello"))
     assert "a.pdf" in two.text and "notes.txt: This is not a PDF file." in two.text
-    assert len(world.queue.jobs) == 2
+    page = app_client.get("/people").text
+    for shown in ("CVs not analyzed", "asha.pdf", "Analyze selected", "Analyze all"):
+        assert shown in page
+    assert "every 3s" not in page and world.queue.jobs == []
+
+
+def test_analyze_selected_and_all(app_client, world):
+    upload(app_client, ("a.pdf", pdf("First resume text here, enough")),
+           ("b.pdf", pdf("Second resume text here, enough")))
+    first = found(app_client, "a.pdf")
+    started = post(app_client, "/people/analyze", {"ids": first.id}).text
+    assert world.queue.jobs == [("ingest", first.id)] and "every 3s" in started
+    post(app_client, "/people/analyze", {"all": "1"})
+    assert world.queue.jobs == [("ingest", first.id), ("ingest", found(app_client, "b.pdf").id)]
+
+
+def test_analyze_with_nothing_chosen_or_gone(app_client, world):
+    upload(app_client, ("a.pdf", pdf("First resume text here, enough")))
+    assert "Tick at least one CV." in post(app_client, "/people/analyze").text and world.queue.jobs == []
+    assert "Nothing to analyze" in post(app_client, "/people/analyze", {"ids": "0" * 32}).text
+    real = found(app_client, "a.pdf").id
+    app_client.post("/people/analyze", content=f"ids={'0' * 32}&ids={real}",
+                    headers=headers(app_client) | {"content-type": "application/x-www-form-urlencoded"})
+    assert world.queue.jobs == [("ingest", real)]
+
+
+def test_analyze_needs_csrf_and_a_login(app_client):
+    assert app_client.post("/people/analyze", headers=HTMX).status_code == 403
+    app_client.cookies.clear()
+    assert app_client.post("/people/analyze", follow_redirects=False).status_code in (303, 403)
 
 
 def test_upload_with_nothing_chosen_and_too_many(app_client):
@@ -167,21 +202,20 @@ def unread(client, resume):
     stored(client, lambda: client.app.state.resume_builder.repository.change(Resume, resume.id, extracted=None))
 
 
-def test_a_read_cv_offers_no_second_reading(app_client, world):
+def test_an_analyzed_cv_offers_no_second_analysis(app_client, world):
     resume = ready_resume(app_client, world)
-    back = f"/people/{resume.person_id}"
-    page = app_client.get(back).text
-    assert "Read again" not in page and "Try again" not in page
-    assert f"/people/files/{resume.id}/retry" not in page
-    assert "already been read" in post(app_client, f"/people/files/{resume.id}/retry").text
+    page = app_client.get(f"/people/{resume.person_id}").text
+    assert 'title="Analyze"' not in page and "Analyzed" in page
+    assert "Nothing to analyze" in post(app_client, "/people/analyze", {"ids": resume.id}).text
     assert world.queue.jobs == []
 
 
-def test_reading_an_unread_cv_and_deleting_from_the_person_page(app_client, world):
+def test_analyzing_a_failed_cv_and_deleting_from_the_person_page(app_client, world):
     resume = ready_resume(app_client, world)
     back = f"/people/{resume.person_id}"
     unread(app_client, resume)
-    again = post(app_client, f"/people/files/{resume.id}/retry", {"back": "person"})
+    assert 'title="Analyze"' in app_client.get(back).text
+    again = post(app_client, "/people/analyze", {"ids": resume.id, "back": resume.person_id})
     assert again.headers["hx-redirect"] == f"{back}?notice=reading" and "every 3s" in app_client.get(back).text
     work(app_client, world)
     gone = post(app_client, f"{back}/delete")
@@ -190,7 +224,7 @@ def test_reading_an_unread_cv_and_deleting_from_the_person_page(app_client, worl
     assert "No people yet" in app_client.get("/people?notice=person_deleted").text
 
 
-@pytest.mark.parametrize("path", ["/people/{x}/delete", "/people/files/{x}/retry", "/people/files/{x}/delete"])
+@pytest.mark.parametrize("path", ["/people/{x}/delete", "/people/files/{x}/delete"])
 def test_changes_need_csrf_and_a_known_id(app_client, path):
     url = path.format(x="0" * 32)
     assert app_client.post(url, headers=HTMX).status_code == 403
@@ -349,32 +383,6 @@ def test_every_candidate_in_the_results_links_to_their_profile(app_client, world
     results = app_client.get(f"/requirements/{requirement_id}/results", headers=HTMX).text
     for person_id in people:
         assert f'href="/people/{person_id}"' in results
-
-
-def test_skills_are_offered_only_for_unread_cvs(app_client, world):
-    resume = ready_resume(app_client, world)
-    url = f"/people/{resume.person_id}/read"
-    assert f'hx-post="{url}"' not in app_client.get("/people").text
-    assert "already been read" in post(app_client, url).text and world.queue.jobs == []
-    unread(app_client, resume)
-    assert f'hx-post="{url}"' in app_client.get("/people").text
-    started = post(app_client, url)
-    assert "Reading 1 CV for Asha Rao" in started.text and "every 3s" in started.text
-    assert world.queue.jobs == [("ingest", resume.id)]
-    assert f'hx-post="{url}"' not in started.text  # not offered while it is being read
-    assert "still being processed" in post(app_client, url).text and len(world.queue.jobs) == 1
-    work(app_client, world)
-    assert f'hx-post="{url}"' not in app_client.get("/people/table", headers=HTMX).text
-
-
-def test_reading_skills_needs_a_cv_a_known_person_and_csrf(app_client, world):
-    resume = ready_resume(app_client, world)
-    url = f"/people/{resume.person_id}/read"
-    assert app_client.post(url, headers=HTMX).status_code == 403
-    assert post(app_client, f"/people/{'0' * 32}/read").status_code == 404
-    post(app_client, f"/people/files/{resume.id}/delete")
-    assert f'hx-post="{url}"' not in app_client.get("/people").text
-    assert "no uploaded CV" in post(app_client, url).text
 
 
 def test_a_person_page_lists_every_rating(app_client, world):

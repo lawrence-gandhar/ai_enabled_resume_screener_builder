@@ -1,7 +1,7 @@
 """People, their profiles and their files as data for the shared components."""
 
 from service_kit.web import when
-from ui_kit import Action, Actions, Badge, Badges, Column, Stacked, Table
+from ui_kit import Action, Actions, Badge, Badges, Column, PickList, PickRow, Stacked, Table
 
 from app.modules.resume_builder.errors import message
 from app.modules.resume_builder.jobs import is_busy
@@ -10,22 +10,15 @@ from app.modules.resume_builder.people.kinds import KINDS
 from app.modules.resume_builder.people.models import Person
 from app.modules.resume_builder.people.service import Profile
 
-STATUSES = {"queued": Badge("Queued", "warning"), "processing": Badge("Processing", "warning"),
-            "ready": Badge("Ready", "success"), "failed": Badge("Failed", "danger")}
+STATUSES = {"new": Badge("Not analyzed", "neutral"), "queued": Badge("Queued", "warning"),
+            "processing": Badge("Processing", "warning"), "ready": Badge("Analyzed", "success"),
+            "failed": Badge("Failed", "danger")}
 FROM_BA = Badge("From BA", "warning")
 HIDDEN = Badge("Hidden", "neutral")
 
 
-def _person_actions(person: Person, readable: bool) -> Actions:
-    actions = [Action("Open profile", "la-eye", href=f"/people/{person.id}")]
-    if readable:
-        actions.append(Action("Read skills from CV", "la-magic", post=f"/people/{person.id}/read",
-                              target="#people-region"))
-    return Actions(actions)
-
-
 def people_table(people: list[Person], skills: dict[str, list[str]], fits: dict[str, Badges],
-                 file_counts: dict[str, int], readable: set[str],
+                 file_counts: dict[str, int],
                  empty: str = "No people match your search.") -> Table:
     rows = [{
         "name": Stacked(person.name, person.headline),
@@ -33,21 +26,24 @@ def people_table(people: list[Person], skills: dict[str, list[str]], fits: dict[
         "skills": Badges([Badge(name) for name in skills.get(person.id, [])], "None listed"),
         "fits": fits[person.id],
         "files": file_counts.get(person.id, 0),
-        "actions": _person_actions(person, person.id in readable),
+        "actions": Actions([Action("Open profile", "la-eye", href=f"/people/{person.id}")]),
     } for person in people]
     columns = [Column("name", "Name"), Column("email", "Email"), Column("skills", "Skills"),
                Column("fits", "Fits requirements"), Column("files", "CVs"), Column("actions", "")]
     return Table("people-table", columns, rows, empty)
 
 
+def _delete(resume: Resume, target: str, back: dict) -> Action:
+    return Action("Delete CV", "la-trash", post=f"/people/files/{resume.id}/delete", target=target, values=back,
+                  confirm=f"Delete {resume.filename}? Details that only this CV states are removed.")
+
+
 def _file_actions(resume: Resume, target: str, back: dict) -> list[Action]:
-    base = f"/people/files/{resume.id}"
     actions = []
     if not resume.is_read and not is_busy(resume):
-        actions.append(Action("Try again", "la-redo", post=f"{base}/retry", target=target, values=back))
-    actions.append(Action("Delete CV", "la-trash", post=f"{base}/delete", target=target, values=back,
-                          confirm=f"Delete {resume.filename}? Details that only this CV states are removed."))
-    return actions
+        values = {"ids": resume.id} | ({"back": back["person_id"]} if "person_id" in back else {})
+        actions.append(Action("Analyze", "la-magic", post="/people/analyze", target=target, values=values))
+    return [*actions, _delete(resume, target, back)]
 
 
 def _files(table_id: str, resumes: list[Resume], actions, fits: dict[str, Badges] | None = None) -> Table:
@@ -63,14 +59,23 @@ def _files(table_id: str, resumes: list[Resume], actions, fits: dict[str, Badges
 
 
 def uploads_table(resumes: list[Resume]) -> Table:
-    """Files that have not become part of a profile: waiting or failed."""
-    return _files("uploads-table", resumes, lambda r: _file_actions(r, "#people-region", {}))
+    """Files being analyzed."""
+    return _files("uploads-table", resumes, lambda r: [_delete(r, "#people-region", {})])
+
+
+def pending_list(resumes: list[Resume]) -> PickList:
+    """Files waiting for someone to press Analyze, failed ones included."""
+    rows = [PickRow(r.id, r.filename, message(r.error_code) if r.status == "failed" else f"Uploaded {when(r.created_at)}",
+                    [STATUSES[r.status]], Actions([_delete(r, "#people-region", {})])) for r in resumes]
+    return PickList("pending-cvs", "/people/analyze", rows, "Analyze selected", all_button="Analyze all",
+                    target="#people-region")
 
 
 def person_files(person: Person, resumes: list[Resume], fits: dict[str, Badges]) -> Table:
     def actions(resume: Resume) -> list[Action]:
         download = Action("Download", "la-download", href=f"/people/{person.id}/files/{resume.id}")
-        return [download, *_file_actions(resume, "#person-region", {"back": "person"})]
+        back = {"back": "person", "person_id": person.id}
+        return [download, *_file_actions(resume, "#person-region", back)]
 
     return _files("person-files", resumes, actions, fits)
 

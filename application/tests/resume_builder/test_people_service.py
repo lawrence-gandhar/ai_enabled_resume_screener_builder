@@ -63,7 +63,7 @@ def test_a_late_job_for_a_deleted_person_creates_nothing(run, world):
     async def scenario(s):
         one = await upload(s, world, cv("Asha Rao", "asha@example.com", "", "Python"))
         await s.repository.change(Resume, one.id, extracted=None)
-        await s.resumes.retry("admin", one.id)
+        await s.resumes.analyze("admin", [one.id])
         await s.people.delete("admin", one.person_id)
         await s.run_job("ingest", one.id)
         return await s.repository.find(Person)
@@ -77,7 +77,7 @@ def test_reading_a_migrated_cv_again_fills_the_same_person(run, world):
         await s.repository.change(Resume, one.id, extracted=None)
         await s.profiles.rebuild(one.person_id)
         emptied = await skills(s, one.person_id)
-        await s.resumes.retry("admin", one.id)
+        await s.resumes.analyze("admin", [one.id])
         await s.run_job("ingest", one.id)
         return emptied, await s.resumes.get(one.id), one.person_id, await s.repository.find(Person)
 

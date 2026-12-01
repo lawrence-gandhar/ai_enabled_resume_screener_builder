@@ -107,6 +107,30 @@ class Actions:
 
 
 @dataclass(frozen=True)
+class PickRow:
+    """One thing that can be ticked."""
+
+    value: str
+    title: str
+    detail: str = ""
+    badges: Sequence[Badge] = ()
+    actions: Actions | None = None
+
+
+@dataclass(frozen=True)
+class PickList:
+    """Rows to tick and post as `ids`. The second button posts `all=1`."""
+
+    id: str
+    action: str
+    rows: Sequence[PickRow]
+    button: str
+    empty: str = ""
+    all_button: str = ""
+    target: str = ""  # page region the reply replaces; none when the reply redirects
+
+
+@dataclass(frozen=True)
 class Step:
     key: str
     label: str

@@ -57,6 +57,7 @@ def build(
         navigation=(("People", "/people", "la-users"), ("Requirements", "/requirements", "la-clipboard-list")),
         audit_actions={
             "resume.upload": "Uploaded CV", "resume.retry": "Read CV again", "resume.delete": "Deleted CV",
+            "resume.analyze": "Analyzed CV",
             "resume.download": "Downloaded original CV", "person.view": "Viewed person",
             "person.delete": "Deleted person", "requirement.create": "Added requirement",
             "requirement.update": "Changed requirement", "requirement.delete": "Deleted requirement",
