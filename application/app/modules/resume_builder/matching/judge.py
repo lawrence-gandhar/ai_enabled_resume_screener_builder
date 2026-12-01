@@ -48,9 +48,9 @@ class Judge:
         results = []
         for index, criterion in enumerate(criteria, 1):
             answer = answers.get(index)
-            verdict, quote = (answer.verdict, answer.quote.strip()) if answer else ("not_met", "")
-            if verdict != "not_met" and not quote_found(quote, resume_text):
-                verdict = "not_met"
-            results.append(Verdict(criterion["text"], criterion["kind"], verdict,
-                                   quote[:300] if verdict != "not_met" else ""))
+            verdict, quote = (answer.verdict, answer.quote.strip()) if answer else ("not_checked", "")
+            proven = verdict in ("met", "partial")
+            if proven and not quote_found(quote, resume_text):
+                verdict, proven = "not_met", False
+            results.append(Verdict(criterion["text"], criterion["kind"], verdict, quote[:300] if proven else ""))
         return results

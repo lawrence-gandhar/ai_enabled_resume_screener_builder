@@ -1,4 +1,5 @@
 import re
+from collections.abc import Awaitable, Callable
 
 from service_kit.audit.service import AuditService
 from service_kit.errors import AppError, ErrorCode
@@ -32,8 +33,9 @@ def parse(data: dict[str, str]) -> dict:
 
 
 class RequirementService:
-    def __init__(self, repository: Repository, audit: AuditService) -> None:
-        self._repository, self._audit = repository, audit
+    def __init__(self, repository: Repository, audit: AuditService,
+                 on_change: Callable[[str], Awaitable[None]] | None = None) -> None:
+        self._repository, self._audit, self._on_change = repository, audit, on_change
 
     async def list(self) -> list[Requirement]:
         return await self._repository.find(Requirement, order=Requirement.created_at.desc())
@@ -48,6 +50,7 @@ class RequirementService:
         requirement = Requirement(**parse(data))
         await self._repository.add(requirement)
         await self._log(actor, "create", requirement)
+        await self._changed(requirement.id)
         return requirement
 
     async def update(self, actor: str, requirement_id: str, data: dict[str, str]) -> Requirement:
@@ -55,12 +58,17 @@ class RequirementService:
         await self._repository.change(Requirement, requirement_id, **parse(data))
         requirement = await self.get(requirement_id)
         await self._log(actor, "update", requirement)
+        await self._changed(requirement_id)
         return requirement
 
     async def delete(self, actor: str, requirement_id: str) -> None:
         requirement = await self.get(requirement_id)
         await self._repository.delete_requirement(requirement_id)
         await self._log(actor, "delete", requirement)
+
+    async def _changed(self, requirement_id: str) -> None:
+        if self._on_change:
+            await self._on_change(requirement_id)
 
     async def _log(self, actor: str, action: str, requirement: Requirement) -> None:
         await self._audit.record(actor, f"requirement.{action}", requirement.title, "success",

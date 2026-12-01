@@ -1,5 +1,7 @@
 """Rebuilds a profile from all of a person's CVs, leaving the BA team's rows alone."""
 
+from collections.abc import Awaitable, Callable
+
 from app.modules.resume_builder.models import Resume
 from app.modules.resume_builder.people.kinds import KINDS, items_of
 from app.modules.resume_builder.people.models import Person
@@ -14,8 +16,9 @@ def _newest(found: list[Extraction], field: str):
 
 
 class ProfileBuilder:
-    def __init__(self, repository: PeopleRepository) -> None:
-        self._repository = repository
+    def __init__(self, repository: PeopleRepository,
+                 on_change: Callable[[str], Awaitable[None]] | None = None) -> None:
+        self._repository, self._on_change = repository, on_change
 
     async def rebuild(self, person_id: str) -> None:
         person = await self._repository.get(person_id)
@@ -50,7 +53,9 @@ class ProfileBuilder:
             additions += [kind.table(person_id=person_id, resume_id=resume_id, origin="cv", key=key, **values)
                           for key, (values, resume_id) in wanted.items()]
         fields = await self._details(person, resumes, found)
-        await self._repository.apply_profile(person_id, fields, additions, updates, removals)
+        if await self._repository.apply_profile(person_id, fields, additions, updates, removals):
+            if self._on_change:
+                await self._on_change(person_id)
 
     async def _details(self, person: Person, resumes: list[Resume], found: list[Extraction]) -> dict:
         """The newest CV wins, except for fields corrected by hand."""

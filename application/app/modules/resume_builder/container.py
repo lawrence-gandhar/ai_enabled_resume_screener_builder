@@ -12,6 +12,8 @@ from app.modules.resume_builder.jobs import JobQueue
 from app.modules.resume_builder.llm.base import Embedder, LanguageModel
 from app.modules.resume_builder.llm.ollama import OllamaClient
 from app.modules.resume_builder.matching.judge import Judge
+from app.modules.resume_builder.matching.rate_job import RateJob
+from app.modules.resume_builder.matching.ratings import RatingService
 from app.modules.resume_builder.matching.repository import RatingRepository
 from app.modules.resume_builder.matching.service import MatchService
 from app.modules.resume_builder.people.extractor import Extractor
@@ -39,9 +41,11 @@ class Services:
     profiles: ProfileBuilder
     people: PeopleService
     rating_store: RatingRepository
+    ratings: RatingService
+    rate: RateJob
 
     async def run_job(self, kind: str, item_id: str) -> None:
-        jobs = {"ingest": self.ingest.run, "match": self.matches.run, "cv": self.cvs.run}
+        jobs = {"ingest": self.ingest.run, "match": self.matches.run, "cv": self.cvs.run, "rate": self.rate.run}
         await jobs[kind](item_id)
 
 
@@ -65,19 +69,23 @@ def build_services(
     vectors = vectors or SqlVectorStore(sessions)
     repository, files = Repository(sessions), FileStore(settings.files_path)
     people = PeopleRepository(sessions)
-    profiles = ProfileBuilder(people)
+    store, judge = RatingRepository(sessions), Judge(model)
+    ratings = RatingService(repository, store, people, queue, audit)
+    profiles = ProfileBuilder(people, ratings.person_changed)
     resumes = ResumeService(repository, files, queue, audit, settings, vectors, profiles)
-    requirements = RequirementService(repository, audit)
+    requirements = RequirementService(repository, audit, ratings.requirement_changed)
     return Services(
         people=PeopleService(people, resumes, audit),
         resumes=resumes,
         requirements=requirements,
-        matches=MatchService(repository, requirements, embedder, vectors, Judge(model), queue, audit, settings),
+        matches=MatchService(repository, requirements, embedder, vectors, judge, queue, audit, settings),
         cvs=CVService(repository, resumes, requirements, model, PdfRenderer(), queue, audit, settings),
         ingest=IngestJob(repository, files, embedder, Extractor(model, settings.text_limit), vectors, settings,
                          PersonResolver(people), profiles),
         audit=audit,
         repository=repository,
         profiles=profiles,
-        rating_store=RatingRepository(sessions),
+        rating_store=store,
+        ratings=ratings,
+        rate=RateJob(repository, store, ratings, judge, settings.text_limit),
     )

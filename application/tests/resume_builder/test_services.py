@@ -125,6 +125,7 @@ def test_unverifiable_quote_counts_as_not_met(run, world):
     def lying(schema, prompt):
         if schema == "Judgement":
             return {"verdicts": [{"criterion": 1, "verdict": "met", "quote": "ten years leading Python teams"},
+                                 {"criterion": 2, "verdict": "not_met"},
                                  {"criterion": 99, "verdict": "met", "quote": "Python"}]}
         return reply(schema, prompt)
 
