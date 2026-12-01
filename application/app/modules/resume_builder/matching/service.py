@@ -1,6 +1,7 @@
 """Reading stored ratings for the screens."""
 
 from dataclasses import dataclass
+from hashlib import sha256
 
 from app.modules.resume_builder.errors import message
 from app.modules.resume_builder.jobs import is_busy
@@ -40,6 +41,7 @@ class ResultsView:
     meets: list[Candidate]
     below: list[Candidate]
     pass_score: int
+    version: str  # changes whenever the screen would
     polling: bool  # a CV is being rated
     unrated: bool  # something is unrated and nothing is running
     failure: str
@@ -70,13 +72,24 @@ class MatchService:
         requirements = await self._requirements.list()
         return [(r, by_requirement[r.id]) for r in requirements if r.id in by_requirement]
 
+    async def version(self, requirement_id: str) -> str:
+        """A cheap fingerprint of what the results show, so a poll with nothing new can be skipped."""
+        requirement = await self._requirements.get(requirement_id)
+        ratings = sorted(r.id for r in await self._store.ratings(requirement_id))
+        ready = [r.id for r in await self._repository.find(Resume, Resume.status == "ready")]
+        states = await self._store.states(ready)
+        jobs = sorted((key, s.status, s.error_code, is_busy(s)) for key, s in states.items())
+        seen = (str(requirement.updated_at), sorted(ready), ratings, jobs)
+        return sha256(repr(seen).encode()).hexdigest()[:16]
+
     async def view(self, requirement_id: str) -> ResultsView:
         requirement = await self._requirements.get(requirement_id)
+        version = await self.version(requirement_id)  # read first, so a later change is not missed
         candidates = await self._candidates(requirement)
         meets = [c for c in candidates if c.score >= requirement.pass_score]
         below = [c for c in candidates if c.score < requirement.pass_score]
         polling, unrated, failure = await self._progress({c.person_id for c in candidates})
-        return ResultsView(meets, below, requirement.pass_score, polling, unrated, failure)
+        return ResultsView(meets, below, requirement.pass_score, version, polling, unrated, failure)
 
     async def _candidates(self, requirement: Requirement) -> list[Candidate]:
         by_person: dict[str, dict[str | None, Rating]] = {}

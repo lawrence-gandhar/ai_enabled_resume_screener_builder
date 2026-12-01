@@ -64,26 +64,27 @@ class RatingService:
         verdicts, unchecked = combine(criteria, [cv.verdicts for cv in cvs], profile)
         return PersonRating(person_id, cvs, verdicts, score(verdicts), unchecked)
 
-    async def _store(self, requirement: Requirement, person_id: str) -> None:
-        found = await self.evaluate(requirement, person_id)
-        rows = []
-        if found:
-            subjects = [(None, found), *((cv.resume.id, cv) for cv in found.cvs)]
-            rows = [Rating(requirement_id=requirement.id, person_id=person_id, resume_id=resume_id,
-                           score=item.score, met=_met(item.verdicts), unchecked=item.unchecked)
-                    for resume_id, item in subjects]
-        await self._ratings.replace_ratings(requirement.id, person_id, rows)
+    async def _rows(self, requirement_id: str, person_id: str) -> list[Rating]:
+        requirement = await self._repository.get(Requirement, requirement_id)
+        found = await self.evaluate(requirement, person_id) if requirement else None
+        if found is None:
+            return []
+        subjects = [(None, found), *((cv.resume.id, cv) for cv in found.cvs)]
+        return [Rating(requirement_id=requirement_id, person_id=person_id, resume_id=resume_id,
+                       score=item.score, met=_met(item.verdicts), unchecked=item.unchecked)
+                for resume_id, item in subjects]
+
+    async def _store(self, requirement_id: str, person_id: str) -> None:
+        await self._ratings.replace_ratings(
+            requirement_id, person_id, lambda: self._rows(requirement_id, person_id))
 
     async def refresh_person(self, person_id: str) -> None:
         for requirement in await self._repository.find(Requirement):
-            await self._store(requirement, person_id)
+            await self._store(requirement.id, person_id)
 
     async def refresh_requirement(self, requirement_id: str) -> None:
-        requirement = await self._repository.get(Requirement, requirement_id)
-        if requirement is None:
-            return
         for person in await self._people.all():
-            await self._store(requirement, person.id)
+            await self._store(requirement_id, person.id)
 
     async def missing(self, resume: Resume) -> list[dict]:
         """Criteria of any requirement that neither a skill nor a saved answer settles, one per key."""

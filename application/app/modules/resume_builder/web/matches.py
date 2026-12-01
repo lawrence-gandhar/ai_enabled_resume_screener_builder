@@ -27,7 +27,10 @@ class MatchController(Controller):
         return app_page(request, "matches.html", "/requirements", title="Matches", requirement=requirement, **context)
 
     @get("/results")
-    async def results(self, request: Request, requirement_id: str) -> Template:
+    async def results(self, request: Request, requirement_id: str, seen: str = "") -> Response:
+        # 204 makes HTMX keep the screen as it is.
+        if seen and seen == await services(request).matches.version(requirement_id):
+            return Response(None, status_code=204)
         return page(request, "results_region.html", **await _results_context(request, requirement_id))
 
     @post("/rate", status_code=200)

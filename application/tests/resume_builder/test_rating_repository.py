@@ -10,14 +10,21 @@ def answer(resume_id: str, verdict: str = "met") -> CriterionAnswer:
     return CriterionAnswer(resume_id=resume_id, key="k" * 64, text="Python", verdict=verdict, quote="Python")
 
 
+def computed(*rows: Rating):
+    async def compute() -> list[Rating]:
+        return list(rows)
+
+    return compute
+
+
 async def rated(s):
     """One read CV and one requirement, with an answer, a state and a rating stored."""
     resume = await ingest(s, *PYTHON_CV)
     requirement = await s.requirements.create("admin", requirement_form())
     await s.rating_store.save_answers(resume.id, [answer(resume.id)])
     await s.rating_store.ensure_state(resume.id)
-    await s.rating_store.replace_ratings(requirement.id, resume.person_id, [
-        Rating(requirement_id=requirement.id, person_id=resume.person_id, score=9, met=1, unchecked=0)])
+    await s.rating_store.replace_ratings(requirement.id, resume.person_id, computed(
+        Rating(requirement_id=requirement.id, person_id=resume.person_id, score=9, met=1, unchecked=0)))
     return resume, requirement
 
 
@@ -43,9 +50,9 @@ def test_deleting_a_cv_removes_its_answers_state_and_ratings(run, world):
 
     async def scenario(s):
         resume, requirement = await rated(s)
-        await s.rating_store.replace_ratings(requirement.id, resume.person_id, [
+        await s.rating_store.replace_ratings(requirement.id, resume.person_id, computed(
             Rating(requirement_id=requirement.id, person_id=resume.person_id, resume_id=resume.id,
-                   score=9, met=1, unchecked=0)])
+                   score=9, met=1, unchecked=0)))
         await s.repository.delete_resume(resume.id)
         saved = await s.rating_store.save_answers(resume.id, [answer(resume.id)])
         return await counts(s), saved
@@ -59,8 +66,8 @@ def test_deleting_a_requirement_keeps_the_answers(run, world):
     async def scenario(s):
         resume, requirement = await rated(s)
         await s.requirements.delete("admin", requirement.id)
-        await s.rating_store.replace_ratings(requirement.id, resume.person_id, [
-            Rating(requirement_id=requirement.id, person_id=resume.person_id, score=9, met=1, unchecked=0)])
+        await s.rating_store.replace_ratings(requirement.id, resume.person_id, computed(
+            Rating(requirement_id=requirement.id, person_id=resume.person_id, score=9, met=1, unchecked=0)))
         return await counts(s)
 
     assert run(scenario) == [1, 1, 0]

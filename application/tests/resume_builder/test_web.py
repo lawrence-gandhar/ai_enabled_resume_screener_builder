@@ -247,6 +247,19 @@ def test_results_poll_while_rating_and_offer_rate_now_after_a_failure(app_client
     assert post(app_client, f"/requirements/{requirement_id}/match").status_code in (404, 405)
 
 
+def test_a_poll_with_nothing_new_leaves_the_results_alone(app_client, world):
+    ready_resume(app_client, world)
+    post(app_client, "/requirements", requirement_form(must_have="Builds APIs"))
+    requirement_id = re.search(r"/requirements/([0-9a-f]{32})/matches", app_client.get("/requirements").text).group(1)
+    shown = app_client.get(f"/requirements/{requirement_id}/matches").text
+    poll = re.search(r'hx-get="(/requirements/[0-9a-f]{32}/results\?seen=[0-9a-f]+)"', shown).group(1)
+    quiet = app_client.get(poll, headers=HTMX)
+    assert quiet.status_code == 204 and quiet.content == b""
+    work(app_client, world)
+    changed = app_client.get(poll, headers=HTMX)
+    assert changed.status_code == 200 and "every 5s" not in changed.text
+
+
 def test_cv_flow_to_pdf(app_client, world):
     resume_id = ready_resume(app_client, world).id
     requirement_id = new_requirement(app_client)

@@ -1,5 +1,7 @@
 """Transactions over answers, ratings and rating states. A deleted owner gets nothing back."""
 
+from collections.abc import Awaitable, Callable
+
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -30,15 +32,18 @@ class RatingRepository:
             session.add_all(rows)
         return True
 
-    async def replace_ratings(self, requirement_id: str, person_id: str, rows: list[Rating]) -> None:
+    async def replace_ratings(self, requirement_id: str, person_id: str,
+                              compute: Callable[[], Awaitable[list[Rating]]]) -> None:
+        """Computes under a lock on the person, so an older result never lands after a newer one."""
         async with self._sessions.begin() as session:
+            lock = select(Person.id).where(Person.id == person_id).with_for_update(key_share=True)
+            present = await session.scalar(lock) and await session.get(Requirement, requirement_id)
+            rows = await compute() if present else []
             await session.execute(delete(Rating).where(
                 Rating.requirement_id == requirement_id, Rating.person_id == person_id))
-            if (await session.get(Requirement, requirement_id) is None
-                    or await session.get(Person, person_id) is None):
-                return
-            present = set(await session.scalars(select(Resume.id).where(Resume.person_id == person_id)))
-            session.add_all(row for row in rows if row.resume_id is None or row.resume_id in present)
+            if rows:
+                cvs = set(await session.scalars(select(Resume.id).where(Resume.person_id == person_id)))
+                session.add_all(row for row in rows if row.resume_id is None or row.resume_id in cvs)
 
     async def delete_ratings(self, person_id: str) -> None:
         async with self._sessions.begin() as session:

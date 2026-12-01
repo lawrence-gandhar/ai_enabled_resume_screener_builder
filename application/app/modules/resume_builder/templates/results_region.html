@@ -14,7 +14,7 @@
   {% endfor %}
 {% endcall %}
 {% endmacro %}
-<div id="results-region"{% if view.polling %} hx-get="/requirements/{{ requirement_id }}/results" hx-trigger="every 5s" hx-swap="outerHTML"{% endif %}>
+<div id="results-region"{% if view.polling %} hx-get="/requirements/{{ requirement_id }}/results?seen={{ view.version }}" hx-trigger="every 5s" hx-swap="outerHTML"{% endif %}>
   {% if view.polling %}<div class="alert alert-info" role="status">Rating CVs. Scores fill in as each one finishes.</div>{% endif %}
   {% if view.failure %}<div class="alert alert-danger" role="alert">{{ view.failure }}</div>{% endif %}
   {% if view.unrated %}

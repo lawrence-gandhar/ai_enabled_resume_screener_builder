@@ -4,7 +4,8 @@
   document.addEventListener("htmx:beforeSwap", () => {
     open = [...document.querySelectorAll("details.ui-match[open], details.ui-match__cv[open]")].map((el) => el.id);
   });
-  document.addEventListener("htmx:afterSettle", () => open.forEach((id) => {
+  // afterSettle comes after the closed rows are drawn, which loses the scroll position.
+  document.addEventListener("htmx:afterSwap", () => open.forEach((id) => {
     const el = document.getElementById(id);
     if (el) el.open = true;
   }));
