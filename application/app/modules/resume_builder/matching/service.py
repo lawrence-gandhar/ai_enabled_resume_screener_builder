@@ -9,7 +9,7 @@ from app.modules.resume_builder.matching.models import Rating, RatingState
 from app.modules.resume_builder.matching.ratings import PersonRating, RatingService
 from app.modules.resume_builder.matching.repository import RatingRepository
 from app.modules.resume_builder.matching.scoring import Verdict
-from app.modules.resume_builder.matching.suggestions import Suggestion, cvs_for
+from app.modules.resume_builder.matching.suggestions import Suggestion, cvs_for, requirements_for
 from app.modules.resume_builder.models import Requirement, Resume
 from app.modules.resume_builder.people.models import Person
 from app.modules.resume_builder.repository import Repository
@@ -147,6 +147,18 @@ class MatchService:
         wanted = query.strip().casefold()
         return [s for s in found if not (s.value in chosen and not s.to_ask)
                 and wanted in f"{s.title} {s.detail}".casefold()]
+
+    async def choices_for_cv(self, resume_id: str, query: str = "") -> list[Suggestion]:
+        """Requirements this CV could be chosen for: all but those chosen and fully rated."""
+        resume = await self._repository.get(Resume, resume_id)
+        if resume is None or not resume.is_read:
+            return []
+        chosen = {p.requirement_id for p in await self._store.pairs(resume_ids=[resume_id])}
+        answers = (await self._store.answers([resume_id]))[resume_id]
+        found = requirements_for(resume, await self._requirements.list(), answers)
+        wanted = query.strip().casefold()
+        return [s for s in found
+                if not (s.value in chosen and not s.to_ask) and wanted in s.title.casefold()]
 
     async def _candidates(self, requirement: Requirement) -> list[Candidate]:
         by_person: dict[str, dict[str | None, Rating]] = {}

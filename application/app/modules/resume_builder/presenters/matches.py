@@ -37,6 +37,12 @@ def choose_cvs(requirement_id: str, suggestions: list[Suggestion]) -> PickList:
                     "Rate selected", "No analyzed CVs to choose. Upload and analyze them on People.")
 
 
+def choose_requirements(person_id: str, resume_id: str, suggestions: list[Suggestion]) -> PickList:
+    return PickList("choose-requirements", f"/people/{person_id}/cv/{resume_id}/choose",
+                    suggestion_rows(suggestions), "Rate selected",
+                    "No requirements to choose. Add one on Requirements.")
+
+
 def unfinished_table(requirement_id: str, pairs: list[Unfinished]) -> Table:
     base = f"/requirements/{requirement_id}"
 

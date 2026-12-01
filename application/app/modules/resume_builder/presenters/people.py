@@ -73,9 +73,12 @@ def pending_list(resumes: list[Resume]) -> PickList:
 
 def person_files(person: Person, resumes: list[Resume], fits: dict[str, Badges]) -> Table:
     def actions(resume: Resume) -> list[Action]:
-        download = Action("Download", "la-download", href=f"/people/{person.id}/files/{resume.id}")
+        base = f"/people/{person.id}"
+        found = [Action("Download", "la-download", href=f"{base}/files/{resume.id}")]
+        if resume.is_read:
+            found.append(Action("Choose requirements", "la-tasks", href=f"{base}/cv/{resume.id}/choose"))
         back = {"back": "person", "person_id": person.id}
-        return [download, *_file_actions(resume, "#person-region", back)]
+        return [*found, *_file_actions(resume, "#person-region", back)]
 
     return _files("person-files", resumes, actions, fits)
 

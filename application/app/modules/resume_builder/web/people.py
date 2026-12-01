@@ -6,14 +6,17 @@ from litestar import Controller, Request, Response, get, post
 from litestar.datastructures import UploadFile
 from litestar.response import Template
 from service_kit.auth.guards import require
+from service_kit.errors import AppError, ErrorCode
 from service_kit.web import app_page, page
 
 from app.modules.resume_builder.errors import Rejected, message
 from app.modules.resume_builder.jobs import is_busy
+from app.modules.resume_builder.models import Resume
+from app.modules.resume_builder.people.models import Person
 from app.modules.resume_builder.permissions import Permission
 from app.modules.resume_builder.presenters import matches as match_presenter
 from app.modules.resume_builder.presenters import people as presenter
-from app.modules.resume_builder.web import NOTICES, actor, redirect, services
+from app.modules.resume_builder.web import NOTICES, actor, redirect, refused, services
 
 MAX_FILES = 20
 
@@ -61,6 +64,15 @@ async def _person_context(request: Request, person_id: str) -> dict:
         "polling": (any(is_busy(r) for r in profile.resumes)
                     or await services(request).matches.rating_busy(cv_ids)),
     }
+
+
+async def _analyzed_cv(request: Request, person_id: str, resume_id: str) -> tuple[Person, Resume]:
+    """An analyzed CV, only through the person it belongs to."""
+    person = await services(request).people.get(person_id)
+    resume = await services(request).resumes.get(resume_id)
+    if resume.person_id != person_id or not resume.is_read:
+        raise AppError(ErrorCode.NOT_FOUND, "That CV cannot be rated", 404)
+    return person, resume
 
 
 class PeopleController(Controller):
@@ -122,6 +134,27 @@ class PeopleController(Controller):
             nothing = "Nothing to analyze: those CVs are analyzed, being analyzed or deleted."
             return await _region(request, [(nothing, "warning")])
         return await _region(request, [(f"Analyzing {queued} CV{'s' if queued > 1 else ''}.", "success")])
+
+    @get("/{person_id:str}/cv/{resume_id:str}/choose", guards=[require(Permission.RUN_MATCHES, "matches")])
+    async def choose(self, request: Request, person_id: str, resume_id: str, q: str = "") -> Template:
+        person, resume = await _analyzed_cv(request, person_id, resume_id)
+        suggestions = await services(request).matches.choices_for_cv(resume_id, q)
+        return app_page(request, "choose.html", "/people", title="Choose requirements", person=person,
+                        resume=resume, query=q,
+                        chooser=match_presenter.choose_requirements(person_id, resume_id, suggestions))
+
+    @post("/{person_id:str}/cv/{resume_id:str}/choose", status_code=200,
+          guards=[require(Permission.RUN_MATCHES, "matches")])
+    async def rate_cv(self, request: Request, person_id: str, resume_id: str) -> Response | Template:
+        await _analyzed_cv(request, person_id, resume_id)
+        ids = (await request.form()).getall("ids", [])
+        if not ids:
+            return refused(request, "Tick at least one requirement.")
+        accepted, _ = await services(request).ratings.choose(
+            actor(request), [(requirement_id, resume_id) for requirement_id in ids])
+        if not accepted:
+            return refused(request, "Nothing to rate: those requirements are deleted.")
+        return redirect(f"/people/{person_id}?notice=rating")
 
     @post("/{person_id:str}/delete", status_code=200)
     async def remove(self, request: Request, person_id: str) -> Response:

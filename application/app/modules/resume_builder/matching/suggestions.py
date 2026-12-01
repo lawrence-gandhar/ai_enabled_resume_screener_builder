@@ -38,3 +38,9 @@ def cvs_for(requirement: Requirement, resumes: list[Resume], answers: Mapping[st
     """CVs for one requirement; give them newest first."""
     return _ordered([_suggest(r.id, names.get(r.person_id, r.display_name), r.filename, requirement, r,
                               answers[r.id]) for r in resumes])
+
+
+def requirements_for(resume: Resume, requirements: list[Requirement],
+                     answers: Mapping[str, object]) -> list[Suggestion]:
+    """Requirements for one CV; give them newest first."""
+    return _ordered([_suggest(r.id, r.title, r.description[:120], r, resume, answers) for r in requirements])

@@ -7,7 +7,7 @@ from service_kit.web import app_page, page
 
 from app.modules.resume_builder.permissions import Permission
 from app.modules.resume_builder.presenters import matches as presenter
-from app.modules.resume_builder.web import NOTICES, actor, redirect, services
+from app.modules.resume_builder.web import NOTICES, actor, redirect, refused, services
 
 
 async def _results_context(request: Request, requirement_id: str) -> dict:
@@ -15,13 +15,6 @@ async def _results_context(request: Request, requirement_id: str) -> dict:
     view = await found.matches.view(requirement_id)
     return {"requirement_id": requirement_id, "view": view, "cvs": await found.cvs.existing(requirement_id),
             "unfinished": presenter.unfinished_table(requirement_id, view.unfinished)}
-
-
-def _refused(request: Request, text: str) -> Template:
-    """A message only; the page stays as it is."""
-    response = page(request, "messages.html", messages=[(text, "danger")])
-    response.headers["HX-Reswap"] = "none"
-    return response
 
 
 class MatchController(Controller):
@@ -50,11 +43,11 @@ class MatchController(Controller):
         await services(request).requirements.get(requirement_id)
         ids = (await request.form()).getall("ids", [])
         if not ids:
-            return _refused(request, "Tick at least one CV.")
+            return refused(request, "Tick at least one CV.")
         accepted, _ = await services(request).ratings.choose(
             actor(request), [(requirement_id, resume_id) for resume_id in ids])
         if not accepted:
-            return _refused(request, "Nothing to rate: those CVs are deleted or not analyzed.")
+            return refused(request, "Nothing to rate: those CVs are deleted or not analyzed.")
         return redirect(f"/requirements/{requirement_id}/matches?notice=rating")
 
     @post("/remove/{resume_id:str}", status_code=200)

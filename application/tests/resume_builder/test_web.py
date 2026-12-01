@@ -448,3 +448,58 @@ def test_a_person_page_lists_every_rating(app_client, world):
     for text in ("Ratings", "Backend developer", "Combined", "10 / 10", "asha.pdf: 10 / 10",
                  f'href="/requirements/{requirement_id}/matches"'):
         assert text in shown
+
+
+def choose_url(resume) -> str:
+    return f"/people/{resume.person_id}/cv/{resume.id}/choose"
+
+
+def titled(client, title: str, must: str) -> str:
+    post(client, "/requirements", requirement_form(title=title, must_have=must, nice_to_have=""))
+    found = stored(client, client.app.state.resume_builder.requirements.list)
+    return next(r.id for r in found if r.title == title)
+
+
+def test_the_person_page_links_to_choosing_for_each_analyzed_cv(app_client, world):
+    resume = ready_resume(app_client, world)
+    page = app_client.get(f"/people/{resume.person_id}").text
+    assert f'href="{choose_url(resume)}"' in page and "Choose requirements" in page
+    titled(app_client, "Python role", "Python")
+    titled(app_client, "Rust role", "Rust")
+    chooser = app_client.get(choose_url(resume)).text
+    assert chooser.index("Python role") < chooser.index("Rust role")
+    assert badge("Python", "success") in chooser and "/10" not in chooser and "/ 10" not in chooser
+    assert "every 3s" not in chooser and world.queue.jobs == []
+
+
+def test_rate_one_cv_against_several_requirements(app_client, world):
+    resume = ready_resume(app_client, world)
+    python, apis = titled(app_client, "Python role", "Python"), titled(app_client, "API role", "Builds APIs")
+    titled(app_client, "Left out", "SQL")
+    started = post_ids(app_client, choose_url(resume), python, apis)
+    assert started.headers["hx-redirect"] == f"/people/{resume.person_id}?notice=rating"
+    assert world.queue.jobs == [("rate", resume.id)]
+    work(app_client, world)
+    page = app_client.get(f"/people/{resume.person_id}?notice=rating").text
+    assert "Python role" in page and "API role" in page and "Left out" not in page and "Rating started" in page
+
+
+def test_choose_page_checks_ownership_analysis_and_ticks(app_client, world):
+    resume = ready_resume(app_client, world)
+    other = ready_resume(app_client, world, "Ben Ode", "ben@example.com", "SQL tuning", filename="ben.pdf")
+    wrong = f"/people/{resume.person_id}/cv/{other.id}/choose"
+    assert app_client.get(wrong).status_code == 404 and post(app_client, wrong).status_code == 404
+    assert app_client.post(choose_url(resume), headers=HTMX).status_code == 403
+    nothing = post(app_client, choose_url(resume))
+    assert "Tick at least one requirement." in nothing.text and nothing.headers["hx-reswap"] == "none"
+    assert "Nothing to rate" in post_ids(app_client, choose_url(resume), "0" * 32).text
+    unread(app_client, resume)
+    assert app_client.get(choose_url(resume)).status_code == 404 and world.queue.jobs == []
+
+
+def test_search_narrows_the_requirements(app_client, world):
+    resume = ready_resume(app_client, world)
+    titled(app_client, "Python role", "Python")
+    titled(app_client, "Rust role", "Rust")
+    page = app_client.get(choose_url(resume) + "?q=rust").text
+    assert "Rust role" in page and "Python role" not in page

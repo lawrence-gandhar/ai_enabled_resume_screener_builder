@@ -376,3 +376,24 @@ def test_cvs_with_the_skill_are_suggested_first(run, world, brain):
     with_skill, without, found = run(scenario)
     assert [c.value for c in found] == [with_skill.id, without.id]
     assert (found[0].met, found[0].to_ask, found[1].met, found[1].to_ask) == (["python"], 1, [], 2)
+
+
+def test_requirements_matching_the_cv_are_suggested_first(run, world, brain):
+    async def scenario(s):
+        resume = await upload(s, world, brain, "alpha", skills=("Python",))
+        match, other = await require(s, "python"), await require(s, "Leads people")
+        return match, other, await s.matches.choices_for_cv(resume.id)
+
+    match, other, found = run(scenario)
+    assert [c.value for c in found] == [match.id, other.id] and found[0].met == ["python"]
+
+
+def test_fully_rated_requirements_are_not_offered_again(run, world, brain):
+    async def scenario(s):
+        resume = await upload(s, world, brain, "alpha", skills=("Python",))
+        match, other = await require(s, "python"), await require(s, "Leads people")
+        await choose(s, world, match, resume)
+        return other, await s.matches.choices_for_cv(resume.id)
+
+    other, found = run(scenario)
+    assert [c.value for c in found] == [other.id]

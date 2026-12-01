@@ -5,6 +5,8 @@ from typing import Annotated
 from litestar import Request, Response
 from litestar.enums import RequestEncodingType
 from litestar.params import Body
+from litestar.response import Template
+from service_kit.web import page
 
 from app.modules.resume_builder.container import Services
 
@@ -24,3 +26,10 @@ def actor(request: Request) -> str:
 
 def redirect(url: str) -> Response:
     return Response(None, status_code=204, headers={"HX-Redirect": url})
+
+
+def refused(request: Request, text: str) -> Template:
+    """A message only; the page stays as it is."""
+    response = page(request, "messages.html", messages=[(text, "danger")])
+    response.headers["HX-Reswap"] = "none"
+    return response
