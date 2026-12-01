@@ -1,0 +1,11 @@
+{% extends "layout/layout.html" %}
+{% from "page_header/page_header.html" import page_header %}
+{% from "search/search.html" import search %}
+{% from "file_upload/file_upload.html" import file_upload %}
+{% block content %}
+{% call page_header("Documents", "Upload PDF documents, then vectorize them. Interview questions are written from them.") %}
+  {% if total %}{{ search("/interview/documents", query, "Search by file name", "Search documents") }}{% endif %}
+{% endcall %}
+{{ file_upload("/interview/documents", "#documents-region", "PDF files up to " ~ max_mb ~ " MB each, 20 at a time.") }}
+{% include "interview_documents_region.html" %}
+{% endblock %}

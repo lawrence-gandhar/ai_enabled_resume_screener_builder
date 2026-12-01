@@ -1,0 +1,17 @@
+{% from "table/table.html" import table %}
+{% from "card/card.html" import card %}
+{% from "empty_state/empty_state.html" import empty_state %}
+{% from "toast/toast.html" import toast %}
+{% from "page_grid/page_grid.html" import page_stack %}
+{% from "pick_list/pick_list.html" import pick_list %}
+{% from "pagination/pagination.html" import pagination %}
+<div id="documents-region"{% if polling %} hx-get="{{ refresh }}" hx-trigger="every 3s" hx-swap="outerHTML"{% endif %}>
+  {% call page_stack() %}
+    {% if pending %}{% call card("Not vectorized") %}{{ pick_list(pending) }}{% endcall %}{% endif %}
+    {% if total %}{% call card("All documents") %}{{ table(table_data) }}{{ pagination(pages) }}{% endcall %}
+    {% else %}{% call card() %}{% call empty_state("No documents yet", "la-file-upload", "Upload PDF documents above, then vectorize them.") %}{% endcall %}{% endcall %}{% endif %}
+  {% endcall %}
+</div>
+{% if request.headers.get("hx-request") %}
+  {% for text, tone in messages %}<div hx-swap-oob="beforeend:#toasts">{{ toast(text, tone) }}</div>{% endfor %}
+{% endif %}

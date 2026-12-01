@@ -12,6 +12,7 @@ from ui_kit import Tile
 from app.module import DashboardSection, Module, RequirementDirectory
 from app.modules.interview_management.container import build_services
 from app.modules.interview_management.settings import InterviewSettings
+from app.modules.interview_management.web.documents import DocumentController
 
 
 async def _dashboard(request: Request) -> DashboardSection:
@@ -38,12 +39,12 @@ def build(
                               vectors=vectors)
     return Module(
         name="Interview Management",
-        navigation=(),
+        navigation=(("Documents", "/interview/documents", "la-file-pdf"),),
         audit_actions={
             "document.upload": "Uploaded document", "document.vectorize": "Vectorized document",
             "document.delete": "Deleted document", "document.link": "Changed document links",
         },
-        handlers=[],
+        handlers=[DocumentController],
         state={"interviews": services},
         dashboard=_dashboard,
         templates=Path(__file__).parent / "templates",

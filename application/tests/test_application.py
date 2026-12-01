@@ -38,13 +38,14 @@ def client(settings_values):
         yield test_client
 
 
-@pytest.mark.parametrize("path", ["/", "/connections", "/people", "/requirements", "/audit"])
+@pytest.mark.parametrize("path", ["/", "/connections", "/people", "/requirements", "/interview/documents", "/audit"])
 def test_one_sign_in_and_one_menu_reach_every_module(client, path):
     page = client.get(path)
     assert page.status_code == 200
-    for link in ('href="/"', 'href="/connections"', 'href="/people"', 'href="/requirements"', 'href="/audit"'):
+    for link in ('href="/"', 'href="/connections"', 'href="/people"', 'href="/requirements"', 'href="/interview/documents"',
+                 'href="/audit"'):
         assert link in page.text
-    for heading in ("Data Management", "Resume Builder", "Administration"):
+    for heading in ("Data Management", "Resume Builder", "Interview Management", "Administration"):
         assert f">{heading}<" in page.text
     assert "Resume Screener" in page.text and "localhost:" not in page.text
 

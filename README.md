@@ -6,6 +6,7 @@ One web application, running in Docker, made of modules:
 |---|---|
 | Data Management | Stores PostgreSQL connections, with encrypted passwords |
 | Resume Builder | Analyzes PDF CVs, rates the CVs you choose against requirements and generates tailored CVs |
+| Interview Management | Stores PDF documents and prepares them for writing interview questions |
 
 The modules share one sign-in, menu, dashboard and audit log. In Data Management, choosing tables,
 building queries and pipelines are not built yet. In Resume Builder, editing a CV or a profile by
@@ -110,6 +111,20 @@ email addresses, phone numbers and links are removed from the text before it is 
 | No text found | The PDF is scanned; upload a text PDF |
 | A job stays **Queued** | Check `docker compose logs worker`. After an hour it can be started again |
 
+## Interview Management
+
+Tests with timed multiple-choice questions are being built in stages. Today you can prepare the
+documents they will be written from.
+
+1. **Upload** PDFs on **Documents**. Uploading only stores them.
+2. **Vectorize** them: tick files and press **Vectorize selected**, or press **Vectorize all**. Each
+   document shows **Not vectorized**, **Queued**, **Processing**, **Ready** or **Failed** with the reason.
+3. After changing `OLLAMA_EMBED_MODEL`, vectorize the documents again; they show **Not vectorized**.
+
+- It needs the embedding model on your [Ollama server](#connect-ollama).
+- Text PDFs only, with the same size, page and upload limits as CVs. An identical file is rejected.
+- Document text is sent to your Ollama address. Files and vectors stay in this project's Docker volumes.
+
 ## Add a database connection
 
 Open **Connections**, choose **Add connection**, fill in the form, **Test connection**, then save.
@@ -140,9 +155,10 @@ Back up the database and the uploaded files before an upgrade:
 ```bash
 docker compose exec -T postgres pg_dump -U postgres resume_screener > ../backup.sql
 docker compose cp web:/data/resumes ../resume-files-backup
+docker compose cp web:/data/interview ../interview-files-backup
 ```
 
-Both copies contain personal data. Keep them out of the repository and delete them when no longer
+The copies contain personal data. Keep them out of the repository and delete them when no longer
 needed.
 
 Then, with the new code checked out, run `docker compose up -d --build`. The database is upgraded

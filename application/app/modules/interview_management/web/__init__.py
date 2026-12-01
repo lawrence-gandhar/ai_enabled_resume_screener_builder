@@ -1,0 +1,9 @@
+"""What the module's web handlers share."""
+
+from litestar import Request
+
+from app.modules.interview_management.container import Services
+
+
+def services(request: Request) -> Services:
+    return request.app.state.interviews
