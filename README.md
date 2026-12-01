@@ -181,9 +181,27 @@ broke into the portal could:
 Separate, restricted database and Redis accounts for the portal are not set up yet. Open it only to
 people and networks where that risk is acceptable.
 
+### Use the portal on your local network
+
+For a network you trust, without an HTTPS server. In `.env`, using this computer's network address:
+
+```
+PORTAL_BIND=0.0.0.0
+PORTAL_URL=http://192.168.1.20:8001
+```
+
+Keep `COOKIE_SECURE=false` (or set `PORTAL_COOKIE_SECURE=false`), leave `PORTAL_PROXY_IPS` unset and run
+`docker compose up -d`. Others on the network open the `PORTAL_URL` address.
+
+- **Passwords and pages cross the network in the clear**, so anyone able to watch the traffic can read
+  them. Use HTTPS (below) on a shared or untrusted network.
+- Docker opens the port past firewalls such as `ufw`. Do not forward it from your router.
+- If this computer's address changes, update `PORTAL_URL` and send the new links. A fixed address in
+  your router avoids that.
+
 ### Open the portal to other computers
 
-The portal listens on this computer only. **No HTTPS server is included**, and without HTTPS
+The portal listens on this computer only until you change `PORTAL_BIND`. **No HTTPS server is included**, and without HTTPS
 passwords cross the network in the clear. To open it:
 
 1. Put an HTTPS server (a reverse proxy) in front of port `PORTAL_PORT`.
