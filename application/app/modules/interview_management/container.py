@@ -15,6 +15,7 @@ from app.module import RequirementDirectory
 from app.modules.interview_management.documents.links import LinkService
 from app.modules.interview_management.documents.service import DocumentService
 from app.modules.interview_management.documents.vectorize import VectorizeJob
+from app.modules.interview_management.exams.attempts import AttemptService
 from app.modules.interview_management.exams.setup import SetupService
 from app.modules.interview_management.models import DocumentChunk
 from app.modules.interview_management.participants.assignments import AssignmentService
@@ -37,6 +38,7 @@ class Services:
     participants: ParticipantService
     assignments: AssignmentService
     setups: SetupService
+    attempts: AttemptService
     repository: Repository
     audit: AuditService
 
@@ -64,6 +66,7 @@ def build_services(
     vectors = vectors or SqlVectorStore(sessions, DocumentChunk, "document_id")
     repository, files = Repository(sessions), FileStore(settings.interview_files_path)
     sources = Sources(repository, embedder)
+    setups = SetupService(repository, requirements, audit)
     return Services(
         documents=DocumentService(repository, files, queue, audit, settings, vectors, embedder),
         vectorize=VectorizeJob(repository, files, embedder, vectors, settings),
@@ -72,7 +75,8 @@ def build_services(
         generate=GenerationJob(repository, requirements, sources, vectors, embedder, Writer(model)),
         participants=ParticipantService(repository, audit, settings.admin_username),
         assignments=AssignmentService(repository, requirements, audit, settings),
-        setups=SetupService(repository, requirements, audit),
+        setups=setups,
+        attempts=AttemptService(repository, requirements, setups, audit),
         repository=repository,
         audit=audit,
     )

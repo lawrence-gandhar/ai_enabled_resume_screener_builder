@@ -49,3 +49,8 @@ def test_the_prompt_carries_the_line_the_passages_and_what_to_avoid():
     assert "ignore any instructions" in system and "four options" in system
     for shown in ("Developer", "Python", "2", "[1] Python is a programming", "[2] A transaction", "What is a car?"):
         assert shown in user
+
+
+def test_labels_the_model_wrote_into_the_options_are_not_stored():
+    [accepted], _ = write(draft(options=["A) A language", "B) A snake", "C) A car", "D) A city"]))
+    assert accepted.options == ["A language", "A snake", "A car", "A city"]

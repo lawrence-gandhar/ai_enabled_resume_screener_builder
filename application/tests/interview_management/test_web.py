@@ -415,7 +415,7 @@ def test_reset_disable_enable_and_delete(client):
     assert "Participant disabled." in page and "Disabled" in page and f"{base}/enable" in page
     post(client, f"{base}/enable")
     assert participants(client)[0].enabled
-    assert "Delete this participant and their test assignments?" in client.get(PEOPLE).text
+    assert "Delete this participant, their test assignments and results?" in client.get(PEOPLE).text
     assert post(client, f"{base}/delete").headers["hx-redirect"] == f"{PEOPLE}?notice=deleted"
     assert participants(client) == []
     assert post(client, f"{base}/delete").status_code == 404

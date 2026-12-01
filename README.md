@@ -137,7 +137,7 @@ Taking a test is not built yet.
 7. **Add participants** on **Participants**: name, username, **Staff** or **Candidate**, and a password
    you type (at least 8 characters) or leave empty to have one generated. The password is shown only
    once. A username cannot be changed. Beside each participant you can edit, reset the password,
-   disable or delete.
+   disable or delete. Deleting also deletes their results.
 8. **Assign** them: open **Interviews**, press **Participants** beside a requirement, tick the people and
    **Save participants**. Copy each person's **test link** and send it yourself; no email is sent. The
    links start with `PORTAL_URL`. Removing someone ends their link; assigning them again makes a new

@@ -7,6 +7,8 @@ from ai_kit.quotes import normalise, quote_found
 from ai_kit.vectors import Piece
 from pydantic import BaseModel, Field
 
+from app.modules.interview_management.questions.labels import without_labels
+
 OPTIONS = 4
 MIN_QUOTE_WORDS = 3
 PROMPT = (
@@ -49,7 +51,7 @@ def _source(draft: Draft, pieces: list[Piece]) -> Piece | None:
 
 
 def accept(draft: Draft, pieces: list[Piece]) -> Accepted | None:
-    text, options = draft.question.strip(), [option.strip() for option in draft.options]
+    text, options = draft.question.strip(), without_labels([option.strip() for option in draft.options])
     if not text or len(options) != OPTIONS or not all(options):
         return None
     if len({normalise(option) for option in options}) != OPTIONS or not 1 <= draft.correct <= OPTIONS:

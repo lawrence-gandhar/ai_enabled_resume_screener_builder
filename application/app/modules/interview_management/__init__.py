@@ -81,6 +81,7 @@ def build(
             "participant.disable": "Disabled participant", "participant.delete": "Deleted participant",
             "participant.assign": "Changed participants",
             "test.settings": "Changed test settings", "test.open": "Opened test", "test.close": "Closed test",
+            "test.start": "Started test", "test.submit": "Submitted test", "test.retake": "Allowed another attempt",
         },
         handlers=[DocumentController, InterviewController, QuestionController, ParticipantController,
                   AssignmentController, TestSetupController],
