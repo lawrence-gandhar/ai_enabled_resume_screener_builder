@@ -4,7 +4,10 @@ from litestar import Request
 
 from app.modules.interview_management.container import Services
 
-NOTICES = {"linked": "Links saved.", "saved": "Changes saved."}
+NOTICES = {
+    "linked": "Links saved.", "saved": "Changes saved.", "enabled": "Participant enabled.",
+    "disabled": "Participant disabled.", "deleted": "Participant deleted.",
+}
 
 
 def services(request: Request) -> Services:

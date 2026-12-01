@@ -362,3 +362,70 @@ def test_a_shortfall_is_explained(client, world):
     work(client, world)
     page = client.get(path).text
     assert "Added 0 of 2. 0 discarded." in page and "did not give enough usable questions" in page
+
+
+PEOPLE = "/interview/participants"
+SECRET = "open-sesame-42"
+
+
+def participants(client):
+    with client.portal() as portal:
+        return portal.call(client.app.state.interviews.participants.list)
+
+
+def add_participant(client, **values):
+    return post(client, PEOPLE, {"name": "Asha Rao", "username": "asha", "kind": "candidate",
+                                 "password": SECRET} | values)
+
+
+def test_adding_a_participant_shows_the_password_once(client):
+    assert "Add participant" in client.get(PEOPLE).text
+    form = client.get(f"{PEOPLE}/new").text
+    assert 'name="username"' in form and 'type="password"' in form and "Candidate" in form
+    made = add_participant(client).text
+    assert f'value="{SECRET}"' in made and "This password is shown only once." in made and "data-copy" in made
+    row = participants(client)[0]
+    page = client.get(PEOPLE).text
+    assert "Asha Rao" in page and "asha" in page and "Enabled" in page and SECRET not in page
+    for address in (f"{PEOPLE}/{row.id}/edit", f"{PEOPLE}/{row.id}/password", "/audit", "/"):
+        assert SECRET not in client.get(address).text
+    assert "Added participant" in client.get("/audit").text
+
+
+def test_a_refused_form_keeps_the_values_but_not_the_password(client):
+    refused = add_participant(client, username="x", password="topsecret-99").text
+    assert "Use 3 to 64 letters" in refused and 'value="Asha Rao"' in refused
+    assert "topsecret-99" not in refused and participants(client) == []
+
+
+def test_reset_disable_enable_and_delete(client):
+    add_participant(client)
+    row = participants(client)[0]
+    base = f"{PEOPLE}/{row.id}"
+    assert "Use at least 8 characters." in post(client, f"{base}/password", {"password": "abc"}).text
+    reset = post(client, f"{base}/password", {"password": ""}).text
+    assert "This password is shown only once." in reset
+    assert participants(client)[0].password_hash != row.password_hash
+    saved = post(client, base, {"name": "Asha R", "kind": "staff"})
+    assert saved.headers["hx-redirect"] == f"{PEOPLE}?notice=saved"
+    assert "Staff" in client.get(PEOPLE).text
+    assert post(client, f"{base}/disable").headers["hx-redirect"] == f"{PEOPLE}?notice=disabled"
+    page = client.get(f"{PEOPLE}?notice=disabled").text
+    assert "Participant disabled." in page and "Disabled" in page and f"{base}/enable" in page
+    post(client, f"{base}/enable")
+    assert participants(client)[0].enabled
+    assert "Delete this participant and their test assignments?" in client.get(PEOPLE).text
+    assert post(client, f"{base}/delete").headers["hx-redirect"] == f"{PEOPLE}?notice=deleted"
+    assert participants(client) == []
+    assert post(client, f"{base}/delete").status_code == 404
+
+
+def test_participant_names_are_shown_as_text_and_searched(client):
+    add_participant(client, name="<script>alert(1)</script>")
+    add_participant(client, name="Ben", username="ben@x.com")
+    page = client.get(PEOPLE).text
+    assert "<script>alert(1)" not in page and "&lt;script&gt;" in page
+    found = client.get(f"{PEOPLE}?q=BEN@").text
+    assert "ben@x.com" in found and "&lt;script&gt;" not in found
+    assert "No participants match your search." in client.get(f"{PEOPLE}?q=zzz").text
+    assert "Participants" in client.get("/").text

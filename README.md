@@ -132,6 +132,11 @@ generate questions from them and approve them. Taking a test is not built yet.
    **Approve**, **Edit** or **Reject** it. Only approved questions will be used in tests. An approved
    question stays approved when you edit it.
 
+7. **Add participants** on **Participants**: name, username, **Staff** or **Candidate**, and a password
+   you type (at least 8 characters) or leave empty to have one generated. The password is shown only
+   once. A username cannot be changed. Beside each participant you can edit, reset the password,
+   disable or delete. Signing in to the test portal is not built yet.
+
 **Read every question before approving it.** A question is kept only if its quote really is in a
 document, but that does not prove the marked answer is right or the other options are wrong.
 

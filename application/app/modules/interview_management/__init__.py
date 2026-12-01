@@ -13,6 +13,7 @@ from app.module import DashboardSection, Module, RequirementDirectory
 from app.modules.interview_management.container import build_services
 from app.modules.interview_management.settings import InterviewSettings
 from app.modules.interview_management.web.documents import DocumentController
+from app.modules.interview_management.web.participants import ParticipantController
 from app.modules.interview_management.web.questions import QuestionController
 from app.modules.interview_management.web.requirements import InterviewController
 
@@ -29,6 +30,7 @@ async def _dashboard(request: Request) -> DashboardSection:
         Tile("Vectorized", str(ready), "la-check-circle", "success" if ready else "neutral"),
         Tile("Failed documents", str(failed), "la-exclamation-triangle", "danger" if failed else "neutral"),
         Tile("Approved questions", str(approved), "la-question-circle", "success" if approved else "neutral"),
+        Tile("Participants", str(len(await found.participants.list())), "la-user-graduate"),
     ])
 
 
@@ -47,7 +49,8 @@ def build(
     return Module(
         name="Interview Management",
         navigation=(("Documents", "/interview/documents", "la-file-pdf"),
-                    ("Interviews", "/interview/requirements", "la-clipboard-check")),
+                    ("Interviews", "/interview/requirements", "la-clipboard-check"),
+                    ("Participants", "/interview/participants", "la-user-graduate")),
         audit_actions={
             "document.upload": "Uploaded document", "document.vectorize": "Vectorized document",
             "document.delete": "Deleted document", "document.link": "Changed document links",
@@ -58,7 +61,7 @@ def build(
             "participant.disable": "Disabled participant", "participant.delete": "Deleted participant",
             "participant.assign": "Changed participants",
         },
-        handlers=[DocumentController, InterviewController, QuestionController],
+        handlers=[DocumentController, InterviewController, QuestionController, ParticipantController],
         state={"interviews": services},
         dashboard=_dashboard,
         templates=Path(__file__).parent / "templates",

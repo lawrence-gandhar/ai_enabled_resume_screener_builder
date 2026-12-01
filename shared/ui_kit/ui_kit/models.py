@@ -151,6 +151,15 @@ class QuestionCard:
 
 
 @dataclass(frozen=True)
+class CopyText:
+    """A value to pass on, with a button that copies it."""
+
+    value: str
+    label: str = "Copy"
+    kind: str = "copy"
+
+
+@dataclass(frozen=True)
 class Step:
     key: str
     label: str
