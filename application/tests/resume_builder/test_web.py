@@ -75,6 +75,20 @@ def ready_resume(client, world, *lines, filename="asha.pdf"):
     return found(client, filename)
 
 
+def rate(client, world, requirement_id, *resume_ids):
+    """Tick CVs on a requirement and press Rate selected; every analyzed CV when none are given."""
+    resumes = stored(client, client.app.state.resume_builder.resumes.list)
+    ids = resume_ids or tuple(r.id for r in resumes if r.is_read)
+    response = post_ids(client, f"/requirements/{requirement_id}/rate", *ids)
+    work(client, world)
+    return response
+
+
+def post_ids(client, path, *ids):
+    return client.post(path, content="&".join(f"ids={value}" for value in ids), follow_redirects=False,
+                       headers=headers(client) | {"content-type": "application/x-www-form-urlencoded"})
+
+
 def new_requirement(client) -> str:
     response = post(client, "/requirements", requirement_form())
     assert response.headers["hx-redirect"].startswith("/requirements")
@@ -241,50 +255,83 @@ def test_requirement_form_validation_and_edit(app_client):
     assert "Backend developer" in app_client.get(f"/requirements/{requirement_id}/edit", headers=HTMX).text
 
 
-def test_results_without_cvs_say_what_to_do(app_client):
+def test_results_without_choices_say_what_to_do(app_client):
     requirement_id = new_requirement(app_client)
     page = app_client.get(f"/requirements/{requirement_id}/matches").text
-    assert "No one rated yet" in page and "Rate now" not in page and "Find matches" not in page
+    assert "No one rated yet" in page and "No analyzed CVs to choose" in page and "Rate now" not in page
 
 
-def test_results_show_scores_for_the_person_and_each_cv(app_client, world):
-    resume = ready_resume(app_client, world)
-    requirement_id = new_requirement(app_client)
-    page = app_client.get(f"/requirements/{requirement_id}/matches").text
-    for shown in ("Meets requirement (1)", "Below pass score (0)", "Asha Rao", "Combined", "10", "asha.pdf",
-                  "Recommended", f'href="/people/{resume.person_id}"',
-                  f'href="/people/{resume.person_id}/files/{resume.id}"',
-                  f'hx-post="/requirements/{requirement_id}/cv/{resume.id}"'):
-        assert shown in page
-    assert "every 5s" not in page and "Rate now" not in page
-    assert "person" in page  # decision disclaimer
-    assert world.queue.jobs == []  # matching skills needed no job, and no CV was written
-
-
-def test_results_poll_while_rating_and_offer_rate_now_after_a_failure(app_client, world):
+def test_matches_offer_cvs_to_choose_without_scores(app_client, world):
     ready_resume(app_client, world)
+    requirement_id = new_requirement(app_client)
+    page = app_client.get(f"/requirements/{requirement_id}/matches").text
+    for shown in ("Choose CVs", "Rate selected", "asha.pdf", badge("Python", "success"),
+                  f'hx-post="/requirements/{requirement_id}/rate"'):
+        assert shown in page
+    assert "/ 10" not in page and world.queue.jobs == []
+
+
+def test_choosing_list_is_outside_the_polled_region(app_client, world):
+    ready_resume(app_client, world)
+    requirement_id = new_requirement(app_client)
+    page = app_client.get(f"/requirements/{requirement_id}/matches").text
+    assert page.index('id="choose-cvs"') < page.index('id="results-region"')
+    assert "choose-cvs" not in app_client.get(f"/requirements/{requirement_id}/results", headers=HTMX).text
+
+
+def test_rate_selected_then_remove(app_client, world):
+    resume = ready_resume(app_client, world)
+    other = ready_resume(app_client, world, "Ben Ode", "ben@example.com", "SQL tuning", filename="ben.pdf")
+    requirement_id = new_requirement(app_client)
+    started = rate(app_client, world, requirement_id, resume.id)
+    assert started.headers["hx-redirect"] == f"/requirements/{requirement_id}/matches?notice=rating"
+    url = f"/requirements/{requirement_id}/results"
+    results = app_client.get(url, headers=HTMX).text
+    for shown in ("Meets requirement (1)", "Asha Rao", "Combined", "10", "asha.pdf", "Recommended",
+                  f'href="/people/{resume.person_id}"', f'href="/people/{resume.person_id}/files/{resume.id}"',
+                  f'hx-post="/requirements/{requirement_id}/cv/{resume.id}"',
+                  f'hx-post="/requirements/{requirement_id}/remove/{resume.id}"'):
+        assert shown in results
+    assert "ben.pdf" not in results and "every 5s" not in results
+    page = app_client.get(f"/requirements/{requirement_id}/matches").text
+    assert f'value="{other.id}"' in page and f'value="{resume.id}"' not in page and "person" in page
+    remove = f"/requirements/{requirement_id}/remove/{resume.id}"
+    assert app_client.post(remove, headers=HTMX).status_code == 403
+    assert app_client.post(f"/requirements/{requirement_id}/rate", headers=HTMX).status_code == 403
+    assert "No one rated yet" in post(app_client, remove).text
+
+
+def test_rate_with_nothing_ticked_or_nothing_to_rate(app_client, world):
+    requirement_id = new_requirement(app_client)
+    url = f"/requirements/{requirement_id}/rate"
+    nothing = post(app_client, url)
+    assert "Tick at least one CV." in nothing.text and nothing.headers["hx-reswap"] == "none"
+    assert "Nothing to rate" in post_ids(app_client, url, "0" * 32).text and world.queue.jobs == []
+
+
+def test_results_poll_while_rating_and_offer_rate_again_after_a_failure(app_client, world):
+    resume = ready_resume(app_client, world)
     post(app_client, "/requirements", requirement_form(must_have="Builds APIs"))
     requirement_id = re.search(r"/requirements/([0-9a-f]{32})/matches", app_client.get("/requirements").text).group(1)
     url = f"/requirements/{requirement_id}/results"
+    post_ids(app_client, f"/requirements/{requirement_id}/rate", resume.id)
     waiting = app_client.get(url, headers=HTMX).text
     assert "every 5s" in waiting and "Not checked" in waiting and "provisional" in waiting
+    assert "Rate again" not in waiting
     world.model.failure = "model_unreachable"
     work(app_client, world)
     failed = app_client.get(url, headers=HTMX).text
-    assert "Rate now" in failed and "cannot be reached" in failed and "every 5s" not in failed
-    rate = f"/requirements/{requirement_id}/rate"
-    assert app_client.post(rate, headers=HTMX).status_code == 403
+    assert "Rate again" in failed and "cannot be reached" in failed and "every 5s" not in failed
     world.model.failure = None
-    assert "every 5s" in post(app_client, rate).text
-    work(app_client, world)
-    assert "Rate now" not in app_client.get(url, headers=HTMX).text
-    assert post(app_client, f"/requirements/{requirement_id}/match").status_code in (404, 405)
+    rate(app_client, world, requirement_id, resume.id)
+    assert "Rate again" not in app_client.get(url, headers=HTMX).text
 
 
 def test_a_poll_with_nothing_new_leaves_the_results_alone(app_client, world):
-    ready_resume(app_client, world)
+    resume = ready_resume(app_client, world)
     post(app_client, "/requirements", requirement_form(must_have="Builds APIs"))
     requirement_id = re.search(r"/requirements/([0-9a-f]{32})/matches", app_client.get("/requirements").text).group(1)
+    post_ids(app_client, f"/requirements/{requirement_id}/rate", resume.id)
     shown = app_client.get(f"/requirements/{requirement_id}/matches").text
     poll = re.search(r'hx-get="(/requirements/[0-9a-f]{32}/results\?seen=[0-9a-f]+)"', shown).group(1)
     quiet = app_client.get(poll, headers=HTMX)
@@ -298,13 +345,18 @@ def badge(label: str, tone: str = "neutral") -> str:
     return f'<span class="ui-badge ui-badge--{tone}">{label}</span>'
 
 
+def rust_role(client) -> str:
+    post(client, "/requirements", requirement_form(title="Rust role", must_have="Rust", nice_to_have=""))
+    found = stored(client, client.app.state.resume_builder.requirements.list)
+    return next(r.id for r in found if r.title == "Rust role")
+
+
 def test_people_list_shows_skills_and_fitting_requirements_as_badges(app_client, world):
     ready_resume(app_client, world)
     page = app_client.get("/people").text
     assert badge("Python") in page and "Not rated yet" in page
-    new_requirement(app_client)
-    post(app_client, "/requirements", requirement_form(title="Rust role", must_have="Rust", nice_to_have=""))
-    work(app_client, world)
+    rate(app_client, world, new_requirement(app_client))
+    rate(app_client, world, rust_role(app_client))
     page = app_client.get("/people/table", headers=HTMX).text
     assert badge("Backend developer · 10/10", "success") in page
     assert "Rust role" not in page and "Not rated yet" not in page
@@ -312,17 +364,15 @@ def test_people_list_shows_skills_and_fitting_requirements_as_badges(app_client,
 
 def test_a_person_who_fits_nothing_is_told_apart_from_one_not_rated(app_client, world):
     ready_resume(app_client, world)
-    post(app_client, "/requirements", requirement_form(title="Rust role", must_have="Rust", nice_to_have=""))
-    work(app_client, world)
+    rate(app_client, world, rust_role(app_client))
     page = app_client.get("/people").text
     assert "Fits none yet" in page and "Not rated yet" not in page
 
 
 def test_person_page_shows_what_each_cv_fits(app_client, world):
     resume = ready_resume(app_client, world)
-    new_requirement(app_client)
-    post(app_client, "/requirements", requirement_form(title="Rust role", must_have="Rust", nice_to_have=""))
-    work(app_client, world)
+    rate(app_client, world, new_requirement(app_client))
+    rate(app_client, world, rust_role(app_client))
     page = app_client.get(f"/people/{resume.person_id}").text
     assert badge("Python") in page
     files = page[page.index('id="person-files"'):]
@@ -334,6 +384,8 @@ def test_person_page_shows_what_each_cv_fits(app_client, world):
 def test_people_screens_refresh_while_cvs_are_being_rated(app_client, world):
     resume = ready_resume(app_client, world)
     post(app_client, "/requirements", requirement_form(must_have="Builds APIs"))
+    [requirement] = stored(app_client, app_client.app.state.resume_builder.requirements.list)
+    post_ids(app_client, f"/requirements/{requirement.id}/rate", resume.id)
     pages = ("/people", f"/people/{resume.person_id}")
     assert all("every 3s" in app_client.get(path).text for path in pages)
     work(app_client, world)
@@ -380,6 +432,7 @@ def test_every_candidate_in_the_results_links_to_their_profile(app_client, world
     people = [ready_resume(app_client, world, name, f"{short}@example.com", "Python services and SQL work",
                            filename=f"{short}.pdf").person_id for name, short in names]
     requirement_id = new_requirement(app_client)
+    rate(app_client, world, requirement_id)
     results = app_client.get(f"/requirements/{requirement_id}/results", headers=HTMX).text
     for person_id in people:
         assert f'href="/people/{person_id}"' in results
@@ -390,6 +443,7 @@ def test_a_person_page_lists_every_rating(app_client, world):
     page = f"/people/{resume.person_id}"
     assert "Not rated yet" in app_client.get(page).text
     requirement_id = new_requirement(app_client)
+    rate(app_client, world, requirement_id)
     shown = app_client.get(page).text
     for text in ("Ratings", "Backend developer", "Combined", "10 / 10", "asha.pdf: 10 / 10",
                  f'href="/requirements/{requirement_id}/matches"'):

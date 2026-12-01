@@ -138,9 +138,16 @@ async def work(s, world):
 
 
 async def results(s, world, **changes):
+    """A new requirement with every analyzed CV chosen for it."""
     requirement = await s.requirements.create("admin", requirement_form(**changes))
-    await work(s, world)
+    await rate_all(s, world, requirement)
     return requirement, await s.matches.view(requirement.id)
+
+
+async def rate_all(s, world, requirement):
+    resumes = [r for r in await s.resumes.list() if r.is_read]
+    await s.ratings.choose("admin", [(requirement.id, r.id) for r in resumes])
+    await work(s, world)
 
 
 def test_everyone_is_listed_by_pass_score_with_evidence(run, world):
@@ -155,7 +162,7 @@ def test_everyone_is_listed_by_pass_score_with_evidence(run, world):
         return view
 
     view = run(scenario)
-    assert len(view.meets) + len(view.below) == 13 and not view.polling and not view.unrated
+    assert len(view.meets) + len(view.below) == 13 and not view.polling and view.unfinished == []
     [asha] = view.meets
     assert (asha.score, asha.met, view.pass_score) == (10, 2, 7)
     assert [v.verdict for v in asha.verdicts] == ["met", "met"]
@@ -182,33 +189,14 @@ def test_the_highest_scoring_cv_is_recommended_the_newest_on_a_tie(run, world):
     async def scenario(s):
         await ingest(s, "Asha Rao", "asha@example.com", "Python work", "SQL work", filename="both.pdf")
         await ingest(s, "Asha Rao", "asha@example.com", "Python work", filename="one.pdf")
-        _, first = await results(s, world)
+        requirement, first = await results(s, world)
         await ingest(s, "Asha Rao", "asha@example.com", "Python work", "SQL daily", filename="newer.pdf")
-        await work(s, world)
-        return first, await s.matches.view((await s.requirements.list())[0].id)
+        await rate_all(s, world, requirement)
+        return first, await s.matches.view(requirement.id)
 
     first, second = run(scenario)
     assert [(c.filename, c.recommended) for c in first.meets[0].cvs] == [("one.pdf", False), ("both.pdf", True)]
     assert [c.filename for c in second.meets[0].cvs if c.recommended] == ["newer.pdf"]
-
-
-def test_missing_ratings_are_restored_by_rate_now(run, world):
-    """As after the upgrade: people and requirements exist, ratings do not."""
-    world.model.reply = reply
-
-    async def scenario(s):
-        resume = await ingest(s, *PYTHON_CV)
-        requirement, _ = await results(s, world)
-        await s.rating_store.delete_ratings(resume.person_id)
-        empty = await s.matches.view(requirement.id)
-        calls = len(world.model.prompts)
-        await s.matches.rate("admin")
-        await work(s, world)
-        return empty, await s.matches.view(requirement.id), calls
-
-    empty, restored, calls = run(scenario)
-    assert empty.unrated and empty.meets == empty.below == []
-    assert not restored.unrated and len(restored.meets) == 1 and len(world.model.prompts) == calls
 
 
 def test_a_failed_rating_is_explained_and_can_be_run_again(run, world):
@@ -219,15 +207,16 @@ def test_a_failed_rating_is_explained_and_can_be_run_again(run, world):
         world.model.failure = "model_unreachable"
         requirement, failed = await results(s, world, must_have="Builds APIs", nice_to_have="")
         world.model.failure = None
-        await s.matches.rate("admin")
+        await s.ratings.choose("admin", [(requirement.id, failed.unfinished[0].resume_id)])
         waiting = await s.matches.view(requirement.id)
         await work(s, world)
         return failed, waiting, await s.matches.view(requirement.id)
 
     failed, waiting, done = run(scenario)
-    assert failed.unrated and "cannot be reached" in failed.failure and failed.below[0].unchecked == 1
-    assert waiting.polling and not waiting.unrated
-    assert not done.unrated and done.failure == "" and done.below[0].unchecked == 0
+    [pair] = failed.unfinished
+    assert pair.status == "failed" and "cannot be reached" in pair.failure and failed.below[0].unchecked == 1
+    assert waiting.polling and waiting.unfinished[0].status == "queued"
+    assert done.unfinished == [] and not done.polling and done.below[0].unchecked == 0
 
 
 def test_unverifiable_quote_counts_as_not_met(run, world):

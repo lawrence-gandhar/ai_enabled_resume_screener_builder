@@ -22,7 +22,7 @@ async def rated(s):
     resume = await ingest(s, *PYTHON_CV)
     requirement = await s.requirements.create("admin", requirement_form())
     await s.rating_store.save_answers(resume.id, [answer(resume.id)])
-    await s.rating_store.ensure_state(resume.id)
+    await s.rating_store.select(requirement.id, resume.id)
     await s.rating_store.replace_ratings(requirement.id, resume.person_id, computed(
         Rating(requirement_id=requirement.id, person_id=resume.person_id, score=9, met=1, unchecked=0)))
     return resume, requirement
@@ -70,7 +70,7 @@ def test_deleting_a_requirement_keeps_the_answers(run, world):
             Rating(requirement_id=requirement.id, person_id=resume.person_id, score=9, met=1, unchecked=0)))
         return await counts(s)
 
-    assert run(scenario) == [1, 1, 0]
+    assert run(scenario) == [1, 0, 0]
 
 
 def test_deleting_a_person_removes_their_ratings(run, world):

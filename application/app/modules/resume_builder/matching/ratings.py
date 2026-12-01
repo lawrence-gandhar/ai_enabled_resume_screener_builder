@@ -1,19 +1,22 @@
-"""Scores computed from stored answers and skills, and which CVs still need the model."""
+"""Chosen pairs of CV and requirement, and the scores computed for them from what is stored."""
 
+import logging
 from dataclasses import dataclass
 
 from service_kit.audit.service import AuditService
 
-from app.modules.resume_builder.jobs import JobQueue, is_busy, submit
+from app.modules.resume_builder.jobs import JobQueue, is_busy
 from app.modules.resume_builder.matching.criteria import criteria_of
 from app.modules.resume_builder.matching.database import combine, cv_verdicts
-from app.modules.resume_builder.matching.models import Rating, RatingState
+from app.modules.resume_builder.matching.models import Rating
 from app.modules.resume_builder.matching.repository import RatingRepository
 from app.modules.resume_builder.matching.scoring import Verdict, score
 from app.modules.resume_builder.models import Requirement, Resume
 from app.modules.resume_builder.people.keys import criterion_key
 from app.modules.resume_builder.people.repository import PeopleRepository
 from app.modules.resume_builder.repository import Repository
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -33,7 +36,7 @@ class PersonRating:
     unchecked: int
 
 
-def _skills(resume: Resume) -> list[str]:
+def skills_of(resume: Resume) -> list[str]:
     return [skill.get("name", "") for skill in (resume.extracted or {}).get("skills", [])]
 
 
@@ -48,19 +51,21 @@ class RatingService:
         self._queue, self._audit = queue, audit
 
     async def evaluate(self, requirement: Requirement, person_id: str) -> PersonRating | None:
-        """The person's verdicts as things stand. None without a CV that was read."""
-        resumes = [r for r in await self._people.resumes(person_id) if r.is_read]
+        """The person's verdicts as things stand, from the CVs chosen for the requirement. None without one."""
+        chosen = {p.resume_id for p in await self._ratings.pairs(requirement_id=requirement.id)}
+        resumes = [r for r in await self._people.resumes(person_id) if r.is_read and r.id in chosen]
         if not resumes:
             return None
         answers = await self._ratings.answers([r.id for r in resumes])
         criteria = criteria_of(requirement)
         cvs = []
         for resume in resumes:
-            verdicts = cv_verdicts(criteria, _skills(resume), answers[resume.id])
+            verdicts = cv_verdicts(criteria, skills_of(resume), answers[resume.id])
             unchecked = sum(v.verdict == "not_checked" for v in verdicts)
             cvs.append(CvRating(resume, verdicts, score(verdicts), unchecked))
         rows = await self._people.rows(person_id)
-        profile = [row.name for row in rows["skill"] if not row.hidden]
+        # Skills read from a CV count only through that CV, so that an unchosen CV adds nothing.
+        profile = [row.name for row in rows["skill"] if not row.hidden and row.origin == "ba"]
         verdicts, unchecked = combine(criteria, [cv.verdicts for cv in cvs], profile)
         return PersonRating(person_id, cvs, verdicts, score(verdicts), unchecked)
 
@@ -79,64 +84,82 @@ class RatingService:
             requirement_id, person_id, lambda: self._rows(requirement_id, person_id))
 
     async def refresh_person(self, person_id: str) -> None:
-        for requirement in await self._repository.find(Requirement):
-            await self._store(requirement.id, person_id)
+        """Recompute every requirement the person has chosen CVs or scores for."""
+        resume_ids = [r.id for r in await self._people.resumes(person_id)]
+        chosen = [p.requirement_id for p in await self._ratings.pairs(resume_ids=resume_ids)]
+        scored = [r.requirement_id for r in await self._ratings.person_ratings(person_id)]
+        for requirement_id in dict.fromkeys([*chosen, *scored]):
+            await self._store(requirement_id, person_id)
 
     async def refresh_requirement(self, requirement_id: str) -> None:
-        for person in await self._people.all():
-            await self._store(requirement_id, person.id)
+        resume_ids = [p.resume_id for p in await self._ratings.pairs(requirement_id=requirement_id)]
+        chosen = [r.person_id for r in await self._repository.find(Resume, Resume.id.in_(resume_ids))]
+        scored = [r.person_id for r in await self._ratings.ratings(requirement_id)]
+        for person_id in dict.fromkeys([*chosen, *scored]):
+            await self._store(requirement_id, person_id)
 
-    async def missing(self, resume: Resume) -> list[dict]:
-        """Criteria of any requirement that neither a skill nor a saved answer settles, one per key."""
+    async def missing(self, resume: Resume, requirements: list[Requirement]) -> list[dict]:
+        """Criteria that neither a skill nor a saved answer settles, one per key."""
         if not resume.is_read:
             return []
         answers = (await self._ratings.answers([resume.id]))[resume.id]
         found: dict[str, dict] = {}
-        for requirement in await self._repository.find(Requirement, order=Requirement.created_at.desc()):
+        for requirement in requirements:
             criteria = criteria_of(requirement)
-            for criterion, verdict in zip(criteria, cv_verdicts(criteria, _skills(resume), answers)):
+            for criterion, verdict in zip(criteria, cv_verdicts(criteria, skills_of(resume), answers)):
                 if verdict.verdict == "not_checked":
                     found.setdefault(criterion_key(criterion["text"]), criterion)
         return list(found.values())
 
-    async def enqueue(self, resume_ids: list[str]) -> int:
-        """Queue a rating for each CV that has something unanswered and none waiting already."""
-        states = await self._ratings.states(resume_ids)
-        queued = 0
-        for resume_id in resume_ids:
+    async def choose(self, actor: str, wanted: list[tuple[str, str]]) -> tuple[int, int]:
+        """Choose (requirement, CV) pairs and queue what needs the model. Returns pairs and CVs queued."""
+        by_cv: dict[str, list[Requirement]] = {}
+        for requirement_id, resume_id in dict.fromkeys(wanted):
+            requirement = await self._repository.get(Requirement, requirement_id)
             resume = await self._repository.get(Resume, resume_id)
-            if resume is None or not await self.missing(resume):
-                continue
-            waiting = states.get(resume_id)
-            if waiting and waiting.status == "queued" and is_busy(waiting):
-                continue
-            state = await self._ratings.ensure_state(resume_id)
-            if state is None:
-                continue
-            await self._repository.change(RatingState, resume_id, status="queued", error_code="")
-            await submit(self._queue, self._repository, state, "rate")
-            queued += 1
-        return queued
+            if requirement is not None and resume is not None and resume.is_read:
+                by_cv.setdefault(resume_id, []).append(requirement)
+        accepted, queued, people = 0, 0, []
+        for resume_id, requirements in by_cv.items():
+            resume = await self._repository.get(Resume, resume_id)
+            before = await self._ratings.pairs(resume_ids=[resume_id])
+            # A pair still waiting means a job is already in the queue for this CV.
+            waiting = any(p.status == "queued" and is_busy(p) for p in before)
+            new = []
+            for requirement in requirements:
+                pair = await self._ratings.select(requirement.id, resume_id)
+                if pair is None:
+                    continue
+                accepted += 1
+                if is_busy(pair):
+                    continue
+                needs_model = bool(await self.missing(resume, [requirement]))
+                await self._ratings.mark([pair.id], "queued" if needs_model else "ready")
+                if needs_model:
+                    new.append(pair.id)
+            people.append(resume.person_id)
+            if new and not waiting:
+                queued += await self._submit(resume_id, new)
+        for person_id in dict.fromkeys(people):
+            await self.refresh_person(person_id)
+        await self._audit.record(actor, "match.start", "Chosen CVs", "success", {"pairs": accepted, "cvs": queued})
+        return accepted, queued
 
-    async def person_changed(self, person_id: str) -> None:
-        await self.refresh_person(person_id)
-        await self.enqueue([r.id for r in await self._people.resumes(person_id) if r.is_read])
+    async def _submit(self, resume_id: str, pair_ids: list[str]) -> int:
+        try:
+            await self._queue.enqueue("rate", resume_id)
+        except Exception as error:
+            logger.error("Job could not be queued", extra={"context": {"kind": "rate", "type": type(error).__name__}})
+            await self._ratings.mark(pair_ids, "failed", "queue_unavailable")
+            return 0
+        return 1
 
-    async def requirement_changed(self, requirement_id: str) -> None:
-        """Rank at once from what is stored, then fill the gaps, best ranked people first."""
-        await self.refresh_requirement(requirement_id)
-        combined = [r for r in await self._ratings.ratings(requirement_id) if r.resume_id is None]
-        combined.sort(key=lambda r: (-r.score, -r.met))
-        resume_ids = []
-        for rating in combined:
-            resume_ids += [r.id for r in await self._people.resumes(rating.person_id) if r.is_read]
-        await self.enqueue(resume_ids)
-
-    async def rate_now(self, actor: str) -> int:
-        # Rows can be missing although every answer is stored, as straight after the upgrade.
-        for requirement in await self._repository.find(Requirement):
-            await self.refresh_requirement(requirement.id)
-        ready = await self._repository.find(Resume, Resume.status == "ready", order=Resume.created_at)
-        queued = await self.enqueue([r.id for r in ready if r.is_read])
-        await self._audit.record(actor, "match.start", "All CVs", "success", {"cvs": queued})
-        return queued
+    async def remove(self, actor: str, requirement_id: str, resume_id: str) -> None:
+        """Take a CV out of a requirement. Its saved answers stay."""
+        resume = await self._repository.get(Resume, resume_id)
+        if resume is None:
+            return
+        await self._ratings.unselect(requirement_id, resume_id)
+        await self.refresh_person(resume.person_id)
+        await self._audit.record(actor, "match.remove", resume.filename, "success",
+                                 {"requirement_id": requirement_id, "resume_id": resume_id})

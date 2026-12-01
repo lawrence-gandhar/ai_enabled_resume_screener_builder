@@ -1,10 +1,11 @@
-"""Transactions over answers, ratings and rating states. A deleted owner gets nothing back."""
+"""Transactions over answers, ratings and chosen pairs. A deleted owner gets nothing back."""
 
 from collections.abc import Awaitable, Callable
 
-from sqlalchemy import delete, select, true
+from sqlalchemy import delete, select, true, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.modules.resume_builder.columns import now
 from app.modules.resume_builder.matching.models import CriterionAnswer, Rating, RatingState
 from app.modules.resume_builder.models import Requirement, Resume
 from app.modules.resume_builder.people.models import Person
@@ -62,18 +63,36 @@ class RatingRepository:
         async with self._sessions() as session:
             return list(await session.scalars(select(Rating).where(where)))
 
-    async def ensure_state(self, resume_id: str) -> RatingState | None:
-        """The CV's rating state, made if missing. None if the CV is gone."""
+    async def select(self, requirement_id: str, resume_id: str) -> RatingState | None:
+        """The chosen pair, made if missing. None if the requirement or CV is gone."""
         async with self._sessions.begin() as session:
-            if await session.get(Resume, resume_id) is None:
+            if (await session.get(Requirement, requirement_id) is None
+                    or await session.get(Resume, resume_id) is None):
                 return None
-            state = await session.get(RatingState, resume_id)
-            if state is None:
-                state = RatingState(id=resume_id)
-                session.add(state)
-        return state
+            pair = await session.scalar(select(RatingState).where(
+                RatingState.requirement_id == requirement_id, RatingState.resume_id == resume_id))
+            if pair is None:
+                pair = RatingState(requirement_id=requirement_id, resume_id=resume_id)
+                session.add(pair)
+        return pair
 
-    async def states(self, resume_ids: list[str]) -> dict[str, RatingState]:
+    async def pairs(self, *, requirement_id: str | None = None,
+                    resume_ids: list[str] | None = None) -> list[RatingState]:
+        query = select(RatingState).order_by(RatingState.created_at, RatingState.id)
+        if requirement_id is not None:
+            query = query.where(RatingState.requirement_id == requirement_id)
+        if resume_ids is not None:
+            query = query.where(RatingState.resume_id.in_(resume_ids))
         async with self._sessions() as session:
-            found = await session.scalars(select(RatingState).where(RatingState.id.in_(resume_ids)))
-            return {state.id: state for state in found}
+            return list(await session.scalars(query))
+
+    async def mark(self, pair_ids: list[str], status: str, error_code: str = "") -> None:
+        """Only pairs that still exist change."""
+        async with self._sessions.begin() as session:
+            await session.execute(update(RatingState).where(RatingState.id.in_(pair_ids))
+                                  .values(status=status, error_code=error_code, updated_at=now()))
+
+    async def unselect(self, requirement_id: str, resume_id: str) -> None:
+        async with self._sessions.begin() as session:
+            await session.execute(delete(RatingState).where(
+                RatingState.requirement_id == requirement_id, RatingState.resume_id == resume_id))

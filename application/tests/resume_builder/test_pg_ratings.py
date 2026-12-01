@@ -34,6 +34,7 @@ def test_a_slower_refresh_cannot_overwrite_or_double_a_newer_one():
         async with sessions.begin() as session:
             session.add(resume)
         store = RatingRepository(sessions)
+        await store.select(requirement.id, resume.id)
         service = RatingService(Repository(sessions), store, PeopleRepository(sessions), None, None)
         evaluate, computed, release = service.evaluate, asyncio.Event(), asyncio.Event()
 

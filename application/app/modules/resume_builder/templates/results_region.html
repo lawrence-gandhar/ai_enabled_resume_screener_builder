@@ -1,6 +1,8 @@
 {% from "card/card.html" import card %}
 {% from "empty_state/empty_state.html" import empty_state %}
 {% from "match_row/match_row.html" import match_row %}
+{% from "table/table.html" import table %}
+{% from "page_grid/page_grid.html" import page_stack %}
 {% macro candidates(title, found, hint) %}
 {% call card(title ~ " (" ~ found | length ~ ")") %}
   {% for candidate in found %}
@@ -8,6 +10,7 @@
       <a class="btn btn-light ui-button" href="/people/{{ candidate.person_id }}/files/{{ cv.resume_id }}"><i class="las la-download"></i>Download</a>
       {% if cv.resume_id in cvs %}<a class="btn btn-light ui-button" href="/cv/{{ cvs[cv.resume_id] }}"><i class="las la-eye"></i>View CV</a>{% endif %}
       <button type="button" class="btn btn-primary ui-button" hx-post="/requirements/{{ requirement_id }}/cv/{{ cv.resume_id }}" hx-disabled-elt="this"><i class="las la-file-signature"></i>Create CV</button>
+      <button type="button" class="btn btn-light ui-button" hx-post="/requirements/{{ requirement_id }}/remove/{{ cv.resume_id }}" hx-target="#results-region" hx-swap="outerHTML" hx-disabled-elt="this"><i class="las la-times"></i>Remove</button>
     {% endcall %}
   {% else %}
     <p class="text-secondary px-3 py-3 mb-0">{{ hint }}</p>
@@ -15,19 +18,15 @@
 {% endcall %}
 {% endmacro %}
 <div id="results-region"{% if view.polling %} hx-get="/requirements/{{ requirement_id }}/results?seen={{ view.version }}" hx-trigger="every 5s" hx-swap="outerHTML"{% endif %}>
-  {% if view.polling %}<div class="alert alert-info" role="status">Rating CVs. Scores fill in as each one finishes.</div>{% endif %}
-  {% if view.failure %}<div class="alert alert-danger" role="alert">{{ view.failure }}</div>{% endif %}
-  {% if view.unrated %}
-  <div class="alert alert-warning d-flex justify-content-between align-items-center" role="status">
-    <span>Some CVs are not fully rated.</span>
-    <button type="button" class="btn btn-primary ui-button" hx-post="/requirements/{{ requirement_id }}/rate" hx-target="#results-region" hx-swap="outerHTML" hx-disabled-elt="this"><i class="las la-play"></i>Rate now</button>
-  </div>
-  {% endif %}
-  {% if not view.meets and not view.below %}
-    {% call card() %}{{ empty_state("No one rated yet", "la-search", "CVs uploaded on People are rated automatically.") }}{% endcall %}
-  {% else %}
-    <p class="text-secondary">Pass score {{ view.pass_score }} / 10, on the combined score.</p>
-    {{ candidates("Meets requirement", view.meets, "No one reaches the pass score yet.") }}
-    {{ candidates("Below pass score", view.below, "No one is below the pass score.") }}
-  {% endif %}
+  {% call page_stack() %}
+    {% if view.polling %}<div class="alert alert-info mb-0" role="status">Rating CVs. Scores fill in as each one finishes.</div>{% endif %}
+    {% if view.unfinished %}{% call card("Chosen CVs not fully rated") %}{{ table(unfinished) }}{% endcall %}{% endif %}
+    {% if not view.meets and not view.below %}
+      {% call card() %}{{ empty_state("No one rated yet", "la-search", "Tick CVs above and press Rate selected.") }}{% endcall %}
+    {% else %}
+      <p class="text-secondary mb-0">Pass score {{ view.pass_score }} / 10, on the combined score of the chosen CVs.</p>
+      {{ candidates("Meets requirement", view.meets, "No one reaches the pass score yet.") }}
+      {{ candidates("Below pass score", view.below, "No one is below the pass score.") }}
+    {% endif %}
+  {% endcall %}
 </div>

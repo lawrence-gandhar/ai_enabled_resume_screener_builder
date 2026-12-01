@@ -71,9 +71,9 @@ def build_services(
     people = PeopleRepository(sessions)
     store, judge = RatingRepository(sessions), Judge(model)
     ratings = RatingService(repository, store, people, queue, audit)
-    profiles = ProfileBuilder(people, ratings.person_changed)
+    profiles = ProfileBuilder(people, ratings.refresh_person)
     resumes = ResumeService(repository, files, queue, audit, settings, vectors, profiles)
-    requirements = RequirementService(repository, audit, ratings.requirement_changed)
+    requirements = RequirementService(repository, audit, ratings.refresh_requirement)
     return Services(
         people=PeopleService(people, resumes, audit),
         resumes=resumes,

@@ -1,6 +1,8 @@
-"""Asks the model about everything one CV has not answered yet."""
+"""Asks the model what the requirements chosen for one CV still need to know."""
 
-from app.modules.resume_builder.jobs import guarded
+import logging
+
+from app.modules.resume_builder.errors import Rejected
 from app.modules.resume_builder.llm.base import ModelError
 from app.modules.resume_builder.matching.cv_text import render
 from app.modules.resume_builder.matching.database import best
@@ -9,13 +11,15 @@ from app.modules.resume_builder.matching.models import CriterionAnswer, RatingSt
 from app.modules.resume_builder.matching.ratings import RatingService
 from app.modules.resume_builder.matching.repository import RatingRepository
 from app.modules.resume_builder.matching.scoring import Verdict
-from app.modules.resume_builder.models import Resume
+from app.modules.resume_builder.models import Requirement, Resume
 from app.modules.resume_builder.people.keys import criterion_key
 from app.modules.resume_builder.people.schema import Extraction
 from app.modules.resume_builder.repository import Repository
 from app.modules.resume_builder.resumes.chunking import split
 
 PART_OVERLAP = 200
+PENDING = ("queued", "processing")
+logger = logging.getLogger(__name__)
 
 
 class RateJob:
@@ -26,30 +30,61 @@ class RateJob:
 
     async def run(self, resume_id: str) -> None:
         resume = await self._repository.get(Resume, resume_id)
-        if resume is None or not resume.is_read or await self._store.ensure_state(resume_id) is None:
+        if resume is None or not resume.is_read or not await self._pending(resume_id):
             return
+        try:
+            await self._work(resume)
+        except (Rejected, ModelError) as error:
+            await self._fail(resume, error.code)
+        except Exception as error:
+            logger.error("Job failed", extra={"context": {"kind": "rate", "type": type(error).__name__}})
+            await self._fail(resume, "internal_error")
 
-        async def work() -> None:
-            text = render(Extraction.model_validate(resume.extracted), resume.candidate_name)
-            tried: set[str] = set()
-            # Looked up again each round, so that a requirement saved meanwhile is included.
-            while todo := [c for c in await self._ratings.missing(resume)
-                           if criterion_key(c["text"]) not in tried][:BATCH]:
-                verdicts = await self._assess(todo, text)
-                tried.update(criterion_key(c["text"]) for c in todo)
-                rows = [CriterionAnswer(resume_id=resume_id, key=criterion_key(v.criterion), text=v.criterion,
-                                        verdict=v.verdict, quote=v.quote)
-                        for v in verdicts if v.verdict != "not_checked"]
-                if rows and not await self._store.save_answers(resume_id, rows):
-                    return  # the CV was deleted
-                if not await self._repository.change(RatingState, resume_id, status="processing"):
-                    return
-                await self._ratings.refresh_person(resume.person_id)
-            if any(criterion_key(c["text"]) in tried for c in await self._ratings.missing(resume)):
-                raise ModelError("model_bad_reply")  # the model left criteria out
-            await self._repository.change(RatingState, resume_id, status="ready")
+    async def _pending(self, resume_id: str) -> list[tuple[RatingState, Requirement]]:
+        found = []
+        for pair in await self._store.pairs(resume_ids=[resume_id]):
+            if pair.status in PENDING:
+                requirement = await self._repository.get(Requirement, pair.requirement_id)
+                if requirement is not None:
+                    found.append((pair, requirement))
+        return found
 
-        await guarded(self._repository, RatingState, resume_id, "rate", work)
+    async def _work(self, resume: Resume) -> None:
+        text = render(Extraction.model_validate(resume.extracted), resume.candidate_name)
+        tried: set[str] = set()
+        seen: list[tuple[RatingState, Requirement]] = []
+        # Looked up again each round, so that a pair chosen meanwhile is included.
+        while pending := await self._pending(resume.id):
+            seen = pending
+            await self._store.mark([pair.id for pair, _ in seen], "processing")
+            missing = await self._ratings.missing(resume, [requirement for _, requirement in seen])
+            todo = [c for c in missing if criterion_key(c["text"]) not in tried][:BATCH]
+            if not todo:
+                break
+            verdicts = await self._assess(todo, text)
+            tried.update(criterion_key(c["text"]) for c in todo)
+            rows = [CriterionAnswer(resume_id=resume.id, key=criterion_key(v.criterion), text=v.criterion,
+                                    verdict=v.verdict, quote=v.quote)
+                    for v in verdicts if v.verdict != "not_checked"]
+            if rows and not await self._store.save_answers(resume.id, rows):
+                return  # the CV was deleted
+            await self._ratings.refresh_person(resume.person_id)
+        for pair, requirement in seen:
+            left = await self._ratings.missing(resume, [requirement])
+            if any(criterion_key(c["text"]) in tried for c in left):
+                await self._store.mark([pair.id], "failed", "model_bad_reply")  # the model left criteria out
+            else:
+                await self._store.mark([pair.id], "ready")
+
+    async def _fail(self, resume: Resume, code: str) -> None:
+        """Pairs being worked on fail, unless they already have every answer."""
+        for pair, requirement in await self._pending(resume.id):
+            if pair.status != "processing":
+                continue  # chosen meanwhile; its own job will take it
+            if await self._ratings.missing(resume, [requirement]):
+                await self._store.mark([pair.id], "failed", code)
+            else:
+                await self._store.mark([pair.id], "ready")
 
     async def _assess(self, criteria: list[dict], text: str) -> list[Verdict]:
         """A long reading is judged in parts, keeping the best answer to each criterion."""

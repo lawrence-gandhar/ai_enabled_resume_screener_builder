@@ -5,10 +5,11 @@ from hashlib import sha256
 
 from app.modules.resume_builder.errors import message
 from app.modules.resume_builder.jobs import is_busy
-from app.modules.resume_builder.matching.models import Rating
+from app.modules.resume_builder.matching.models import Rating, RatingState
 from app.modules.resume_builder.matching.ratings import PersonRating, RatingService
 from app.modules.resume_builder.matching.repository import RatingRepository
 from app.modules.resume_builder.matching.scoring import Verdict
+from app.modules.resume_builder.matching.suggestions import Suggestion, cvs_for
 from app.modules.resume_builder.models import Requirement, Resume
 from app.modules.resume_builder.people.models import Person
 from app.modules.resume_builder.repository import Repository
@@ -37,14 +38,24 @@ class Candidate:
 
 
 @dataclass(frozen=True)
+class Unfinished:
+    """A chosen CV that is waiting, failed or has criteria not checked."""
+
+    resume_id: str
+    filename: str
+    person_name: str
+    status: str  # queued, processing, failed or ready (not fully checked)
+    failure: str
+
+
+@dataclass(frozen=True)
 class ResultsView:
     meets: list[Candidate]
     below: list[Candidate]
+    unfinished: list[Unfinished]
     pass_score: int
     version: str  # changes whenever the screen would
     polling: bool  # a CV is being rated
-    unrated: bool  # something is unrated and nothing is running
-    failure: str
 
 
 def _cv_results(found: PersonRating, stored: dict[str | None, Rating]) -> list[CvResult]:
@@ -79,9 +90,6 @@ class MatchService:
         self._repository, self._store = repository, store
         self._ratings, self._requirements = ratings, requirements
 
-    async def rate(self, actor: str) -> int:
-        return await self._ratings.rate_now(actor)
-
     async def for_person(self, person_id: str) -> list[tuple[Requirement, list[Rating]]]:
         """The person's stored ratings, newest requirement first."""
         by_requirement: dict[str, list[Rating]] = {}
@@ -107,16 +115,15 @@ class MatchService:
         return Fits(rated, found)
 
     async def rating_busy(self, resume_ids: list[str]) -> bool:
-        return any(is_busy(state) for state in (await self._store.states(resume_ids)).values())
+        return any(is_busy(pair) for pair in await self._store.pairs(resume_ids=resume_ids))
 
     async def version(self, requirement_id: str) -> str:
         """A cheap fingerprint of what the results show, so a poll with nothing new can be skipped."""
         requirement = await self._requirements.get(requirement_id)
         ratings = sorted(r.id for r in await self._store.ratings(requirement_id))
-        ready = [r.id for r in await self._repository.find(Resume, Resume.status == "ready")]
-        states = await self._store.states(ready)
-        jobs = sorted((key, s.status, s.error_code, is_busy(s)) for key, s in states.items())
-        seen = (str(requirement.updated_at), sorted(ready), ratings, jobs)
+        pairs = sorted((p.id, p.status, p.error_code, is_busy(p))
+                       for p in await self._store.pairs(requirement_id=requirement_id))
+        seen = (str(requirement.updated_at), ratings, pairs)
         return sha256(repr(seen).encode()).hexdigest()[:16]
 
     async def view(self, requirement_id: str) -> ResultsView:
@@ -125,8 +132,21 @@ class MatchService:
         candidates = await self._candidates(requirement)
         meets = [c for c in candidates if c.score >= requirement.pass_score]
         below = [c for c in candidates if c.score < requirement.pass_score]
-        polling, unrated, failure = await self._progress({c.person_id for c in candidates})
-        return ResultsView(meets, below, requirement.pass_score, version, polling, unrated, failure)
+        pairs = await self._store.pairs(requirement_id=requirement_id)
+        return ResultsView(meets, below, await self._unfinished(requirement, pairs), requirement.pass_score,
+                           version, any(is_busy(p) for p in pairs))
+
+    async def choices(self, requirement_id: str, query: str = "") -> list[Suggestion]:
+        """Analyzed CVs that could be chosen: all but those chosen and fully rated."""
+        requirement = await self._requirements.get(requirement_id)
+        chosen = {p.resume_id for p in await self._store.pairs(requirement_id=requirement_id)}
+        resumes = [r for r in await self._repository.find(Resume, order=Resume.created_at.desc()) if r.is_read]
+        answers = await self._store.answers([r.id for r in resumes])
+        names = {p.id: p.name for p in await self._repository.find(Person)}
+        found = cvs_for(requirement, resumes, answers, names)
+        wanted = query.strip().casefold()
+        return [s for s in found if not (s.value in chosen and not s.to_ask)
+                and wanted in f"{s.title} {s.detail}".casefold()]
 
     async def _candidates(self, requirement: Requirement) -> list[Candidate]:
         by_person: dict[str, dict[str | None, Rating]] = {}
@@ -143,13 +163,18 @@ class MatchService:
                                    evaluation.verdicts, _cv_results(evaluation, stored)))
         return sorted(found, key=lambda c: (-c.score, -c.met, c.name.casefold()))
 
-    async def _progress(self, listed: set[str]) -> tuple[bool, bool, str]:
-        resumes = [r for r in await self._repository.find(Resume, Resume.status == "ready") if r.is_read]
-        states = await self._store.states([r.id for r in resumes])
-        if any(is_busy(state) for state in states.values()):
-            return True, False, ""
-        unrated = any(r.person_id not in listed for r in resumes)
-        for resume in resumes:
-            unrated = unrated or bool(await self._ratings.missing(resume))
-        failed = next((s.error_code for s in states.values() if s.status == "failed"), "")
-        return False, unrated, message(failed) if unrated and failed else ""
+    async def _unfinished(self, requirement: Requirement, pairs: list[RatingState]) -> list[Unfinished]:
+        found = []
+        for pair in pairs:
+            resume = await self._repository.get(Resume, pair.resume_id)
+            if resume is None:
+                continue
+            busy = is_busy(pair)
+            if pair.status == "ready" and not await self._ratings.missing(resume, [requirement]):
+                continue
+            person = await self._repository.get(Person, resume.person_id)
+            failed = pair.status == "failed"
+            found.append(Unfinished(resume.id, resume.filename, person.name if person else resume.display_name,
+                                    pair.status if busy or failed else "ready",
+                                    message(pair.error_code) if failed else ""))
+        return found

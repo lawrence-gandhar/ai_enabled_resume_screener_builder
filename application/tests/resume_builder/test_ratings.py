@@ -2,8 +2,9 @@
 
 import pytest
 
-from app.modules.resume_builder.matching.models import CriterionAnswer, Rating, RatingState
-from app.modules.resume_builder.models import Requirement, Resume
+from app.modules.resume_builder.matching.models import CriterionAnswer, Rating
+from app.modules.resume_builder.models import Resume
+from app.modules.resume_builder.people.models import PersonSkill
 from tests.resume_builder.fakes import pdf
 from tests.resume_builder.replies import numbered
 from tests.resume_builder.test_services import requirement_form
@@ -76,11 +77,19 @@ async def upload(s, world, brain, marker: str, *proofs: str, skills=(), email="a
     return done
 
 
-async def require(s, world, must="Builds APIs", nice="", run_jobs=True):
-    requirement = await s.requirements.create("admin", requirement_form(must_have=must, nice_to_have=nice))
+async def require(s, must="Builds APIs", nice=""):
+    return await s.requirements.create("admin", requirement_form(must_have=must, nice_to_have=nice))
+
+
+async def choose(s, world, requirement, *resumes, run_jobs=True):
+    found = await s.ratings.choose("admin", [(requirement.id, resume.id) for resume in resumes])
     if run_jobs:
         await work(s, world)
-    return requirement
+    return found
+
+
+async def states(s) -> list[tuple[str, str]]:
+    return [(p.status, p.error_code) for p in await s.rating_store.pairs()]
 
 
 async def scores(s, requirement_id) -> dict:
@@ -88,21 +97,55 @@ async def scores(s, requirement_id) -> dict:
     return {r.resume_id: r.score for r in await s.rating_store.ratings(requirement_id)}
 
 
-def test_each_cv_has_a_score_and_the_person_a_combined_one(run, world, brain):
+def test_saving_and_analyzing_choose_nothing(run, world, brain):
+    async def scenario(s):
+        await upload(s, world, brain, "alpha", skills=("Python",))
+        requirement = await require(s, "python\nBuilds APIs")
+        return await scores(s, requirement.id), list(world.queue.jobs), await s.rating_store.pairs()
+
+    assert run(scenario) == ({}, [], []) and brain.judged == []
+
+
+def test_each_chosen_cv_has_a_score_and_the_person_a_combined_one(run, world, brain):
     async def scenario(s):
         one = await upload(s, world, brain, "alpha", "Built payment APIs")
         two = await upload(s, world, brain, "beta", "Led a team")
-        requirement = await require(s, world, "Builds APIs\nLeads people")
+        requirement = await require(s, "Builds APIs\nLeads people")
+        await choose(s, world, requirement, one, two)
         return one, two, await scores(s, requirement.id)
 
     one, two, found = run(scenario)
     assert found == {one.id: 6, two.id: 6, None: 10}
 
 
+def test_only_chosen_cvs_are_scored_and_combined(run, world, brain):
+    async def scenario(s):
+        dev = await upload(s, world, brain, "dev", "Built payment APIs")
+        await upload(s, world, brain, "hr", skills=("Python",))
+        requirement = await require(s, "Builds APIs\nPython")
+        await choose(s, world, requirement, dev)
+        return dev, await scores(s, requirement.id)
+
+    dev, found = run(scenario)
+    assert found == {dev.id: 6, None: 6}
+    assert all("Wrote reports" not in text for _, text in brain.judged)
+
+
+def test_a_skill_added_by_the_ba_counts_in_the_combined_score(run, world, brain):
+    async def scenario(s):
+        dev = await upload(s, world, brain, "dev", "Built payment APIs")
+        await s.repository.add(PersonSkill(person_id=dev.person_id, name="Python", origin="ba", key="python"))
+        requirement = await require(s, "Builds APIs\nPython")
+        await choose(s, world, requirement, dev)
+        return await scores(s, requirement.id)
+
+    assert run(scenario)[None] == 10
+
+
 def test_the_model_sees_the_stored_reading_without_the_person(run, world, brain):
     async def scenario(s):
-        await upload(s, world, brain, "alpha", "Built payment APIs")
-        await require(s, world)
+        resume = await upload(s, world, brain, "alpha", "Built payment APIs")
+        await choose(s, world, await require(s), resume)
 
     run(scenario)
     [(_, text)] = brain.judged
@@ -110,91 +153,144 @@ def test_the_model_sees_the_stored_reading_without_the_person(run, world, brain)
     assert "Asha" not in text and "asha@example.com" not in text
 
 
-def test_rating_again_asks_the_model_nothing(run, world, brain):
+def test_one_cv_for_several_requirements_asks_a_shared_criterion_once(run, world, brain):
+    async def scenario(s):
+        resume = await upload(s, world, brain, "alpha", "Built payment APIs", "Led a team")
+        first, second = await require(s), await require(s, "builds apis.\nLeads people")
+        found = await s.ratings.choose("admin", [(first.id, resume.id), (second.id, resume.id)])
+        jobs = list(world.queue.jobs)
+        await work(s, world)
+        return resume, found, jobs, await scores(s, second.id), await states(s)
+
+    resume, found, jobs, rated, after = run(scenario)
+    assert found == (2, 1) and jobs == [("rate", resume.id)] and rated[None] == 10
+    assert sorted(c for asked, _ in brain.judged for c in asked).count("Leads people") == 1
+    assert sum(c.lower().startswith("builds apis") for asked, _ in brain.judged for c in asked) == 1
+    assert after == [("ready", ""), ("ready", "")]
+
+
+def test_choosing_twice_queues_one_job_and_asks_once(run, world, brain):
     async def scenario(s):
         resume = await upload(s, world, brain, "alpha", "Built payment APIs")
-        await require(s, world)
-        calls = len(world.model.prompts)
+        requirement = await require(s)
+        await choose(s, world, requirement, resume, run_jobs=False)
+        await choose(s, world, requirement, resume, run_jobs=False)
+        jobs = list(world.queue.jobs)
+        await work(s, world)
+        third = await choose(s, world, requirement, resume, run_jobs=False)
+        return resume, jobs, third, list(world.queue.jobs)
+
+    resume, jobs, third, after = run(scenario)
+    assert jobs == [("rate", resume.id)] and len(brain.judged) == 1 and third == (1, 0) and after == []
+
+
+def test_a_listed_skill_needs_no_model(run, world, brain):
+    async def scenario(s):
+        resume = await upload(s, world, brain, "alpha", skills=("Python",))
+        requirement = await require(s, "python")
+        found = await choose(s, world, requirement, resume, run_jobs=False)
+        return resume, found, await scores(s, requirement.id), await states(s)
+
+    resume, found, rated, after = run(scenario)
+    assert found == (1, 0) and rated == {resume.id: 10, None: 10} and after == [("ready", "")]
+    assert brain.judged == [] and world.queue.jobs == []
+
+
+def test_a_pair_chosen_while_a_job_runs_is_rated(run, world, brain):
+    async def scenario(s):
+        resume = await upload(s, world, brain, "alpha", "Built payment APIs", "Led a team")
+        later = await require(s, "Leads people")
+
+        async def add():
+            await choose(s, world, later, resume, run_jobs=False)
+
+        brain.during = add
+        s.rate._judge._model = Interrupting(world.model, brain)
+        await choose(s, world, await require(s), resume)
+        return resume, await scores(s, later.id), await states(s)
+
+    resume, found, after = run(scenario)
+    assert found == {resume.id: 10, None: 10} and after == [("ready", ""), ("ready", "")]
+    assert len(brain.judged) == 2
+
+
+def test_a_pair_chosen_as_a_job_finishes_is_not_a_failure(run, world, brain):
+    async def scenario(s):
+        resume = await upload(s, world, brain, "alpha", "Built payment APIs", "Led a team")
+        later = await require(s, "Leads people")
+        await choose(s, world, await require(s), resume, run_jobs=False)
+        lookup, added = s.ratings.missing, []
+
+        async def missing(*args):
+            result = await lookup(*args)
+            if not result and not added:
+                added.append(True)
+                await choose(s, world, later, resume, run_jobs=False)
+            return result
+
+        s.ratings.missing = missing
+        world.queue.jobs.clear()
         await s.run_job("rate", resume.id)
-        return calls, await s.ratings.rate_now("admin")
+        await work(s, world)
+        return await states(s)
 
-    calls, queued = run(scenario)
-    assert len(world.model.prompts) == calls and queued == 0
+    assert run(scenario) == [("ready", ""), ("ready", "")]
 
 
-def test_a_requirement_with_known_criteria_is_ranked_at_once(run, world, brain):
+def test_unknown_or_unanalyzed_choices_are_skipped(run, world, brain):
+    async def scenario(s):
+        good = await upload(s, world, brain, "alpha", "Built payment APIs")
+        new = await s.resumes.upload("admin", "new.pdf", pdf("Not analyzed yet, some text"))
+        requirement = await require(s)
+        return await s.ratings.choose("admin", [
+            (requirement.id, good.id), (requirement.id, new.id), (requirement.id, "0" * 32), ("0" * 32, good.id)])
+
+    assert run(scenario) == (1, 1)
+
+
+def test_editing_a_requirement_makes_scores_provisional_without_the_model(run, world, brain):
     async def scenario(s):
         resume = await upload(s, world, brain, "alpha", "Built payment APIs")
-        await require(s, world)
+        requirement = await require(s)
+        await choose(s, world, requirement, resume)
         calls = len(world.model.prompts)
-        second = await require(s, world, "builds apis", run_jobs=False)
-        return resume, calls, await scores(s, second.id), list(world.queue.jobs)
+        await s.requirements.update("admin", requirement.id,
+                                    requirement_form(must_have="Builds APIs\nLeads people", nice_to_have=""))
+        combined = [r for r in await s.rating_store.ratings(requirement.id) if r.resume_id is None]
+        return combined[0], calls, list(world.queue.jobs)
 
-    resume, calls, found, jobs = run(scenario)
-    assert found == {resume.id: 10, None: 10} and jobs == [] and len(world.model.prompts) == calls
-
-
-def test_a_new_cv_is_the_only_one_judged(run, world, brain):
-    async def scenario(s):
-        await upload(s, world, brain, "alpha", "Built payment APIs")
-        await require(s, world, "Builds APIs\nLeads people")
-        brain.judged.clear()
-        await upload(s, world, brain, "beta", "Led a team")
-
-    run(scenario)
-    [(asked, text)] = brain.judged
-    assert asked == ["Builds APIs", "Leads people"] and "Led a team" in text and "payment" not in text
+    combined, calls, jobs = run(scenario)
+    assert combined.unchecked == 1 and len(world.model.prompts) == calls and jobs == []
 
 
 def test_deleting_a_cv_recomputes_the_combined_score_without_the_model(run, world, brain):
     async def scenario(s):
         one = await upload(s, world, brain, "alpha", "Built payment APIs")
         two = await upload(s, world, brain, "beta", "Led a team")
-        requirement = await require(s, world, "Builds APIs\nLeads people")
+        requirement = await require(s, "Builds APIs\nLeads people")
+        await choose(s, world, requirement, one, two)
         calls = len(world.model.prompts)
         await s.resumes.delete("admin", two.id)
-        await work(s, world)
-        return one, calls, await scores(s, requirement.id)
+        left = await scores(s, requirement.id)
+        await s.resumes.delete("admin", one.id)
+        return one, calls, left, await scores(s, requirement.id), await s.rating_store.pairs()
 
-    one, calls, found = run(scenario)
-    assert found == {one.id: 6, None: 6} and len(world.model.prompts) == calls
+    one, calls, left, none, pairs = run(scenario)
+    assert left == {one.id: 6, None: 6} and none == {} and pairs == [] and len(world.model.prompts) == calls
 
 
-def test_the_same_criterion_is_asked_once_and_scored_twice(run, world, brain):
+def test_removing_a_pair_clears_its_score_and_keeps_answers(run, world, brain):
     async def scenario(s):
         resume = await upload(s, world, brain, "alpha", "Built payment APIs")
-        requirement = await require(s, world, "Builds APIs", nice="builds apis.")
-        return resume, await scores(s, requirement.id)
+        requirement = await require(s)
+        await choose(s, world, requirement, resume)
+        await s.ratings.remove("admin", requirement.id, resume.id)
+        events = [e.action for e in await s.audit.recent(20)]
+        return (await scores(s, requirement.id), await s.rating_store.pairs(),
+                len(await s.repository.find(CriterionAnswer)), events)
 
-    resume, found = run(scenario)
-    assert [asked for asked, _ in brain.judged] == [["Builds APIs"]] and found[resume.id] == 10
-
-
-def test_a_listed_skill_needs_no_model(run, world, brain):
-    async def scenario(s):
-        resume = await upload(s, world, brain, "alpha", skills=("Python",))
-        requirement = await require(s, world, "python", run_jobs=False)
-        return resume, await scores(s, requirement.id)
-
-    resume, found = run(scenario)
-    assert found == {resume.id: 10, None: 10} and brain.judged == [] and world.queue.jobs == []
-
-
-def test_a_requirement_saved_during_a_job_is_rated_by_the_end(run, world, brain):
-    async def scenario(s):
-        resume = await upload(s, world, brain, "alpha", "Built payment APIs", "Led a team")
-        later = []
-
-        async def add():
-            later.append(await require(s, world, "Leads people", run_jobs=False))
-
-        brain.during = add
-        s.rate._judge._model = Interrupting(world.model, brain)
-        await require(s, world)
-        return resume, await scores(s, later[0].id)
-
-    resume, found = run(scenario)
-    assert found == {resume.id: 10, None: 10}
+    found, pairs, answers, events = run(scenario)
+    assert found == {} and pairs == [] and answers == 1 and "match.remove" in events
 
 
 def test_a_criterion_the_model_skips_is_not_saved(run, world, brain):
@@ -202,24 +298,24 @@ def test_a_criterion_the_model_skips_is_not_saved(run, world, brain):
 
     async def scenario(s):
         resume = await upload(s, world, brain, "alpha", "Built payment APIs", "Led a team")
-        requirement = await require(s, world, "Builds APIs\nLeads people")
+        requirement = await require(s, "Builds APIs\nLeads people")
+        await choose(s, world, requirement, resume)
         before = [a.text for a in await s.repository.find(CriterionAnswer)]
-        state = await s.repository.get(RatingState, resume.id)
+        failed = await states(s)
         brain.omit = set()
-        queued = await s.ratings.rate_now("admin")
-        await work(s, world)
-        after = await s.repository.get(RatingState, resume.id)
-        return before, state, queued, after, await scores(s, requirement.id)
+        await choose(s, world, requirement, resume)
+        return before, failed, await states(s), await scores(s, requirement.id)
 
-    before, state, queued, after, found = run(scenario)
-    assert before == ["Builds APIs"] and (state.status, state.error_code) == ("failed", "model_bad_reply")
-    assert queued == 1 and after.status == "ready" and found[None] == 10
+    before, failed, after, found = run(scenario)
+    assert before == ["Builds APIs"] and failed == [("failed", "model_bad_reply")]
+    assert after == [("ready", "")] and found[None] == 10
 
 
 @pytest.mark.parametrize("target", ["cv", "person", "requirement"])
 def test_nothing_is_written_back_for_something_deleted_during_a_job(run, world, brain, target):
     async def scenario(s):
         resume = await upload(s, world, brain, "alpha", "Built payment APIs")
+        requirement = await require(s)
 
         async def remove():
             if target == "cv":
@@ -227,74 +323,56 @@ def test_nothing_is_written_back_for_something_deleted_during_a_job(run, world, 
             elif target == "person":
                 await s.people.delete("admin", resume.person_id)
             else:
-                [found] = await s.repository.find(Requirement)
-                await s.requirements.delete("admin", found.id)
+                await s.requirements.delete("admin", requirement.id)
 
         brain.during = remove
         s.rate._judge._model = Interrupting(world.model, brain)
-        await require(s, world)
-        rows = await s.repository.find(Rating)
+        await choose(s, world, requirement, resume)
+        rows = await s.repository.find(Rating), await s.rating_store.pairs()
         answers = await s.repository.find(CriterionAnswer)
         return rows, answers, await s.repository.find(Resume)
 
     rows, answers, resumes = run(scenario)
-    assert rows == []
+    assert rows == ([], [])
     if target != "requirement":
         assert answers == [] and resumes == []
 
 
-def test_a_model_outage_keeps_earlier_answers(run, world, brain):
+def test_a_model_outage_fails_the_pair_and_rating_again_recovers(run, world, brain):
     async def scenario(s):
-        resume = await upload(s, world, brain, "alpha", "Built payment APIs")
-        first = await require(s, world)
+        resume = await upload(s, world, brain, "alpha", "Built payment APIs", "Led a team")
+        first, second = await require(s), await require(s, "Leads people")
+        await choose(s, world, first, resume)
         world.model.failure = "model_unreachable"
-        await require(s, world, "Leads people")
-        state = await s.repository.get(RatingState, resume.id)
-        return state, await scores(s, first.id), len(await s.repository.find(CriterionAnswer))
+        await choose(s, world, second, resume)
+        failed = await states(s)
+        kept = await scores(s, first.id), len(await s.repository.find(CriterionAnswer))
+        world.model.failure = None
+        await choose(s, world, second, resume)
+        return failed, kept, await states(s)
 
-    state, found, answers = run(scenario)
-    assert (state.status, state.error_code) == ("failed", "model_unreachable")
-    assert found[None] == 10 and answers == 1
+    failed, (found, answers), after = run(scenario)
+    assert sorted(failed) == [("failed", "model_unreachable"), ("ready", "")]
+    assert found[None] == 10 and answers == 1 and after == [("ready", ""), ("ready", "")]
 
 
-def test_a_queue_outage_is_recorded_on_the_cv(run, world, brain):
+def test_a_queue_outage_is_recorded_on_the_pair(run, world, brain):
     async def scenario(s):
         resume = await upload(s, world, brain, "alpha", "Built payment APIs")
         world.queue.fail = True
-        await require(s, world, run_jobs=False)
-        return await s.repository.get(RatingState, resume.id)
+        await choose(s, world, await require(s), resume, run_jobs=False)
+        return await states(s)
 
-    state = run(scenario)
-    assert (state.status, state.error_code) == ("failed", "queue_unavailable")
+    assert run(scenario) == [("failed", "queue_unavailable")]
 
 
-def test_the_best_ranked_people_are_rated_first(run, world, brain):
+def test_cvs_with_the_skill_are_suggested_first(run, world, brain):
     async def scenario(s):
-        weak = await upload(s, world, brain, "alpha", email="b@example.com")
-        strong = await upload(s, world, brain, "beta", skills=("Python",), email="c@example.com")
-        await require(s, world, "python\nLeads people", run_jobs=False)
-        return weak, strong, list(world.queue.jobs)
+        with_skill = await upload(s, world, brain, "alpha", skills=("Python",), email="a@example.com")
+        without = await upload(s, world, brain, "beta", email="b@example.com")
+        requirement = await require(s, "python\nLeads people")
+        return with_skill, without, await s.matches.choices(requirement.id)
 
-    weak, strong, jobs = run(scenario)
-    assert jobs == [("rate", strong.id), ("rate", weak.id)]
-
-
-def test_a_requirement_saved_as_a_job_finishes_is_not_a_failure(run, world, brain):
-    async def scenario(s):
-        resume = await upload(s, world, brain, "alpha", "Built payment APIs")
-        await require(s, world, run_jobs=False)
-        lookup, empty = s.ratings.missing, []
-
-        async def missing(found):
-            result = await lookup(found)
-            if not result and not empty:
-                empty.append(True)
-                await require(s, world, "Leads people", run_jobs=False)
-                return result
-            return result if not empty else await lookup(found)
-
-        s.ratings.missing = missing
-        await s.run_job("rate", resume.id)
-        return await s.repository.get(RatingState, resume.id)
-
-    assert run(scenario).error_code == ""
+    with_skill, without, found = run(scenario)
+    assert [c.value for c in found] == [with_skill.id, without.id]
+    assert (found[0].met, found[0].to_ask, found[1].met, found[1].to_ask) == (["python"], 1, [], 2)

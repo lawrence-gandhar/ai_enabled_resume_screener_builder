@@ -45,9 +45,8 @@ class Repository:
 
     async def delete_resume(self, resume_id: str) -> None:
         async with self._sessions.begin() as session:
-            for model in (TailoredCV, ResumeChunk, CriterionAnswer, Rating):
+            for model in (TailoredCV, ResumeChunk, CriterionAnswer, Rating, RatingState):
                 await session.execute(delete(model).where(model.resume_id == resume_id))
-            await session.execute(delete(RatingState).where(RatingState.id == resume_id))
             for kind in KINDS.values():
                 await session.execute(
                     update(kind.table).where(kind.table.resume_id == resume_id).values(resume_id=None))
@@ -55,6 +54,6 @@ class Repository:
 
     async def delete_requirement(self, requirement_id: str) -> None:
         async with self._sessions.begin() as session:
-            for model in (TailoredCV, Rating):
+            for model in (TailoredCV, Rating, RatingState):
                 await session.execute(delete(model).where(model.requirement_id == requirement_id))
             await session.execute(delete(Requirement).where(Requirement.id == requirement_id))

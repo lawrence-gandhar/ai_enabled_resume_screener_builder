@@ -40,11 +40,14 @@ class Rating(Base):
 
 
 class RatingState(Base):
-    """The rating job of one CV. Its ID is the CV's."""
+    """A CV chosen for a requirement, and how its rating is going. Without one, nothing is rated."""
 
     __tablename__ = "rating_state"
+    __table_args__ = (UniqueConstraint("requirement_id", "resume_id", name="uq_rating_state_pair"),)
 
-    id: Mapped[str] = mapped_column(String(32), ForeignKey("resume.id", ondelete="CASCADE"), primary_key=True)
+    id: Mapped[str] = primary_id()
+    requirement_id: Mapped[str] = owner("requirement")
+    resume_id: Mapped[str] = owner("resume")
     status: Mapped[str] = mapped_column(String(20), default="ready")
     error_code: Mapped[str] = mapped_column(String(50), default="")
     created_at: Mapped[datetime] = created()

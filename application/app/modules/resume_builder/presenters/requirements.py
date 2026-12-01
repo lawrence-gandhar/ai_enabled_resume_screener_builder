@@ -17,7 +17,7 @@ def requirements_table(requirements: list[Requirement]) -> Table:
         "must": _summary(r.must_have),
         "pass": f"{r.pass_score} / 10",
         "added": when(r.created_at),
-        "actions": Actions([Action("Find matches", "la-search", href=f"/requirements/{r.id}/matches"),
+        "actions": Actions([Action("Matches", "la-search", href=f"/requirements/{r.id}/matches"),
                             Action("Edit", "la-pen", get=f"/requirements/{r.id}/edit")]),
     } for r in requirements]
     columns = [Column("title", "Requirement"), Column("must", "Must have"), Column("pass", "Pass score"),

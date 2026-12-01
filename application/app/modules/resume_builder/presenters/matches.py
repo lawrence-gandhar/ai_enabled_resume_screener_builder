@@ -1,9 +1,10 @@
 """Ratings as data for the shared components."""
 
-from ui_kit import Action, Actions, Badge, Badges, Column, Table
+from ui_kit import Action, Actions, Badge, Badges, Column, PickList, PickRow, Stacked, Table
 
 from app.modules.resume_builder.matching.models import Rating
-from app.modules.resume_builder.matching.service import Fit, Fits
+from app.modules.resume_builder.matching.service import Fit, Fits, Unfinished
+from app.modules.resume_builder.matching.suggestions import Suggestion
 from app.modules.resume_builder.models import Requirement, Resume
 
 
@@ -17,6 +18,39 @@ def fit_badges(fits: Fits, person_id: str, resume_id: str | None = None) -> Badg
     items = [Badge(f"{f.requirement.title} · {f.score}/10" + (" (provisional)" if f.unchecked else ""), "success")
              for f in found]
     return Badges(items, "Fits none yet" if person_id in fits.rated else "Not rated yet")
+
+
+PAIR_STATUS = {"queued": Badge("Queued", "warning"), "processing": Badge("Rating", "warning"),
+               "failed": Badge("Failed", "danger"), "ready": Badge("Not fully rated")}
+
+
+def suggestion_rows(suggestions: list[Suggestion]) -> list[PickRow]:
+    def asked(count: int) -> str:
+        return f"{count} criteria to ask" if count != 1 else "1 criterion to ask"
+
+    return [PickRow(s.value, s.title, f"{s.detail} · {asked(s.to_ask) if s.to_ask else 'nothing to ask'}",
+                    [Badge(text, "success") for text in s.met]) for s in suggestions]
+
+
+def choose_cvs(requirement_id: str, suggestions: list[Suggestion]) -> PickList:
+    return PickList("choose-cvs", f"/requirements/{requirement_id}/rate", suggestion_rows(suggestions),
+                    "Rate selected", "No analyzed CVs to choose. Upload and analyze them on People.")
+
+
+def unfinished_table(requirement_id: str, pairs: list[Unfinished]) -> Table:
+    base = f"/requirements/{requirement_id}"
+
+    def actions(pair: Unfinished) -> Actions:
+        found = [] if pair.status in ("queued", "processing") else [
+            Action("Rate again", "la-redo", post=f"{base}/rate", target="#results-region",
+                   values={"ids": pair.resume_id})]
+        return Actions([*found, Action("Remove", "la-times", post=f"{base}/remove/{pair.resume_id}",
+                                       target="#results-region")])
+
+    rows = [{"cv": Stacked(p.person_name, p.filename), "status": PAIR_STATUS[p.status], "reason": p.failure,
+             "actions": actions(p)} for p in pairs]
+    columns = [Column("cv", "CV"), Column("status", "Status"), Column("reason", "Reason"), Column("actions", "")]
+    return Table("unfinished-pairs", columns, rows)
 
 
 def _fit(requirement: Requirement, rating: Rating) -> Badge:

@@ -97,3 +97,31 @@ def test_existing_requirements_get_the_default_pass_score(database):
     with database.connect() as connection:
         assert connection.execute(text("SELECT pass_score FROM requirement")).scalar_one() == 7
     migrate("0004", down=True)
+
+
+def test_chosen_pairs_replace_old_ratings_and_keep_answers(database):
+    migrate("0005")
+    at = {"at": "2026-01-01 00:00:00"}
+    with database.begin() as connection:
+        add_resume(connection, 1, "Asha", "a@x.com")
+        connection.execute(text(
+            "INSERT INTO person (id, name, email, phone, location, links, headline, summary, locked, other_emails, "
+            "profile_version, created_at, updated_at) VALUES ('p', 'Asha', 'a@x.com', '', '', '[]', '', '', '[]', "
+            "'[]', 1, :at, :at)"), at)
+        connection.execute(text(
+            "INSERT INTO requirement (id, title, description, must_have, nice_to_have, pass_score, created_at, "
+            "updated_at) VALUES ('r', 'Dev', '', '[]', '[]', 7, :at, :at)"), at)
+        connection.execute(text(
+            "INSERT INTO rating (id, requirement_id, person_id, resume_id, score, met, unchecked) "
+            "VALUES ('s', 'r', 'p', NULL, 9, 1, 0)"))
+        connection.execute(text(
+            "INSERT INTO criterion_answer (id, resume_id, key, text, verdict, quote, created_at) "
+            "VALUES ('c', :resume, 'k', 'Python', 'met', 'q', :at)"), at | {"resume": "1" * 32})
+    migrate("head")
+    with database.connect() as connection:
+        count = lambda table: connection.execute(text(f"SELECT count(*) FROM {table}")).scalar_one()
+        assert (count("rating"), count("rating_state"), count("criterion_answer")) == (0, 0, 1)
+        connection.execute(text("SELECT requirement_id, resume_id FROM rating_state"))
+    migrate("0005", down=True)
+    with database.connect() as connection:
+        connection.execute(text("SELECT id, status FROM rating_state"))
