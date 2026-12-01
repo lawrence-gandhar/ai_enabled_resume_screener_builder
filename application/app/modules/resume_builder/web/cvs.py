@@ -1,11 +1,12 @@
 """Web handlers for tailored CVs."""
 
+from ai_kit.errors import Rejected
 from litestar import Controller, Request, Response, get
 from litestar.response import Template
 from service_kit.auth.guards import require
 from service_kit.web import app_page, page
 
-from app.modules.resume_builder.errors import Rejected, message
+from app.modules.resume_builder.errors import message
 from app.modules.resume_builder.jobs import ACTIVE
 from app.modules.resume_builder.permissions import Permission
 from app.modules.resume_builder.web import actor, services

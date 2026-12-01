@@ -21,7 +21,7 @@ RUN useradd --uid 10001 --no-create-home app \
 COPY shared /srv/shared
 COPY application /srv/application
 # Editable installs keep templates, styles and migrations where the code expects them.
-RUN pip install -e /srv/shared/ui_kit -e /srv/shared/service_kit -e /srv/application
+RUN pip install -e /srv/shared/ui_kit -e /srv/shared/service_kit -e /srv/shared/ai_kit -e /srv/application
 COPY --from=assets /assets/vendor /srv/application/app/vendor
 
 WORKDIR /srv/application

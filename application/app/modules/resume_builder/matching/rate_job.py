@@ -2,8 +2,9 @@
 
 import logging
 
-from app.modules.resume_builder.errors import Rejected
-from app.modules.resume_builder.llm.base import ModelError
+from ai_kit.errors import Rejected
+from ai_kit.llm.base import ModelError
+
 from app.modules.resume_builder.matching.cv_text import render
 from app.modules.resume_builder.matching.database import best
 from app.modules.resume_builder.matching.judge import BATCH, Judge

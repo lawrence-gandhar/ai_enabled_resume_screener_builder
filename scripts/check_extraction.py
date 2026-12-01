@@ -12,9 +12,11 @@ import sys
 import time
 from pathlib import Path
 
-from app.modules.resume_builder.errors import Rejected, message
-from app.modules.resume_builder.llm.base import ModelError
-from app.modules.resume_builder.llm.ollama import OllamaClient
+from ai_kit.errors import Rejected
+from ai_kit.llm.base import ModelError
+from ai_kit.llm.ollama import OllamaClient
+
+from app.modules.resume_builder.errors import message
 from app.modules.resume_builder.people.extractor import Extractor
 from app.modules.resume_builder.resumes.pdf import extract_text
 from app.modules.resume_builder.settings import ResumeBuilderSettings

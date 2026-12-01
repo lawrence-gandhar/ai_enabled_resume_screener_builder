@@ -3,7 +3,8 @@ import logging
 import httpx
 from pydantic import ValidationError
 
-from app.modules.resume_builder.llm.base import EMBEDDING_SIZE, ModelError, Reply
+from ai_kit.llm.base import EMBEDDING_SIZE, ModelError, Reply
+from ai_kit.settings import AISettings
 
 logger = logging.getLogger(__name__)
 BATCH = 16
@@ -87,3 +88,8 @@ class OllamaClient:
         for wanted in (self._chat, self.model):
             if wanted not in names and f"{wanted}:latest" not in names:
                 raise ModelError("model_missing")
+
+
+def ollama_client(settings: AISettings) -> OllamaClient:
+    return OllamaClient(settings.ollama_url, settings.ollama_chat_model, settings.ollama_embed_model,
+                        settings.ollama_timeout, settings.ollama_context_size)

@@ -2,6 +2,8 @@
 
 from dataclasses import dataclass
 
+from ai_kit.llm.base import Embedder, LanguageModel
+from ai_kit.llm.ollama import ollama_client
 from service_kit.audit.service import AuditService
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -9,8 +11,6 @@ from app.modules.resume_builder.settings import ResumeBuilderSettings as Setting
 from app.modules.resume_builder.cv.render import PdfRenderer
 from app.modules.resume_builder.cv.service import CVService
 from app.modules.resume_builder.jobs import JobQueue
-from app.modules.resume_builder.llm.base import Embedder, LanguageModel
-from app.modules.resume_builder.llm.ollama import OllamaClient
 from app.modules.resume_builder.matching.judge import Judge
 from app.modules.resume_builder.matching.rate_job import RateJob
 from app.modules.resume_builder.matching.ratings import RatingService
@@ -47,11 +47,6 @@ class Services:
     async def run_job(self, kind: str, item_id: str) -> None:
         jobs = {"ingest": self.ingest.run, "rate": self.rate.run, "cv": self.cvs.run}
         await jobs[kind](item_id)
-
-
-def ollama_client(settings: Settings) -> OllamaClient:
-    return OllamaClient(settings.ollama_url, settings.ollama_chat_model, settings.ollama_embed_model,
-                        settings.ollama_timeout, settings.ollama_context_size)
 
 
 def build_services(

@@ -2,6 +2,7 @@
 
 from pathlib import Path
 
+from ai_kit.llm.base import Embedder, LanguageModel, ModelStatus
 from litestar import Litestar
 from service_kit.app import build_resources, create_web_app
 from service_kit.auth.limiter import LoginLimiter
@@ -14,7 +15,6 @@ from app.dashboard import dashboard
 from app.modules.data_management.connections.adapters.base import DatabaseAdapter
 from app.modules.data_management.connections.target import Resolver, system_resolver
 from app.modules.resume_builder.jobs import CeleryQueue, JobQueue
-from app.modules.resume_builder.llm.base import Embedder, LanguageModel, ModelStatus
 from app.modules.resume_builder.resumes.vectors import VectorStore
 from app.product import product
 

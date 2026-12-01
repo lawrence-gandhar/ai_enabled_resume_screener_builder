@@ -2,10 +2,10 @@
 
 import io
 
+from ai_kit.llm.base import ModelError
 import weasyprint
 from pypdf import PdfWriter
 
-from app.modules.resume_builder.llm.base import ModelError
 
 # One dimension per topic, so similarity is predictable.
 TOPICS = ("python", "java", "sql", "docker", "nursing", "sales")

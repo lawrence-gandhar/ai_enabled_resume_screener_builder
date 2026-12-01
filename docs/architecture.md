@@ -15,6 +15,7 @@ Browser ─→ web (one sign-in, menu, dashboard, audit)
 - A module never imports another module. A test enforces this.
 - A module owns its tables. If one module needs another's data, it goes through an interface defined for that purpose.
 - Shared behaviour lives in `shared/service_kit`; shared screens and components in `shared/ui_kit`.
+- Model client, PDF reading, file storage and background jobs live in `shared/ai_kit`, which never imports the application.
 
 ## Trade-off
 

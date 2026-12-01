@@ -5,8 +5,9 @@ import logging
 from datetime import UTC, datetime, timedelta
 from typing import Protocol
 
-from app.modules.resume_builder.errors import Rejected
-from app.modules.resume_builder.llm.base import ModelError
+from ai_kit.errors import Rejected
+from ai_kit.llm.base import ModelError
+
 
 TASK_NAME = "jobs.run"
 ACTIVE = ("queued", "processing")

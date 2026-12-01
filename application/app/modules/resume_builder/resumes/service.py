@@ -5,12 +5,12 @@ from __future__ import annotations
 import hashlib
 from pathlib import PurePosixPath
 
+from ai_kit.errors import Rejected
 from service_kit.audit.service import AuditService
 from service_kit.errors import AppError, ErrorCode
 from sqlalchemy.exc import IntegrityError
 
 from app.modules.resume_builder.settings import ResumeBuilderSettings as Settings
-from app.modules.resume_builder.errors import Rejected
 from app.modules.resume_builder.jobs import JobQueue, is_busy, submit
 from app.modules.resume_builder.models import Resume, new_id
 from app.modules.resume_builder.people.profile import ProfileBuilder

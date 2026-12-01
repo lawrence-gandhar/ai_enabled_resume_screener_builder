@@ -155,8 +155,8 @@ Requires Python 3.12.
 
 ```bash
 python3.12 -m venv .venv && . .venv/bin/activate
-pip install -e shared/ui_kit -e shared/service_kit -e "application[test]"
-(cd shared/ui_kit && pytest) && (cd application && pytest)
+pip install -e shared/ui_kit -e shared/service_kit -e "shared/ai_kit[test]" -e "application[test]"
+(cd shared/ui_kit && pytest) && (cd shared/ai_kit && pytest) && (cd application && pytest)
 ```
 
 The tests use SQLite and need no Ollama server. Browser script tests are skipped without Chrome or
@@ -178,5 +178,6 @@ docker stop rs-throwaway
 | `application/app/modules/<module>/` | One module each; modules never import each other |
 | `shared/ui_kit/` | Reusable components, one folder each with its template and CSS |
 | `shared/service_kit/` | Settings, logging, audit, login and web setup |
+| `shared/ai_kit/` | Model client, PDF reading, file storage and background jobs |
 | `docs/` | [Architecture](docs/architecture.md), and each module's design and plans |
 | `system_designs/` | System and data flow diagrams |

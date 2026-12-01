@@ -2,13 +2,13 @@
 
 from datetime import datetime
 
+from ai_kit.llm.base import EMBEDDING_SIZE
 from pgvector.sqlalchemy import Vector
 from service_kit.db import Base
 from sqlalchemy import JSON, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.modules.resume_builder.columns import created, new_id, now, owner, primary_id, updated
-from app.modules.resume_builder.llm.base import EMBEDDING_SIZE
 from app.modules.resume_builder.matching import models as rating_models  # noqa: F401  registers tables
 from app.modules.resume_builder.people import models as people_models  # noqa: F401  registers tables
 

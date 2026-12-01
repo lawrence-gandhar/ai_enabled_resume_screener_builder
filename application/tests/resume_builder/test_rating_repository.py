@@ -1,6 +1,6 @@
+from ai_kit.errors import Rejected
 import pytest
 
-from app.modules.resume_builder.errors import Rejected
 from app.modules.resume_builder.matching.models import CriterionAnswer, Rating, RatingState
 from tests.resume_builder.replies import reply
 from tests.resume_builder.test_services import PYTHON_CV, ingest, requirement_form

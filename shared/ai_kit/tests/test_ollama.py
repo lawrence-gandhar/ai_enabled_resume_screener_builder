@@ -6,8 +6,8 @@ import httpx
 import pytest
 from pydantic import BaseModel
 
-from app.modules.resume_builder.llm.base import ModelError
-from app.modules.resume_builder.llm.ollama import OllamaClient
+from ai_kit.llm.base import ModelError
+from ai_kit.llm.ollama import OllamaClient
 
 
 class Answer(BaseModel):

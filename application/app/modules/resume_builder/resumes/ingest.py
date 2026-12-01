@@ -2,10 +2,11 @@
 
 import asyncio
 
+from ai_kit.errors import Rejected
+from ai_kit.llm.base import Embedder
+
 from app.modules.resume_builder.settings import ResumeBuilderSettings as Settings
-from app.modules.resume_builder.errors import Rejected
 from app.modules.resume_builder.jobs import guarded
-from app.modules.resume_builder.llm.base import Embedder
 from app.modules.resume_builder.models import Resume
 from app.modules.resume_builder.people.extractor import Extractor
 from app.modules.resume_builder.people.profile import ProfileBuilder

@@ -2,9 +2,9 @@
 
 from typing import Literal
 
+from ai_kit.llm.base import LanguageModel
 from pydantic import BaseModel, Field
 
-from app.modules.resume_builder.llm.base import LanguageModel
 from app.modules.resume_builder.matching.evidence import quote_found
 from app.modules.resume_builder.matching.scoring import Verdict
 

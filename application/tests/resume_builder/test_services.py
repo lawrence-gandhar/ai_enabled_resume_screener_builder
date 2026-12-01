@@ -1,7 +1,7 @@
+from ai_kit.errors import Rejected
 import pytest
 from sqlalchemy import select
 
-from app.modules.resume_builder.errors import Rejected
 from tests.resume_builder.fakes import blank_pdf, pdf
 from tests.resume_builder.replies import PYTHON_CV, numbered, reply
 

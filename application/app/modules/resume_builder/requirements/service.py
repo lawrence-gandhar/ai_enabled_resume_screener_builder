@@ -1,10 +1,10 @@
 import re
 from collections.abc import Awaitable, Callable
 
+from ai_kit.errors import Rejected
 from service_kit.audit.service import AuditService
 from service_kit.errors import AppError, ErrorCode
 
-from app.modules.resume_builder.errors import Rejected
 from app.modules.resume_builder.models import Requirement
 from app.modules.resume_builder.repository import Repository
 
