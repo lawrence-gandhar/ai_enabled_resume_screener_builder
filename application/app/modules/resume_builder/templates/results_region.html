@@ -3,6 +3,7 @@
 {% from "job_progress/job_progress.html" import job_progress %}
 {% from "score_card/score_card.html" import score_card, score_grid %}
 {% from "toast/toast.html" import toast %}
+{% macro person_name(c) %}{% if c.person_id %}<a href="/people/{{ c.person_id }}">{{ c.name }}</a>{% else %}{{ c.name }}{% endif %}{% endmacro %}
 <div id="results-region"{% if polling %} hx-get="/requirements/{{ requirement_id }}/results" hx-trigger="every 3s" hx-swap="outerHTML"{% endif %}>
 {% if not run %}
   {% call card() %}{{ empty_state("No matches yet", "la-search", "Choose Find matches to score the uploaded resumes against this requirement.") }}{% endcall %}
@@ -14,7 +15,9 @@
   <p class="text-secondary">Matched {{ started }}. {{ run.ranked | length }} assessed.</p>
   {% call score_grid() %}
     {% for candidate in run.top %}
-      {% call score_card(loop.index, candidate.name, candidate.score, candidate.verdicts) %}
+      {% set profile = "/people/" ~ candidate.person_id if candidate.person_id else "" %}
+      {% call score_card(loop.index, candidate.name, candidate.score, candidate.verdicts, profile) %}
+        {% if profile %}<a class="btn btn-light ui-button" href="{{ profile }}"><i class="las la-user"></i>View profile</a>{% endif %}
         {% if candidate.resume_id in cvs %}<a class="btn btn-light ui-button" href="/cv/{{ cvs[candidate.resume_id] }}"><i class="las la-eye"></i>View CV</a>{% endif %}
         <button type="button" class="btn btn-primary ui-button" hx-post="/requirements/{{ requirement_id }}/cv/{{ candidate.resume_id }}" hx-disabled-elt="this"><i class="las la-file-signature"></i>Create CV</button>
       {% endcall %}
@@ -23,8 +26,8 @@
   {% if run.ranked | length > run.top | length or run.not_assessed %}
   {% call card("All candidates") %}
   <ol class="list-group list-group-flush">
-    {% for c in run.ranked %}<li class="list-group-item d-flex justify-content-between"><span>{{ c.name }}</span><span>{{ c.score ~ " / 10" if c.score is not none else "Could not be assessed" }}</span></li>{% endfor %}
-    {% for c in run.not_assessed %}<li class="list-group-item d-flex justify-content-between text-secondary"><span>{{ c.name }}</span><span>Not assessed</span></li>{% endfor %}
+    {% for c in run.ranked %}<li class="list-group-item d-flex justify-content-between"><span>{{ person_name(c) }}</span><span>{{ c.score ~ " / 10" if c.score is not none else "Could not be assessed" }}</span></li>{% endfor %}
+    {% for c in run.not_assessed %}<li class="list-group-item d-flex justify-content-between text-secondary"><span>{{ person_name(c) }}</span><span>Not assessed</span></li>{% endfor %}
   </ol>
   {% endcall %}
   {% endif %}

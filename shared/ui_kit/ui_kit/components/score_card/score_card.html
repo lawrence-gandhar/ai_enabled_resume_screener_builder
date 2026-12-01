@@ -1,9 +1,9 @@
 {% macro score_grid() %}<div class="ui-score-grid">{{ caller() }}</div>{% endmacro %}
 
-{% macro score_card(rank, name, score, verdicts) %}
+{% macro score_card(rank, name, score, verdicts, href="") %}
 <article class="ui-score ui-score--{{ 'high' if score >= 8 else 'mid' if score >= 5 else 'low' }}">
   <header class="ui-score__header">
-    <div><span class="ui-score__rank">Rank {{ rank }}</span><h2 class="ui-score__name">{{ name }}</h2></div>
+    <div><span class="ui-score__rank">Rank {{ rank }}</span><h2 class="ui-score__name">{% if href %}<a href="{{ href }}">{{ name }}</a>{% else %}{{ name }}{% endif %}</h2></div>
     <div class="ui-score__value"><strong>{{ score }}</strong><span>/ 10</span></div>
   </header>
   <ul class="ui-score__criteria">

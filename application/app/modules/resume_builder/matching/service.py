@@ -35,6 +35,7 @@ class Candidate:
     similarity: float
     verdicts: list[Verdict]
     error_code: str = ""
+    person_id: str | None = None
 
 
 @dataclass(frozen=True)
@@ -134,10 +135,12 @@ class MatchService:
             return None
         ranked, not_assessed = [], []
         if run.status == "ready":
-            names = {r.id: r.display_name for r in await self._repository.find(Resume)}
+            resumes = {r.id: r for r in await self._repository.find(Resume)}
             for row in await self._repository.find(MatchResult, MatchResult.run_id == run.id):
-                candidate = Candidate(row.resume_id, names.get(row.resume_id, "Deleted"), row.score, row.similarity,
-                                      [Verdict(**v) for v in row.verdicts], row.error_code)
+                resume = resumes.get(row.resume_id)
+                candidate = Candidate(row.resume_id, resume.display_name if resume else "Deleted", row.score,
+                                      row.similarity, [Verdict(**v) for v in row.verdicts], row.error_code,
+                                      resume.person_id if resume else None)
                 (ranked if row.assessed else not_assessed).append(candidate)
             ranked.sort(key=lambda c: (c.score is None, -(c.score or 0), -c.similarity, c.name))
             not_assessed.sort(key=lambda c: -c.similarity)

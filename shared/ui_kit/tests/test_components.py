@@ -128,3 +128,9 @@ def test_profile_section_shows_rows_badges_and_actions():
     for text in ("Skills", "Python", "5 years", "From BA", 'hx-post="/x"', 'hx-get="/add"', "&lt;b&gt;line"):
         assert text in html
     assert "Nothing listed" in render(use("profile_section") + '{{ profile_section("Skills", []) }}')
+
+
+def test_score_card_name_links_only_when_given_an_address():
+    source = use("score_card") + '{% call score_card(1, "Asha", 9, [], href) %}{% endcall %}'
+    assert '<a href="/people/1">Asha</a>' in render(source, href="/people/1")
+    assert "<a " not in render(source, href="")

@@ -240,3 +240,17 @@ def test_refreshing_a_person_page_is_not_audited_as_a_view(app_client, world):
     app_client.get(page, headers=HTMX)
     events = stored(app_client, app_client.app.state.resume_builder.audit.recent, 50)
     assert [e.action for e in events].count("person.view") == 1
+
+
+def test_every_candidate_in_the_results_links_to_their_profile(app_client, world):
+    names = [("Asha Rao", "asha"), ("Ben Ode", "ben"), ("Cara Lim", "cara"), ("Dev Nair", "dev")]
+    people = [ready_resume(app_client, world, name, f"{short}@example.com", "Python services and SQL work",
+                           filename=f"{short}.pdf").person_id for name, short in names]
+    requirement_id = new_requirement(app_client)
+    post(app_client, f"/requirements/{requirement_id}/match")
+    work(app_client, world)
+    results = app_client.get(f"/requirements/{requirement_id}/results", headers=HTMX).text
+    # Three have a card (name and button); all four are in the full list.
+    for person_id in people:
+        assert f'href="/people/{person_id}"' in results
+    assert results.count("View profile") == 3
