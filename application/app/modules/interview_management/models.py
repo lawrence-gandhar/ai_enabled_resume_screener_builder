@@ -6,7 +6,7 @@ from ai_kit.llm.base import EMBEDDING_SIZE
 from pgvector.sqlalchemy import Vector
 from service_kit.columns import created, new_id, owner, primary_id, updated
 from service_kit.db import Base
-from sqlalchemy import JSON, Boolean, Integer, Text, UniqueConstraint
+from sqlalchemy import JSON, Boolean, DateTime, Integer, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 
@@ -114,3 +114,59 @@ class Assignment(Base):
     participant_id: Mapped[str] = owner("interview_participant")
     requirement_id: Mapped[str] = mapped_column(Text, index=True)  # another module's, so no foreign key
     created_at: Mapped[datetime] = created()
+
+
+class ExamSetup(Base):
+    """How a requirement's test is set up, and whether it may be started."""
+
+    __tablename__ = "interview_test"
+
+    id: Mapped[str] = primary_id()
+    requirement_id: Mapped[str] = mapped_column(Text, unique=True)  # another module's, so no foreign key
+    question_count: Mapped[int] = mapped_column(Integer)
+    minutes: Mapped[int] = mapped_column(Integer)
+    pass_rating: Mapped[int] = mapped_column(Integer)
+    is_open: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = created()
+    updated_at: Mapped[datetime] = updated()
+
+
+class Attempt(Base):
+    """One participant's go at a test. It keeps its own copy of everything, so a result never changes."""
+
+    __tablename__ = "interview_attempt"
+    # Attempts belong to the person and the requirement: a new link gives no new try.
+    __table_args__ = (UniqueConstraint("participant_id", "requirement_id", "number",
+                                       name="uq_interview_attempt_number"),)
+
+    id: Mapped[str] = primary_id()
+    participant_id: Mapped[str] = owner("interview_participant")
+    requirement_id: Mapped[str] = mapped_column(Text, index=True)
+    requirement_title: Mapped[str] = mapped_column(Text)
+    number: Mapped[int] = mapped_column(Integer)  # from 1
+    minutes: Mapped[int] = mapped_column(Integer)
+    pass_rating: Mapped[int] = mapped_column(Integer)
+    deadline: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    status: Mapped[str] = mapped_column(Text, default="open")  # open, submitted or expired
+    submitted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    marks: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    total: Mapped[int] = mapped_column(Integer)
+    rating_tenths: Mapped[int | None] = mapped_column(Integer, nullable=True)  # 75 is 7.5 out of 10
+    retake_allowed: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = created()  # when it was started
+    updated_at: Mapped[datetime] = updated()
+
+
+class AttemptQuestion(Base):
+    """A question as it was put in one attempt, and the answer chosen."""
+
+    __tablename__ = "interview_attempt_question"
+
+    id: Mapped[str] = primary_id()
+    attempt_id: Mapped[str] = owner("interview_attempt")
+    position: Mapped[int] = mapped_column(Integer)
+    text: Mapped[str] = mapped_column(Text)
+    options: Mapped[list] = mapped_column(JSON)  # in the order shown
+    correct: Mapped[int] = mapped_column(Integer)
+    marks: Mapped[int] = mapped_column(Integer)
+    chosen: Mapped[int | None] = mapped_column(Integer, nullable=True)

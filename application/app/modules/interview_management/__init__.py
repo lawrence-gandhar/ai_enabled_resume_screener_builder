@@ -22,6 +22,7 @@ from app.modules.interview_management.web.participants import AssignmentControll
 from app.modules.interview_management.web.portal import PAGES as PORTAL_PAGES
 from app.modules.interview_management.web.questions import QuestionController
 from app.modules.interview_management.web.requirements import InterviewController
+from app.modules.interview_management.web.setup import TestSetupController
 
 
 async def _dashboard(request: Request) -> DashboardSection:
@@ -79,9 +80,10 @@ def build(
             "participant.password": "Reset password", "participant.enable": "Enabled participant",
             "participant.disable": "Disabled participant", "participant.delete": "Deleted participant",
             "participant.assign": "Changed participants",
+            "test.settings": "Changed test settings", "test.open": "Opened test", "test.close": "Closed test",
         },
         handlers=[DocumentController, InterviewController, QuestionController, ParticipantController,
-                  AssignmentController],
+                  AssignmentController, TestSetupController],
         state={"interviews": services},
         dashboard=_dashboard,
         templates=Path(__file__).parent / "templates",

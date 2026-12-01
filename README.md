@@ -142,7 +142,11 @@ Taking a test is not built yet.
    **Save participants**. Copy each person's **test link** and send it yourself; no email is sent. The
    links start with `PORTAL_URL`. Removing someone ends their link; assigning them again makes a new
    one.
-9. **Participants** open their link, or the portal's address, and log in. They see **My tests**: the
+9. **Set up the test:** open **Interviews**, press **Set up test** beside a requirement. Choose the
+   number of questions (1 to 50), the time limit for the whole test (1 to 180 minutes) and the pass
+   rating (1 to 10, starting at the requirement's pass score), **Save settings**, then **Open test**.
+   Opening needs at least that many approved questions. **Close test** stops new starts.
+10. **Participants** open their link, or the portal's address, and log in. They see **My tests**: the
    titles of the tests assigned to them. A test cannot be started yet. Resetting a password, disabling
    or deleting an account signs the person out. A link only opens for the account it was made for.
    After 5 failed logins for one username from one address, or 50 from one address, logins are blocked

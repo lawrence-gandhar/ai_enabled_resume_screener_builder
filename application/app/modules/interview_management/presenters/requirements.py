@@ -8,24 +8,29 @@ from ui_kit import Action, Actions, Column, PickList, PickRow, Stacked, Table
 from app.module import RequirementInfo
 from app.modules.interview_management.models import Document
 from app.modules.interview_management.presenters.documents import status
+from app.modules.interview_management.presenters.setup import state
 
 PATH = "/interview/requirements"
 
 
 def requirements_table(requirements: list[RequirementInfo], linked: dict[str, set[str]], ready: set[str],
-                       approved: dict[str, int], assigned: dict[str, int], empty: str) -> Table:
+                       approved: dict[str, int], assigned: dict[str, int], tests: dict[str, str],
+                       empty: str) -> Table:
     rows = [{
         "title": Stacked(r.title, r.description[:120]),
         "documents": len(linked.get(r.id, ())),
         "ready": len(linked.get(r.id, set()) & ready),
         "approved": approved.get(r.id, 0),
         "participants": assigned.get(r.id, 0),
+        "test": state(tests.get(r.id) == "open"),
         "actions": Actions([Action("Choose documents", "la-tasks", href=f"{PATH}/{r.id}"),
                             Action("Questions", "la-question-circle", href=f"{PATH}/{r.id}/questions"),
-                            Action("Participants", "la-user-graduate", href=f"{PATH}/{r.id}/participants")]),
+                            Action("Participants", "la-user-graduate", href=f"{PATH}/{r.id}/participants"),
+                            Action("Set up test", "la-stopwatch", href=f"{PATH}/{r.id}/test")]),
     } for r in requirements]
     columns = [Column("title", "Requirement"), Column("documents", "Documents"), Column("ready", "Ready"),
-               Column("approved", "Approved questions"), Column("participants", "Participants"), Column("actions", "")]
+               Column("approved", "Approved questions"), Column("participants", "Participants"), Column("test", "Test"),
+               Column("actions", "")]
     return Table("interviews-table", columns, rows, empty)
 
 

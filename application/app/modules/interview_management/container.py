@@ -15,6 +15,7 @@ from app.module import RequirementDirectory
 from app.modules.interview_management.documents.links import LinkService
 from app.modules.interview_management.documents.service import DocumentService
 from app.modules.interview_management.documents.vectorize import VectorizeJob
+from app.modules.interview_management.exams.setup import SetupService
 from app.modules.interview_management.models import DocumentChunk
 from app.modules.interview_management.participants.assignments import AssignmentService
 from app.modules.interview_management.participants.service import ParticipantService
@@ -35,6 +36,7 @@ class Services:
     generate: GenerationJob
     participants: ParticipantService
     assignments: AssignmentService
+    setups: SetupService
     repository: Repository
     audit: AuditService
 
@@ -70,6 +72,7 @@ def build_services(
         generate=GenerationJob(repository, requirements, sources, vectors, embedder, Writer(model)),
         participants=ParticipantService(repository, audit, settings.admin_username),
         assignments=AssignmentService(repository, requirements, audit, settings),
+        setups=SetupService(repository, requirements, audit),
         repository=repository,
         audit=audit,
     )

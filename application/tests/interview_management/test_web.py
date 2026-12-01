@@ -6,6 +6,7 @@ from service_kit.db import Base
 from sqlalchemy import create_engine
 
 from app.main import create_app
+from app.modules.interview_management.models import Question
 from tests.interview_management.test_generation import Model
 from tests.resume_builder.fakes import MemoryVectorStore, pdf
 
@@ -450,3 +451,32 @@ def test_the_assignment_page_shows_each_link(client, world):
     listed = client.get(REQUIREMENTS).text
     assert "Participants" in listed and f'href="{base}"' in listed
     assert client.get(f"{REQUIREMENTS}/nothing/participants").status_code == 404
+
+
+def test_setting_up_and_opening_a_test(client, world):
+    role = requirement(client)
+    base = f"{REQUIREMENTS}/{role}/test"
+    page = client.get(base).text
+    assert "Closed" in page and 'name="question_count" type="number"' in page and 'value="10"' in page
+    assert "0 approved questions" in page and "Open test" in page
+    refused_open = post(client, f"{base}/open")
+    assert "Approve at least 10 questions first. 0 are approved." in refused_open.text
+    assert "Enter a whole number from 1 to 180." in post(client, base, {
+        "question_count": "1", "minutes": "999", "pass_rating": "5"}).text
+    saved = post(client, base, {"question_count": "1", "minutes": "15", "pass_rating": "5"})
+    assert saved.headers["hx-redirect"] == f"{base}?notice=saved"
+    with client.portal() as portal:
+        portal.call(client.app.state.interviews.repository.add, Question(
+            requirement_id=role, line="Python", text="What is it?", key="k", options=["a", "b", "c", "d"],
+            correct=0, status="approved", quote="q", passage="p", document_name="guide.pdf"))
+    assert post(client, f"{base}/open").headers["hx-redirect"] == f"{base}?notice=opened"
+    page = client.get(f"{base}?notice=opened").text
+    assert "Test opened." in page and "Close test" in page and "1 approved question<" in page
+    listed = client.get(REQUIREMENTS).text
+    assert f'href="{base}"' in listed and ">Open<" in listed.replace("</i>", "<")
+    with client.portal() as portal:
+        found = portal.call(client.app.state.interviews.repository.find, Question)
+        portal.call(client.app.state.interviews.questions.reject, "admin", role, found[0].id)
+    assert "This test cannot be started" in client.get(base).text
+    assert post(client, f"{base}/close").headers["hx-redirect"] == f"{base}?notice=closed"
+    assert client.get(f"{REQUIREMENTS}/nothing/test").status_code == 404
