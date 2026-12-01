@@ -7,6 +7,7 @@ Original diagram: `system_designs/resume_builder.drawio`
 System shape: `docs/architecture.md` (one web application made of modules)
 
 Items marked *(call)* were decided while writing the design and can be changed.
+Revised 2026-12-01: CVs are read once, every CV is rated in the background and answers are reused.
 
 ## Intent
 
@@ -33,11 +34,12 @@ BA accounts (the shared admin login stays), candidate logins, upskill list, appr
 
 | Approach | Trade-off |
 |---|---|
-| **Database first, then model (chosen)** | Fast for named skills; wording differences are still judged |
-| Model checks everything | Best wording judgement, minutes per person on a local model |
-| Database only | Instant, misses rewording and "led teams"-type criteria |
+| **Rate each CV once, keep every answer (chosen)** | A criterion asked before costs nothing; evidence split over CVs is not added up |
+| One rating of the combined profile | Faster, but no score per CV to choose between |
+| Score cached per requirement | Simple, but similar requirements share nothing |
+| Reuse answers for similar meaning | Earlier ranking, but can borrow wrong answers |
 
-Chosen by the product owner: every person must be checked, and a local model is too slow to judge everything.
+Chosen by the product owner: each CV has its own score as well as a combined one, and answers are reused only for the same criterion.
 
 ## Data (migrations `0004` to `0006`, one per build stage that changes tables)
 
@@ -48,14 +50,17 @@ Chosen by the product owner: every person must be checked, and a local model is 
 | `resume` | Gains `person_id` and `extracted` (what was read from that file) |
 | `cv_document` | Replaces `tailored_cv`: person, optional requirement, title, content, removed items, status. Many per person and requirement |
 | `requirement` | Gains `pass_score`, 1 to 10, default 7 |
-| `match_result` | Keyed to a person; stores verdicts and the profile version they were judged on |
+| `criterion_answer` | One CV's answer to one criterion: verdict and quote. Replaces `match_run` and `match_result` |
+| `rating` | Score per requirement and person: one row per CV and one combined |
+| `rating_state` | Progress and failure of each CV's rating job |
 
 ## Upload and reading
 
 PDF → check file → save → text → vectors → model extracts every detail into a fixed shape → code keeps only what is found in the text → saved on the resume → person profile rebuilt.
 
 - PDF only (checked by content), up to 10 MB and 20 pages, several at once. Identical files are rejected.
-- Status: queued, processing, ready, failed (reason shown, retry button). Scanned PDFs fail with a clear message.
+- Status: queued, processing, ready, failed (reason shown, retry button).
+- A CV is read once. Only a failed or unread file can be read again; to force it, delete and upload the file. Scanned PDFs fail with a clear message.
 - The same email attaches the CV to that person; otherwise a new person is created. A CV without an email is flagged, and the person takes the file name if no name is read.
 - Long CVs are read in several parts and the parts combined *(call)*.
 - Items that could not be verified in the text are listed on the CV so the BA can add them by hand *(call)*.
@@ -77,17 +82,20 @@ Title, description, must-have skills, nice-to-have skills, optional minimum year
 
 ## Matching
 
-- Every person with a profile is checked. There is no shortlist.
-- Step 1, database: a criterion equal to a stored skill (ignoring case, spaces and punctuation, keeping `+` and `#` so that C, C++ and C# stay different *(call)*) is met, with its origin shown.
-- Step 2, model: the remaining criteria are judged against the redacted profile as met, partial or not met, with a quote. A quote not found in the profile counts as not met. Eight criteria per request.
+- Every read CV is rated against every requirement, in the background. There is no shortlist and no manual match run.
+- Uploading a CV rates only that CV. Saving a requirement rates only criteria not answered before.
+- A criterion is the same as an earlier one when it matches ignoring case, spacing and punctuation. Its saved answer is reused, also after the earlier requirement is deleted.
+- Step 1, stored data: a criterion equal to a skill read from the CV is met (keeping `+` and `#` so that C, C++ and C# stay different *(call)*).
+- Step 2, model: the remaining criteria are judged against the CV's stored reading, redacted, as met, partial or not met, with a quote. A quote not found counts as not met. Eight criteria per request. Neither the PDF nor its raw text is used.
+- A criterion the model leaves out of its reply is not saved; the CV's rating is marked failed and can be retried.
 - Score, computed by code: must-have weight 3, nice-to-have 1; met = 1, partial = 0.5; `score = 1 + round(9 × weighted fraction)`.
-- A person meets the requirement when the score is at least the pass score.
-- Database results appear at once; model results fill in, most similar people first (by vector similarity) *(call)*.
-- A criterion not yet judged shows as **Not checked**, never as not met. It adds nothing to the score, which is shown as provisional *(call)*.
-- If the model fails, database results stay and the run can be retried.
-- On "Match again", an unchanged person and criterion reuse the earlier answer *(call)*.
-- Changing the pass score re-filters at once. Results are marked out of date when the requirement or a profile changes.
-- Time still grows with people × unmatched criteria on a local model.
+- **Combined score** *(call)*: for each criterion the best answer from any of the person's CVs, plus their profile skills. The model does not add up evidence spread over CVs.
+- A person meets the requirement when the combined score is at least the pass score.
+- The highest scoring CV is recommended, the newest on a tie. Any CV can be chosen.
+- A criterion not yet judged shows as **Not checked**, adds nothing, and marks the score provisional.
+- Saving a requirement ranks people at once from saved answers; the rest fill in, best ranked first *(call)*.
+- The years criterion reads "At least N years of work experience" *(call)*.
+- **Rate now** appears when something is unrated and nothing is running. Changing the Ollama model does not re-rate *(call)*.
 
 ## CVs
 
@@ -106,9 +114,9 @@ Title, description, must-have skills, nice-to-have skills, optional minimum year
 |---|---|
 | Dashboard | Counts (people, CVs, failed uploads, requirements), recent activity, services including Ollama |
 | People (replaces Resumes) | Upload area, searchable table with status, merge |
-| Person | Details and skills with origin badges; add, correct and hide; uploaded and created CVs |
+| Person | Details and skills with origin badges; add, correct and hide; uploaded and created CVs; combined and per-CV score for every requirement |
 | Requirements | List; add and edit in the side panel, including pass score |
-| Results | Progress; **Meets requirement** and **Below pass score** lists; each row expands to highlighted verdicts with evidence; View person, Generate CV |
+| Results | Progress; **Meets requirement** and **Below pass score** lists; each row expands to the combined verdicts and each CV's score and evidence; View person, Create CV, Download |
 | CV editor | Sections with add, edit and reorder; preview; download PDF |
 | Audit log | As in Data Management |
 
@@ -140,4 +148,6 @@ Each existing resume gets a person (by email) and a **Read again** action to ext
 In `application/app/modules/resume_builder/`: `matching/` (evidence, scoring, judge, redaction), `cv/` (grounding, schema, render), `jobs.py`, `repository.py`, `container.py`, `presenter.py`, and the test fakes. Extraction, profile building and merging go in a new `people/` package, one responsibility per file.
 
 ## Risks
+Rating time grows with CVs × new criteria on a local model, and one worker means uploads wait behind queued ratings.
+
 Extraction now carries the whole design, and the module has never run against a real model. Check `qwen3:4b` (or the chosen model) on real CVs during the first build stage.
