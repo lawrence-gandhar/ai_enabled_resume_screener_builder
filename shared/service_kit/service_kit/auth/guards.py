@@ -1,3 +1,6 @@
+import re
+from urllib.parse import urlencode
+
 from litestar import Request, Response
 from litestar.response import Redirect
 
@@ -13,9 +16,9 @@ class LoginRequired(Exception):
 def require(permission: str, target: str):
     """Route guard: the single place web requests are permission checked."""
 
-    def guard(connection, _) -> None:
+    async def guard(connection, _) -> None:
         state = connection.app.state
-        actor = state.authenticator.actor_for(connection.session.get("user"))
+        actor = await state.authenticator.actor_for(connection.session.get("user"))
         if actor is None:
             raise LoginRequired
         if not state.permissions.allows(actor, permission, target):
@@ -24,7 +27,15 @@ def require(permission: str, target: str):
     return guard
 
 
+def return_path(request: Request, asked: str) -> str:
+    """The page to return to after signing in, only if the service allows that address."""
+    pattern = request.app.state.product.return_to
+    return asked if pattern and re.fullmatch(pattern, asked) else ""
+
+
 def redirect_to_login(request: Request, _: LoginRequired) -> Response:
+    wanted = return_path(request, request.url.path) if request.method == "GET" else ""
+    target = f"{LOGIN_PATH}?{urlencode({'next': wanted})}" if wanted else LOGIN_PATH
     if request.headers.get("hx-request"):
-        return Response(None, status_code=204, headers={"HX-Redirect": LOGIN_PATH})
-    return Redirect(LOGIN_PATH, status_code=303)
+        return Response(None, status_code=204, headers={"HX-Redirect": target})
+    return Redirect(target, status_code=303)

@@ -11,6 +11,7 @@ VIEW_AUDIT = "view_audit"
 class Actor:
     name: str
     is_admin: bool = False
+    session_id: str = ""  # what the session keeps; empty means the name
 
 
 class PermissionChecker(Protocol):

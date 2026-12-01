@@ -12,18 +12,18 @@ class ConfigError(Exception):
     """Raised with field names and reasons only, never with values."""
 
 
-class ServiceSettings(BaseSettings):
+class CoreSettings(BaseSettings):
+    """What any service needs, whoever signs in to it."""
+
     model_config = SettingsConfigDict(extra="ignore", hide_input_in_errors=True)
 
     environment: str = "production"
-    admin_username: str
-    admin_password: SecretStr
     secret_key: SecretStr
     database_url: SecretStr
     redis_url: SecretStr
     cookie_secure: bool = True
 
-    @field_validator("environment", "admin_username", "admin_password", "secret_key", "database_url", "redis_url")
+    @field_validator("environment", "secret_key", "database_url", "redis_url")
     @classmethod
     def _present_and_not_example(cls, value):
         return required(value)
@@ -36,6 +36,18 @@ class ServiceSettings(BaseSettings):
         return value
 
 
+class ServiceSettings(CoreSettings):
+    """A service the Admin signs in to."""
+
+    admin_username: str
+    admin_password: SecretStr
+
+    @field_validator("admin_username", "admin_password")
+    @classmethod
+    def _admin_present(cls, value):
+        return required(value)
+
+
 def required(value):
     """Reject empty values and values copied unchanged from the example file."""
     text = value.get_secret_value() if isinstance(value, SecretStr) else value
@@ -46,7 +58,7 @@ def required(value):
     return value
 
 
-SettingsT = TypeVar("SettingsT", bound=ServiceSettings)
+SettingsT = TypeVar("SettingsT", bound=CoreSettings)
 
 
 def load(settings_class: type[SettingsT], **overrides) -> SettingsT:

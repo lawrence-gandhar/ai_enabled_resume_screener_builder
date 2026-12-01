@@ -21,15 +21,15 @@ from service_kit.audit.repository import SqlAuditRepository
 from service_kit.audit.service import AuditService
 from service_kit.auth.controller import log_in, log_out, show_login
 from service_kit.auth.guards import LoginRequired, redirect_to_login
-from service_kit.auth.limiter import LoginLimiter, RedisLoginLimiter
-from service_kit.auth.service import EnvAdminAuthenticator
+from service_kit.auth.limiter import MAX_ATTEMPTS, LoginLimiter, RedisLoginLimiter
+from service_kit.auth.service import Authenticator
 from service_kit.auth.session import RotatingSessionConfig
-from service_kit.config import ServiceSettings
+from service_kit.config import CoreSettings
 from service_kit.db import create_engine_and_sessions
 from service_kit.errors import exception_handlers
 from service_kit.health import health
 from service_kit.logs import RequestIdMiddleware
-from service_kit.permissions import AdminOnlyChecker
+from service_kit.permissions import AdminOnlyChecker, PermissionChecker
 from ui_kit import COMPONENT_DIR, TEMPLATE_DIR, TOKEN_DIR, Brand, Step, component_scripts, component_stylesheets
 
 KIT_TEMPLATES = Path(__file__).parent / "templates"
@@ -51,6 +51,10 @@ class LoginPage:
     steps: tuple[Step, ...]
 
 
+def by_address(client: str, username: str) -> list[tuple[str, int]]:
+    return [(client, MAX_ATTEMPTS)]
+
+
 @dataclass(frozen=True)
 class Product:
     """What differs between services in the shared screens."""
@@ -60,6 +64,10 @@ class Product:
     navigation: tuple[tuple[str, str, str, str], ...]  # label, address, icon, group
     audit_actions: dict[str, str]
     login: LoginPage
+    sign_in_target: str = "session"  # what the audit log says was signed in to
+    return_to: str = ""  # addresses a sign-in may return to; empty means none
+    # Keys and their limits for one attempt. The first is the account's own; the rest are shared.
+    login_limits: Callable[[str, str], list[tuple[str, int]]] = by_address
 
 
 @dataclass
@@ -84,7 +92,7 @@ class Resources:
         await self.redis.aclose()
 
 
-def build_resources(settings: ServiceSettings) -> Resources:
+def build_resources(settings: CoreSettings) -> Resources:
     engine, sessions = create_engine_and_sessions(settings.database_url.get_secret_value())
     return Resources(engine, sessions, Redis.from_url(settings.redis_url.get_secret_value()))
 
@@ -107,10 +115,14 @@ def _static_routes(vendor_dir: Path) -> list:
 
 
 def create_web_app(
-    settings: ServiceSettings,
+    settings: CoreSettings,
     resources: Resources,
     product: Product,
     *,
+    authenticator: Authenticator,
+    permissions: PermissionChecker | None = None,
+    shared_handlers: tuple = (audit_log,),
+    session_namespace: str = "sessions",
     template_dirs: list[Path],
     vendor_dir: Path,
     handlers: list,
@@ -125,17 +137,17 @@ def create_web_app(
         samesite="lax")
     shared_state = {
         "product": product,
-        "authenticator": EnvAdminAuthenticator(settings.admin_username, settings.admin_password.get_secret_value()),
-        "permissions": AdminOnlyChecker(),
+        "authenticator": authenticator,
+        "permissions": permissions or AdminOnlyChecker(),
         "limiter": limiter or RedisLoginLimiter(resources.redis),
         "audit": resources.audit,
         "session_config": session_config,
         "health_checks": health_checks if health_checks is not None
         else {"database": resources.check_database, "redis": resources.check_redis},
     }
-    redis_stores = {"sessions": RedisStore(resources.redis, namespace="sessions", handle_client_shutdown=False)}
+    redis_stores = {"sessions": RedisStore(resources.redis, namespace=session_namespace, handle_client_shutdown=False)}
     return Litestar(
-        route_handlers=[show_login, log_in, log_out, audit_log, health, *handlers,
+        route_handlers=[show_login, log_in, log_out, *shared_handlers, health, *handlers,
                         *_static_routes(vendor_dir)],
         state=State(shared_state | state),
         stores=stores or redis_stores,
