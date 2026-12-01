@@ -1,8 +1,9 @@
 """Participants as data for the shared components."""
 
-from ui_kit import Action, Actions, Badge, Column, Field, Stacked, Table
+from ui_kit import Action, Actions, Badge, Column, CopyText, Field, PickList, PickRow, Stacked, Table
 
 from app.modules.interview_management.models import Participant
+from app.modules.interview_management.presenters.requirements import PATH as REQUIREMENTS
 
 PATH = "/interview/participants"
 KINDS = {"staff": "Staff", "candidate": "Candidate"}
@@ -30,6 +31,22 @@ def _row(participant: Participant) -> dict:
     ]
     return {"name": Stacked(participant.name, participant.username), "kind": KINDS[participant.kind],
             "status": status(participant), "actions": Actions(actions)}
+
+
+def assigned_table(assigned: list[tuple[Participant, str]]) -> Table:
+    """Each assigned participant with their test link."""
+    rows = [{"name": Stacked(p.name, p.username), "status": status(p), "link": CopyText(address)}
+            for p, address in assigned]
+    columns = [Column("name", "Name"), Column("status", "Status"), Column("link", "Test link")]
+    return Table("assigned-table", columns, rows, "Nobody is assigned yet.")
+
+
+def choose_participants(requirement_id: str, participants: list[Participant], assigned: set[str],
+                        empty: str) -> PickList:
+    rows = [PickRow(p.id, p.name, f"{p.username} · {KINDS[p.kind]}", [] if p.enabled else [status(p)],
+                    checked=p.id in assigned) for p in participants]
+    return PickList("choose-participants", f"{REQUIREMENTS}/{requirement_id}/participants", rows,
+                    "Save participants", empty, hidden=[("shown", p.id) for p in participants])
 
 
 def _field(values: dict, errors: dict, name: str, label: str, kind: str = "text", **extra) -> Field:

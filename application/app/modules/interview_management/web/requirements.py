@@ -30,7 +30,8 @@ class InterviewController(Controller):
         empty = ("No requirements match your search." if everything
                  else "No requirements yet. Add one on Requirements.")
         table = presenter.requirements_table(shown, await found.links.by_requirement(), ready,
-                                             await found.questions.approved_counts(), empty)
+                                             await found.questions.approved_counts(),
+                                             await found.assignments.counts(), empty)
         return app_page(request, "interview_requirements.html", PATH, title="Interviews", table_data=table,
                         total=len(everything), query=q, pages=pages)
 

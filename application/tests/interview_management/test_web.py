@@ -429,3 +429,24 @@ def test_participant_names_are_shown_as_text_and_searched(client):
     assert "ben@x.com" in found and "&lt;script&gt;" not in found
     assert "No participants match your search." in client.get(f"{PEOPLE}?q=zzz").text
     assert "Participants" in client.get("/").text
+
+
+def test_the_assignment_page_shows_each_link(client, world):
+    world.settings.portal_url = "https://tests.example/"
+    role = requirement(client)
+    base = f"{REQUIREMENTS}/{role}/participants"
+    assert "No participants yet. Add them on Participants." in client.get(base).text
+    add_participant(client)
+    one = participants(client)[0]
+    page = client.get(base).text
+    assert "Python developer" in page and "Save participants" in page and "Nobody is assigned yet." in page
+    saved = post(client, base, {"shown": one.id, "ids": one.id})
+    assert saved.headers["hx-redirect"] == f"{base}?notice=assigned"
+    with client.portal() as portal:
+        found = portal.call(client.app.state.interviews.assignments.for_requirement, role)
+    page = client.get(f"{base}?notice=assigned").text
+    assert f'value="https://tests.example/tests/{found[0][0].id}"' in page
+    assert "Participants saved." in page and "checked" in page and "Enabled" in page
+    listed = client.get(REQUIREMENTS).text
+    assert "Participants" in listed and f'href="{base}"' in listed
+    assert client.get(f"{REQUIREMENTS}/nothing/participants").status_code == 404

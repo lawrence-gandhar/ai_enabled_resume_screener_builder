@@ -11,6 +11,7 @@ from ui_kit import CopyText
 
 from app.modules.interview_management.permissions import Permission
 from app.modules.interview_management.presenters import participants as presenter
+from app.modules.interview_management.presenters.requirements import PATH as REQUIREMENTS
 from app.modules.interview_management.web import NOTICES, services
 
 PATH = presenter.PATH
@@ -109,3 +110,37 @@ class ParticipantController(Controller):
     def _reset(self, request: Request, participant_id: str, username: str, errors: dict) -> Template:
         return _panel(request, f"{PATH}/{participant_id}/password", f"Reset password for {username}",
                       "Reset password", [presenter.password_field(errors)], errors)
+
+
+class AssignmentController(Controller):
+    path = REQUIREMENTS + "/{requirement_id:str}/participants"
+    guards = [require(Permission.MANAGE_PARTICIPANTS, "participants")]
+
+    @get()
+    async def index(self, request: Request, requirement_id: str, q: str = "", notice: str = "",
+                    number: int = Parameter(query="page", default=1),
+                    assigned_number: int = Parameter(query="assigned", default=1)) -> Template:
+        found = services(request)
+        requirement = await found.assignments.requirement(requirement_id)
+        base = f"{REQUIREMENTS}/{requirement_id}/participants"
+        assigned = await found.assignments.for_requirement(requirement_id)
+        everyone = await found.participants.list()
+        wanted = q.strip().casefold()
+        matching = [p for p in everyone if wanted in p.name.casefold() or wanted in p.username]
+        # Each list keeps the other's page in its own page links.
+        choose, pages = paged(matching, number, link(base, q=q, assigned=assigned_number))
+        shown, assigned_pages = paged(assigned, assigned_number, link(base, q=q, page=number), "assigned")
+        empty = ("No participants match your search." if everyone
+                 else "No participants yet. Add them on Participants.")
+        return app_page(
+            request, "interview_assignments.html", REQUIREMENTS, title="Participants", summary=requirement.title,
+            base=base, query=q, notice=NOTICES.get(notice), pages=pages, assigned_pages=assigned_pages,
+            table_data=presenter.assigned_table([(p, found.assignments.link(a.id)) for a, p in shown]),
+            chooser=presenter.choose_participants(requirement_id, choose, {p.id for _, p in assigned}, empty))
+
+    @post(status_code=200)
+    async def save(self, request: Request, requirement_id: str) -> Response:
+        form = await request.form()
+        await services(request).assignments.set_for_requirement(
+            actor(request), requirement_id, form.getall("shown", []), form.getall("ids", []))
+        return redirect(f"{REQUIREMENTS}/{requirement_id}/participants?notice=assigned")

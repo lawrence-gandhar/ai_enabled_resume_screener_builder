@@ -13,7 +13,7 @@ from app.module import DashboardSection, Module, RequirementDirectory
 from app.modules.interview_management.container import build_services
 from app.modules.interview_management.settings import InterviewSettings
 from app.modules.interview_management.web.documents import DocumentController
-from app.modules.interview_management.web.participants import ParticipantController
+from app.modules.interview_management.web.participants import AssignmentController, ParticipantController
 from app.modules.interview_management.web.questions import QuestionController
 from app.modules.interview_management.web.requirements import InterviewController
 
@@ -61,7 +61,8 @@ def build(
             "participant.disable": "Disabled participant", "participant.delete": "Deleted participant",
             "participant.assign": "Changed participants",
         },
-        handlers=[DocumentController, InterviewController, QuestionController, ParticipantController],
+        handlers=[DocumentController, InterviewController, QuestionController, ParticipantController,
+                  AssignmentController],
         state={"interviews": services},
         dashboard=_dashboard,
         templates=Path(__file__).parent / "templates",

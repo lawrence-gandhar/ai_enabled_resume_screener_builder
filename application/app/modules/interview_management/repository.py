@@ -29,6 +29,13 @@ class Repository(SharedRepository):
             await session.execute(delete(Assignment).where(Assignment.participant_id == participant_id))
             await session.execute(delete(Participant).where(Participant.id == participant_id))
 
+    async def change_assignments(self, requirement_id: str, added: set[str], removed: set[str]) -> None:
+        """Participant IDs added to and removed from a requirement, changed together."""
+        async with self._sessions.begin() as session:
+            await session.execute(delete(Assignment).where(
+                Assignment.requirement_id == requirement_id, Assignment.participant_id.in_(removed)))
+            session.add_all(Assignment(participant_id=p, requirement_id=requirement_id) for p in added)
+
     async def change_links(self, added: set[tuple[str, str]], removed: set[tuple[str, str]]) -> None:
         """Pairs of document ID and requirement ID, changed together."""
         async with self._sessions.begin() as session:

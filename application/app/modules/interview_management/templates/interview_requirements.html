@@ -5,7 +5,7 @@
 {% from "table/table.html" import table %}
 {% from "pagination/pagination.html" import pagination %}
 {% block content %}
-{% call page_header("Interviews", "Choose the documents each requirement's interview questions will come from.") %}
+{% call page_header("Interviews", "Choose each requirement's documents, questions and participants.") %}
   {% if total %}{{ search("/interview/requirements", query, "Search by title", "Search requirements") }}{% endif %}
 {% endcall %}
 {% call card() %}{{ table(table_data) }}{{ pagination(pages) }}{% endcall %}
