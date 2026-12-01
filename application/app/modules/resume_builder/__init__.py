@@ -69,4 +69,5 @@ def build(
         state={"resume_builder": services, "model_status": model_status or ollama_client(settings)},
         dashboard=_dashboard,
         templates=Path(__file__).parent / "templates",
+        jobs=services.jobs,
     )

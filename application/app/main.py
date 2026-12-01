@@ -9,10 +9,10 @@ from service_kit.app import build_resources, create_web_app
 from service_kit.auth.limiter import LoginLimiter
 from service_kit.logs import configure_logging
 
-from app import modules
 from app.celery_app import create_celery_app
 from app.config import Settings, load_settings
 from app.dashboard import dashboard
+from app.installed import build_modules
 from app.modules.data_management.connections.adapters.base import DatabaseAdapter
 from app.modules.data_management.connections.target import Resolver, system_resolver
 from app.modules.resume_builder.resumes.vectors import VectorStore
@@ -37,13 +37,9 @@ def create_app(
     model_status: ModelStatus | None = None,
 ) -> Litestar:
     resources = build_resources(settings)
-    # A new module is added to this list; the menu, dashboard and audit names follow from it.
-    installed = [
-        modules.data_management.build(settings, resources, adapters=adapters, resolve=resolve),
-        modules.resume_builder.build(
-            settings, resources, queue=queue or CeleryQueue(create_celery_app(settings)), embedder=embedder,
-            model=model, vectors=vectors, model_status=model_status),
-    ]
+    installed = build_modules(
+        settings, resources, queue=queue or CeleryQueue(create_celery_app(settings)), adapters=adapters,
+        resolve=resolve, embedder=embedder, model=model, vectors=vectors, model_status=model_status)
     state: dict = {"modules": installed, "settings": settings}
     for module in installed:
         state |= module.state

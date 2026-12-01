@@ -1,5 +1,6 @@
 """Wires the module's services. Web and worker both build them here."""
 
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 
 from ai_kit.files import FileStore
@@ -44,9 +45,12 @@ class Services:
     ratings: RatingService
     rate: RateJob
 
+    @property
+    def jobs(self) -> dict[str, Callable[[str], Awaitable[None]]]:
+        return {"ingest": self.ingest.run, "rate": self.rate.run, "cv": self.cvs.run}
+
     async def run_job(self, kind: str, item_id: str) -> None:
-        jobs = {"ingest": self.ingest.run, "rate": self.rate.run, "cv": self.cvs.run}
-        await jobs[kind](item_id)
+        await self.jobs[kind](item_id)
 
 
 def build_services(

@@ -12,6 +12,7 @@ Browser ─→ web (one sign-in, menu, dashboard, audit)
 ## Module rules
 
 - A module lives in `application/app/modules/<name>/` and is added through its `build` function, which returns the contract in `application/app/module.py`: menu links, pages, audit names and its dashboard section.
+- A module declares the background jobs it runs in the same contract. Job kinds are unique across modules.
 - A module never imports another module. A test enforces this.
 - A module owns its tables. If one module needs another's data, it goes through an interface defined for that purpose.
 - Shared behaviour lives in `shared/service_kit`; shared screens and components in `shared/ui_kit`.

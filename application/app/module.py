@@ -7,6 +7,10 @@ from litestar import Request
 from ui_kit import Table, Tile
 
 
+# Runs one queued job for the saved item with this ID.
+JobHandler = Callable[[str], Awaitable[None]]
+
+
 @dataclass(frozen=True)
 class Panel:
     """A table the module wants shown on the dashboard."""
@@ -34,3 +38,4 @@ class Module:
     state: dict
     dashboard: Callable[[Request], Awaitable[DashboardSection]]
     templates: object  # folder
+    jobs: dict[str, JobHandler] = field(default_factory=dict)  # by kind, unique across modules
