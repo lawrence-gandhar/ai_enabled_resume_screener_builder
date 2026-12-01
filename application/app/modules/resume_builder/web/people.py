@@ -29,8 +29,11 @@ async def _list_context(request: Request, query: str = "") -> dict:
         if resume.person_id:
             file_counts[resume.person_id] = file_counts.get(resume.person_id, 0) + 1
     waiting = [r for r in resumes if r.status != "ready"]
+    # Offered to people with a CV, none of which is being read now.
+    readable = set(file_counts) - {r.person_id for r in resumes if is_busy(r)}
     return {
-        "table_data": presenter.people_table(shown, {k: len(v) for k, v in skills.items()}, file_counts),
+        "table_data": presenter.people_table(
+            shown, {k: len(v) for k, v in skills.items()}, file_counts, readable),
         "uploads": presenter.uploads_table(waiting) if waiting else None, "total": len(people), "query": query,
         "polling": any(is_busy(r) for r in resumes),
     }
@@ -90,6 +93,15 @@ class PeopleController(Controller):
             await request.app.state.audit.record(actor(request), "person.view", context["person"].name, "success")
         return app_page(request, "person.html", "/people", title=context["person"].name,
                         notice=NOTICES.get(notice), **context)
+
+    @post("/{person_id:str}/read", status_code=200)
+    async def read(self, request: Request, person_id: str) -> Template:
+        try:
+            person, count = await services(request).people.read_cvs(actor(request), person_id)
+        except Rejected as refused:
+            return await _region(request, [(message(refused.code), "danger")])
+        text = f"Reading {count} CV{'s' if count > 1 else ''} for {person.name}. Skills appear when it finishes."
+        return await _region(request, [(text, "success")])
 
     @post("/{person_id:str}/delete", status_code=200)
     async def remove(self, request: Request, person_id: str) -> Response:

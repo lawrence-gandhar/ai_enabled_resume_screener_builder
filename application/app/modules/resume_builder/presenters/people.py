@@ -16,14 +16,22 @@ FROM_BA = Badge("From BA", "warning")
 HIDDEN = Badge("Hidden", "neutral")
 
 
+def _person_actions(person: Person, readable: bool) -> Actions:
+    actions = [Action("Open profile", "la-eye", href=f"/people/{person.id}")]
+    if readable:
+        actions.append(Action("Read skills from CV", "la-magic", post=f"/people/{person.id}/read",
+                              target="#people-region"))
+    return Actions(actions)
+
+
 def people_table(people: list[Person], skill_counts: dict[str, int], file_counts: dict[str, int],
-                 empty: str = "No people match your search.") -> Table:
+                 readable: set[str], empty: str = "No people match your search.") -> Table:
     rows = [{
         "name": Stacked(person.name, person.headline),
         "email": person.email or Badge("No email", "warning"),
         "skills": skill_counts.get(person.id, 0),
         "files": file_counts.get(person.id, 0),
-        "actions": Actions([Action("Open profile", "la-eye", href=f"/people/{person.id}")]),
+        "actions": _person_actions(person, person.id in readable),
     } for person in people]
     columns = [Column("name", "Name"), Column("email", "Email"), Column("skills", "Skills"),
                Column("files", "CVs"), Column("actions", "")]

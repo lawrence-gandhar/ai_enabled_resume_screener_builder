@@ -254,3 +254,26 @@ def test_every_candidate_in_the_results_links_to_their_profile(app_client, world
     for person_id in people:
         assert f'href="/people/{person_id}"' in results
     assert results.count("View profile") == 3
+
+
+def test_skills_can_be_read_from_the_people_list(app_client, world):
+    resume = ready_resume(app_client, world)
+    url = f"/people/{resume.person_id}/read"
+    assert f'hx-post="{url}"' in app_client.get("/people").text
+    started = post(app_client, url)
+    assert "Reading 1 CV for Asha Rao" in started.text and "every 3s" in started.text
+    assert world.queue.jobs == [("ingest", resume.id)]
+    assert f'hx-post="{url}"' not in started.text  # not offered while it is being read
+    assert "still being processed" in post(app_client, url).text and len(world.queue.jobs) == 1
+    work(app_client, world)
+    assert f'hx-post="{url}"' in app_client.get("/people/table", headers=HTMX).text
+
+
+def test_reading_skills_needs_a_cv_a_known_person_and_csrf(app_client, world):
+    resume = ready_resume(app_client, world)
+    url = f"/people/{resume.person_id}/read"
+    assert app_client.post(url, headers=HTMX).status_code == 403
+    assert post(app_client, f"/people/{'0' * 32}/read").status_code == 404
+    post(app_client, f"/people/files/{resume.id}/delete")
+    assert f'hx-post="{url}"' not in app_client.get("/people").text
+    assert "no uploaded CV" in post(app_client, url).text

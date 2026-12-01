@@ -18,6 +18,7 @@ MESSAGES = {
     "embedding_size": "The embedding model returns vectors of the wrong size.",
     "no_resumes": "Upload at least one resume and wait until it is ready.",
     "nothing_read": "No details could be read from this CV. Check the file or the model, then try again.",
+    "no_files": "This person has no uploaded CV to read.",
     "busy": "This is still being processed.",
     "internal_error": "Something went wrong. Try again.",
 }
