@@ -6,7 +6,7 @@ from ai_kit.llm.base import EMBEDDING_SIZE
 from pgvector.sqlalchemy import Vector
 from service_kit.columns import created, owner, primary_id, updated
 from service_kit.db import Base
-from sqlalchemy import Integer, Text, UniqueConstraint
+from sqlalchemy import JSON, Integer, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 
@@ -45,3 +45,43 @@ class DocumentRequirement(Base):
     id: Mapped[str] = primary_id()
     document_id: Mapped[str] = owner("interview_document")
     requirement_id: Mapped[str] = mapped_column(Text, index=True)
+
+
+class Question(Base):
+    """A multiple-choice question for a requirement, with the text that supports its answer."""
+
+    __tablename__ = "interview_question"
+    __table_args__ = (UniqueConstraint("requirement_id", "key", name="uq_interview_question_key"),)
+
+    id: Mapped[str] = primary_id()
+    requirement_id: Mapped[str] = mapped_column(Text, index=True)  # another module's, so no foreign key
+    line: Mapped[str] = mapped_column(Text)  # the requirement line it tests
+    text: Mapped[str] = mapped_column(Text)
+    key: Mapped[str] = mapped_column(Text)  # tells repeats apart
+    options: Mapped[list] = mapped_column(JSON)
+    correct: Mapped[int] = mapped_column(Integer)  # position in options, from 0
+    marks: Mapped[int] = mapped_column(Integer, default=1)
+    status: Mapped[str] = mapped_column(Text, default="draft")  # draft, approved or rejected
+    quote: Mapped[str] = mapped_column(Text)
+    passage: Mapped[str] = mapped_column(Text)
+    # Cleared when the document is deleted; the name and the text stay.
+    document_id: Mapped[str | None] = mapped_column(Text, nullable=True, index=True)
+    document_name: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = created()
+    updated_at: Mapped[datetime] = updated()
+
+
+class GenerationRun(Base):
+    """One press of Generate and how far it got."""
+
+    __tablename__ = "question_run"
+
+    id: Mapped[str] = primary_id()
+    requirement_id: Mapped[str] = mapped_column(Text, index=True)
+    requested: Mapped[int] = mapped_column(Integer)
+    added: Mapped[int] = mapped_column(Integer, default=0)
+    discarded: Mapped[int] = mapped_column(Integer, default=0)
+    status: Mapped[str] = mapped_column(Text, default="queued")
+    error_code: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = created()
+    updated_at: Mapped[datetime] = updated()

@@ -16,6 +16,7 @@ from app.modules.interview_management.documents.links import LinkService
 from app.modules.interview_management.documents.service import DocumentService
 from app.modules.interview_management.documents.vectorize import VectorizeJob
 from app.modules.interview_management.models import DocumentChunk
+from app.modules.interview_management.questions.service import QuestionService
 from app.modules.interview_management.repository import Repository
 from app.modules.interview_management.settings import InterviewSettings
 
@@ -25,6 +26,7 @@ class Services:
     documents: DocumentService
     vectorize: VectorizeJob
     links: LinkService
+    questions: QuestionService
     repository: Repository
     audit: AuditService
 
@@ -53,6 +55,7 @@ def build_services(
         documents=DocumentService(repository, files, queue, audit, settings, vectors, embedder),
         vectorize=VectorizeJob(repository, files, embedder, vectors, settings),
         links=LinkService(repository, requirements, audit),
+        questions=QuestionService(repository, requirements, audit),
         repository=repository,
         audit=audit,
     )

@@ -45,6 +45,8 @@ def build(
         audit_actions={
             "document.upload": "Uploaded document", "document.vectorize": "Vectorized document",
             "document.delete": "Deleted document", "document.link": "Changed document links",
+            "question.generate": "Requested questions", "question.edit": "Changed question",
+            "question.approve": "Approved question", "question.reject": "Rejected question",
         },
         handlers=[DocumentController, InterviewController],
         state={"interviews": services},

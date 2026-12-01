@@ -1,9 +1,9 @@
 """The module's data access: the shared repository plus deletes that span its tables."""
 
 from service_kit.repository import Repository as SharedRepository
-from sqlalchemy import delete
+from sqlalchemy import delete, update
 
-from app.modules.interview_management.models import Document, DocumentChunk, DocumentRequirement
+from app.modules.interview_management.models import Document, DocumentChunk, DocumentRequirement, Question
 
 
 class Repository(SharedRepository):
@@ -11,6 +11,10 @@ class Repository(SharedRepository):
         async with self._sessions.begin() as session:
             for model in (DocumentRequirement, DocumentChunk):
                 await session.execute(delete(model).where(model.document_id == document_id))
+            from_it = Question.document_id == document_id
+            await session.execute(delete(Question).where(from_it, Question.status != "approved"))
+            # Approved questions outlive their source, which they then no longer point to.
+            await session.execute(update(Question).where(from_it).values(document_id=None))
             await session.execute(delete(Document).where(Document.id == document_id))
 
     async def change_links(self, added: set[tuple[str, str]], removed: set[tuple[str, str]]) -> None:
