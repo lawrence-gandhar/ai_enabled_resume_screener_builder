@@ -13,7 +13,7 @@ URL = os.getenv("TEST_PGVECTOR_URL")
 pytestmark = pytest.mark.skipif(not URL, reason="no test pgvector server")
 
 
-def test_store_ranks_by_similarity_and_deletes_with_the_resume():
+def test_store_replaces_pieces_and_deletes_with_the_resume():
     async def scenario():
         from sqlalchemy import text
 
@@ -29,15 +29,20 @@ def test_store_ranks_by_similarity_and_deletes_with_the_resume():
         await store.replace("a" * 32, "m", ["python work", "sql"], [vector("python"), vector("sql")])
         await store.replace("b" * 32, "m", ["nursing"], [vector("nursing")])
         await store.replace("b" * 32, "m", ["nursing again"], [vector("nursing")])
-        scores = await store.similarities("m", vector("python"))
-        other = await store.similarities("other-model", vector("python"))
-        closest = await store.closest("a" * 32, "m", [vector("sql")], limit=1)
+        async def pieces():
+            async with sessions() as session:
+                query = text("SELECT content FROM resume_chunk ORDER BY content")
+                return list(await session.scalars(query))
+
+        stored = await pieces()
+        await store.delete("b" * 32)
+        after_delete = await pieces()
         async with sessions.begin() as session:
             await session.execute(text("DELETE FROM resume WHERE id = :i"), {"i": "a" * 32})
-        left = await store.similarities("m", vector("python"))
+        left = await pieces()
         await engine.dispose()
-        return scores, other, closest, left
+        return stored, after_delete, left
 
-    scores, other, closest, left = asyncio.run(scenario())
-    assert scores["a" * 32] > 0.99 > scores["b" * 32] and other == {}
-    assert closest == ["sql"] and list(left) == ["b" * 32]
+    stored, after_delete, left = asyncio.run(scenario())
+    assert stored == ["nursing again", "python work", "sql"]
+    assert after_delete == ["python work", "sql"] and left == []

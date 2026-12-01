@@ -12,7 +12,7 @@ NAMES = ["layout", "sidebar", "topbar", "table", "pagination", "offcanvas", "til
          "form_field", "toast", "empty_state", "auth_card",
          "button", "badge", "card", "page_header", "connection_route",
          "form_section", "form_actions", "search", "page_grid",
-         "cv_document", "file_upload", "score_card", "job_progress", "section", "profile_section"]
+         "cv_document", "file_upload", "match_row", "job_progress", "section", "profile_section"]
 
 
 def render(source: str, **data) -> str:
@@ -130,7 +130,17 @@ def test_profile_section_shows_rows_badges_and_actions():
     assert "Nothing listed" in render(use("profile_section") + '{{ profile_section("Skills", []) }}')
 
 
-def test_score_card_name_links_only_when_given_an_address():
-    source = use("score_card") + '{% call score_card(1, "Asha", 9, [], href) %}{% endcall %}'
-    assert '<a href="/people/1">Asha</a>' in render(source, href="/people/1")
-    assert "<a " not in render(source, href="")
+def test_match_row_shows_every_verdict_and_cv():
+    def verdict(name, value):
+        return {"criterion": name, "kind": "must", "verdict": value, "quote": f"<i>{name}</i>"}
+
+    verdicts = [verdict("A", "met"), verdict("B", "partial"), verdict("C", "not_met"), verdict("D", "not_checked")]
+    cv = {"resume_id": "r1", "filename": "asha.pdf", "score": 8, "unchecked": 1, "recommended": True,
+          "verdicts": verdicts}
+    candidate = {"person_id": "p1", "name": "Asha", "score": 9, "unchecked": 1, "verdicts": verdicts, "cvs": [cv]}
+    source = '{% from "match_row/match_row.html" import match_row %}{% call(cv) match_row(c, 1) %}do {{ cv.resume_id }}{% endcall %}'
+    html = render(source, c=candidate)
+    for text in ('id="match-p1"', 'id="cv-r1"', "Asha", "Combined", "provisional", "asha.pdf", "Recommended",
+                 "✓", "Met", "~", "Partial", "✗", "Not met", "?", "Not checked", "do r1", "/people/p1", "&lt;i&gt;A"):
+        assert text in html
+    assert "match_row/match_row.js" in " ".join(component_scripts())

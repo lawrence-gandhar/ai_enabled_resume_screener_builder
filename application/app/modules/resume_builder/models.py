@@ -4,7 +4,7 @@ from datetime import datetime
 
 from pgvector.sqlalchemy import Vector
 from service_kit.db import Base
-from sqlalchemy import JSON, Float, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import JSON, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.modules.resume_builder.columns import created, new_id, now, owner, primary_id, updated
@@ -66,33 +66,6 @@ class Requirement(Base):
     pass_score: Mapped[int] = mapped_column(Integer, default=7)
     created_at: Mapped[datetime] = created()
     updated_at: Mapped[datetime] = updated()
-
-
-class MatchRun(Base):
-    __tablename__ = "match_run"
-
-    id: Mapped[str] = primary_id()
-    requirement_id: Mapped[str] = owner("requirement")
-    status: Mapped[str] = mapped_column(String(20), default="queued")
-    error_code: Mapped[str] = mapped_column(String(50), default="")
-    total: Mapped[int] = mapped_column(Integer, default=0)
-    done: Mapped[int] = mapped_column(Integer, default=0)
-    criteria: Mapped[list] = mapped_column(JSON, default=list)  # as they were when the run started
-    created_at: Mapped[datetime] = created()
-    updated_at: Mapped[datetime] = updated()
-
-
-class MatchResult(Base):
-    __tablename__ = "match_result"
-
-    id: Mapped[str] = primary_id()
-    run_id: Mapped[str] = owner("match_run")
-    resume_id: Mapped[str] = owner("resume")
-    similarity: Mapped[float] = mapped_column(Float, default=0.0)
-    assessed: Mapped[bool] = mapped_column(default=False)
-    score: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    verdicts: Mapped[list] = mapped_column(JSON, default=list)
-    error_code: Mapped[str] = mapped_column(String(50), default="")
 
 
 class TailoredCV(Base):

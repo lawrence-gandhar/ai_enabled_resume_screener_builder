@@ -207,21 +207,44 @@ def test_requirement_form_validation_and_edit(app_client):
     assert "Backend developer" in app_client.get(f"/requirements/{requirement_id}/edit", headers=HTMX).text
 
 
-def test_match_without_resumes_explains_why(app_client):
+def test_results_without_cvs_say_what_to_do(app_client):
     requirement_id = new_requirement(app_client)
-    assert "Upload at least one resume" in post(app_client, f"/requirements/{requirement_id}/match").text
+    page = app_client.get(f"/requirements/{requirement_id}/matches").text
+    assert "No one rated yet" in page and "Rate now" not in page and "Find matches" not in page
 
 
-def test_match_shows_progress_then_ranked_scores(app_client, world):
+def test_results_show_scores_for_the_person_and_each_cv(app_client, world):
+    resume = ready_resume(app_client, world)
+    requirement_id = new_requirement(app_client)
+    page = app_client.get(f"/requirements/{requirement_id}/matches").text
+    for shown in ("Meets requirement (1)", "Below pass score (0)", "Asha Rao", "Combined", "10", "asha.pdf",
+                  "Recommended", f'href="/people/{resume.person_id}"',
+                  f'href="/people/{resume.person_id}/files/{resume.id}"',
+                  f'hx-post="/requirements/{requirement_id}/cv/{resume.id}"'):
+        assert shown in page
+    assert "every 5s" not in page and "Rate now" not in page
+    assert "person" in page  # decision disclaimer
+    assert world.queue.jobs == []  # matching skills needed no job, and no CV was written
+
+
+def test_results_poll_while_rating_and_offer_rate_now_after_a_failure(app_client, world):
     ready_resume(app_client, world)
-    requirement_id = new_requirement(app_client)
-    started = post(app_client, f"/requirements/{requirement_id}/match")
-    assert "ui-progress" in started.text and "every 3s" in started.text
+    post(app_client, "/requirements", requirement_form(must_have="Builds APIs"))
+    requirement_id = re.search(r"/requirements/([0-9a-f]{32})/matches", app_client.get("/requirements").text).group(1)
+    url = f"/requirements/{requirement_id}/results"
+    waiting = app_client.get(url, headers=HTMX).text
+    assert "every 5s" in waiting and "Not checked" in waiting and "provisional" in waiting
+    world.model.failure = "model_unreachable"
     work(app_client, world)
-    results = app_client.get(f"/requirements/{requirement_id}/results", headers=HTMX).text
-    assert "ui-score" in results and "Asha Rao" in results and "10" in results and "Python services" in results
-    assert "every 3s" not in results
-    assert "person" in app_client.get(f"/requirements/{requirement_id}/matches").text  # decision disclaimer
+    failed = app_client.get(url, headers=HTMX).text
+    assert "Rate now" in failed and "cannot be reached" in failed and "every 5s" not in failed
+    rate = f"/requirements/{requirement_id}/rate"
+    assert app_client.post(rate, headers=HTMX).status_code == 403
+    world.model.failure = None
+    assert "every 5s" in post(app_client, rate).text
+    work(app_client, world)
+    assert "Rate now" not in app_client.get(url, headers=HTMX).text
+    assert post(app_client, f"/requirements/{requirement_id}/match").status_code in (404, 405)
 
 
 def test_cv_flow_to_pdf(app_client, world):
@@ -264,13 +287,9 @@ def test_every_candidate_in_the_results_links_to_their_profile(app_client, world
     people = [ready_resume(app_client, world, name, f"{short}@example.com", "Python services and SQL work",
                            filename=f"{short}.pdf").person_id for name, short in names]
     requirement_id = new_requirement(app_client)
-    post(app_client, f"/requirements/{requirement_id}/match")
-    work(app_client, world)
     results = app_client.get(f"/requirements/{requirement_id}/results", headers=HTMX).text
-    # Three have a card (name and button); all four are in the full list.
     for person_id in people:
         assert f'href="/people/{person_id}"' in results
-    assert results.count("View profile") == 3
 
 
 def test_skills_are_offered_only_for_unread_cvs(app_client, world):

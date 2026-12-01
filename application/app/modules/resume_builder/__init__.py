@@ -60,7 +60,7 @@ def build(
             "resume.download": "Downloaded original CV", "person.view": "Viewed person",
             "person.delete": "Deleted person", "requirement.create": "Added requirement",
             "requirement.update": "Changed requirement", "requirement.delete": "Deleted requirement",
-            "match.start": "Started matching", "match.view": "Viewed matches", "cv.generate": "Requested CV",
+            "match.start": "Started rating", "match.view": "Viewed matches", "cv.generate": "Requested CV",
             "cv.view": "Viewed CV", "cv.download": "Downloaded CV",
         },
         handlers=[PeopleController, RequirementController, MatchController, CVController],

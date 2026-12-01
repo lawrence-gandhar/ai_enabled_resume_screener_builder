@@ -3,7 +3,7 @@ from sqlalchemy import select
 
 from app.modules.resume_builder.errors import Rejected
 from tests.resume_builder.fakes import blank_pdf, pdf
-from tests.resume_builder.replies import JAVA_CV, NURSE_CV, PYTHON_CV, reply
+from tests.resume_builder.replies import PYTHON_CV, numbered, reply
 
 def requirement_form(**changes) -> dict:
     return {"title": "Backend developer", "description": "APIs", "must_have": "Python\n",
@@ -101,31 +101,109 @@ def test_requirement_validation(run, field, value):
     assert field in run(scenario)
 
 
-def test_matching_ranks_top_three_with_verified_evidence(run, world):
+async def work(s, world):
+    while world.queue.jobs:
+        kind, item = world.queue.jobs.pop(0)
+        await s.run_job(kind, item)
+
+
+async def results(s, world, **changes):
+    requirement = await s.requirements.create("admin", requirement_form(**changes))
+    await work(s, world)
+    return requirement, await s.matches.view(requirement.id)
+
+
+def test_everyone_is_listed_by_pass_score_with_evidence(run, world):
     world.model.reply = reply
 
     async def scenario(s):
-        for lines in (NURSE_CV, JAVA_CV, PYTHON_CV, ("Dev Nair", "Python scripts", "no database work")):
-            await ingest(s, *lines)
-        requirement = await s.requirements.create("admin", requirement_form())
-        started = await s.matches.start("admin", requirement.id)
-        await s.run_job("match", started.id)
-        return await s.matches.latest(requirement.id)
+        for number in range(12):
+            await ingest(s, f"Person {number}", f"p{number}@example.com", "Nursing at City Hospital",
+                         filename=f"{number}.pdf")
+        await ingest(s, *PYTHON_CV)
+        _, view = await results(s, world)
+        return view
 
-    result = run(scenario)
-    assert result.status == "ready" and result.done == result.total == 4
-    assert [(c.name, c.score) for c in result.top] == [("Asha Rao", 10), ("Dev Nair", 8), ("Ben Ode", 3)]
-    assert len(result.ranked) == 4 and result.ranked[-1].score == 1
-    assert result.top[0].verdicts[0].quote == "Python services"
-    judged = [user for system, user in world.model.prompts if "RESUME" in user and "CRITERIA" in user]
-    assert judged and not any("asha@example.com" in p or "Asha Rao" in p for p in judged)
+    view = run(scenario)
+    assert len(view.meets) + len(view.below) == 13 and not view.polling and not view.unrated
+    [asha] = view.meets
+    assert (asha.score, asha.met, view.pass_score) == (10, 2, 7)
+    assert [v.verdict for v in asha.verdicts] == ["met", "met"]
+
+
+def test_changing_the_pass_score_moves_people_without_rating_again(run, world):
+    world.model.reply = reply
+
+    async def scenario(s):
+        await ingest(s, "Ben Ode", "ben@example.com", "SQL tuning")
+        requirement, before = await results(s, world)
+        calls = len(world.model.prompts)
+        await s.requirements.update("admin", requirement.id, requirement_form(pass_score="3"))
+        return before, await s.matches.view(requirement.id), calls, list(world.queue.jobs)
+
+    before, after, calls, jobs = run(scenario)
+    assert [c.name for c in before.below] == ["Ben Ode"] and [c.name for c in after.meets] == ["Ben Ode"]
+    assert jobs == [] and len(world.model.prompts) == calls
+
+
+def test_the_highest_scoring_cv_is_recommended_the_newest_on_a_tie(run, world):
+    world.model.reply = reply
+
+    async def scenario(s):
+        await ingest(s, "Asha Rao", "asha@example.com", "Python work", "SQL work", filename="both.pdf")
+        await ingest(s, "Asha Rao", "asha@example.com", "Python work", filename="one.pdf")
+        _, first = await results(s, world)
+        await ingest(s, "Asha Rao", "asha@example.com", "Python work", "SQL daily", filename="newer.pdf")
+        await work(s, world)
+        return first, await s.matches.view((await s.requirements.list())[0].id)
+
+    first, second = run(scenario)
+    assert [(c.filename, c.recommended) for c in first.meets[0].cvs] == [("one.pdf", False), ("both.pdf", True)]
+    assert [c.filename for c in second.meets[0].cvs if c.recommended] == ["newer.pdf"]
+
+
+def test_missing_ratings_are_restored_by_rate_now(run, world):
+    """As after the upgrade: people and requirements exist, ratings do not."""
+    world.model.reply = reply
+
+    async def scenario(s):
+        resume = await ingest(s, *PYTHON_CV)
+        requirement, _ = await results(s, world)
+        await s.rating_store.delete_ratings(resume.person_id)
+        empty = await s.matches.view(requirement.id)
+        calls = len(world.model.prompts)
+        await s.matches.rate("admin")
+        await work(s, world)
+        return empty, await s.matches.view(requirement.id), calls
+
+    empty, restored, calls = run(scenario)
+    assert empty.unrated and empty.meets == empty.below == []
+    assert not restored.unrated and len(restored.meets) == 1 and len(world.model.prompts) == calls
+
+
+def test_a_failed_rating_is_explained_and_can_be_run_again(run, world):
+    world.model.reply = reply
+
+    async def scenario(s):
+        await ingest(s, *PYTHON_CV)
+        world.model.failure = "model_unreachable"
+        requirement, failed = await results(s, world, must_have="Builds APIs", nice_to_have="")
+        world.model.failure = None
+        await s.matches.rate("admin")
+        waiting = await s.matches.view(requirement.id)
+        await work(s, world)
+        return failed, waiting, await s.matches.view(requirement.id)
+
+    failed, waiting, done = run(scenario)
+    assert failed.unrated and "cannot be reached" in failed.failure and failed.below[0].unchecked == 1
+    assert waiting.polling and not waiting.unrated
+    assert not done.unrated and done.failure == "" and done.below[0].unchecked == 0
 
 
 def test_unverifiable_quote_counts_as_not_met(run, world):
     def lying(schema, prompt):
         if schema == "Judgement":
-            return {"verdicts": [{"criterion": 1, "verdict": "met", "quote": "ten years leading Python teams"},
-                                 {"criterion": 2, "verdict": "not_met"},
+            return {"verdicts": [{"criterion": 1, "verdict": "met", "quote": "ten years leading teams"},
                                  {"criterion": 99, "verdict": "met", "quote": "Python"}]}
         return reply(schema, prompt)
 
@@ -133,60 +211,11 @@ def test_unverifiable_quote_counts_as_not_met(run, world):
 
     async def scenario(s):
         await ingest(s, *PYTHON_CV)
-        requirement = await s.requirements.create("admin", requirement_form())
-        started = await s.matches.start("admin", requirement.id)
-        await s.run_job("match", started.id)
-        return await s.matches.latest(requirement.id)
+        _, view = await results(s, world, must_have="Leads teams", nice_to_have="")
+        return view
 
-    [candidate] = run(scenario).top
-    assert candidate.score == 1 and [v.verdict for v in candidate.verdicts] == ["not_met", "not_met"]
-
-
-def test_only_the_shortlist_is_assessed(run, world):
-    world.model.reply = reply
-    world.settings.shortlist_size = 1
-
-    async def scenario(s):
-        await ingest(s, *NURSE_CV)
-        await ingest(s, *PYTHON_CV)
-        requirement = await s.requirements.create("admin", requirement_form())
-        started = await s.matches.start("admin", requirement.id)
-        await s.run_job("match", started.id)
-        return await s.matches.latest(requirement.id)
-
-    result = run(scenario)
-    assert [c.name for c in result.top] == ["Asha Rao"]
-    assert [c.name for c in result.not_assessed] == ["Cara Lim"]
-
-
-def test_match_needs_a_ready_resume_and_does_not_double_start(run, world):
-    world.model.reply = reply
-
-    async def scenario(s):
-        requirement = await s.requirements.create("admin", requirement_form())
-        with pytest.raises(Rejected) as error:
-            await s.matches.start("admin", requirement.id)
-        await ingest(s, *PYTHON_CV)
-        first = await s.matches.start("admin", requirement.id)
-        second = await s.matches.start("admin", requirement.id)
-        return error.value.code, first.id == second.id
-
-    assert run(scenario) == ("no_resumes", True)
-
-
-def test_model_outage_fails_the_match_run(run, world):
-    world.model.reply = reply
-
-    async def scenario(s):
-        await ingest(s, *PYTHON_CV)
-        requirement = await s.requirements.create("admin", requirement_form())
-        started = await s.matches.start("admin", requirement.id)
-        world.model.failure = "model_unreachable"
-        await s.run_job("match", started.id)
-        return await s.matches.latest(requirement.id)
-
-    result = run(scenario)
-    assert (result.status, result.error_code, result.top) == ("failed", "model_unreachable", [])
+    [candidate] = run(scenario).below
+    assert candidate.score == 1 and [v.verdict for v in candidate.verdicts] == ["not_met"]
 
 
 def test_cv_is_generated_grounded_and_downloadable(run, world):
@@ -210,18 +239,16 @@ def test_deleting_a_resume_removes_everything_about_it(run, world):
 
     async def scenario(s):
         resume = await ingest(s, *PYTHON_CV)
-        requirement = await s.requirements.create("admin", requirement_form())
-        started = await s.matches.start("admin", requirement.id)
-        await s.run_job("match", started.id)
+        requirement, _ = await results(s, world)
         cv = await s.cvs.request("admin", requirement.id, resume.id)
         await s.resumes.delete("admin", resume.id)
-        await s.run_job("cv", cv.id)  # a job arriving late must be harmless
+        await work(s, world)  # jobs arriving late must be harmless
         await s.run_job("ingest", resume.id)
-        result = await s.matches.latest(requirement.id)
-        return resume, result, await s.cvs.find(cv.id), await s.resumes.list()
+        view = await s.matches.view(requirement.id)
+        return resume, view, await s.cvs.find(cv.id), await s.resumes.list()
 
-    resume, result, cv, resumes = run(scenario)
-    assert result.ranked == [] and cv is None and resumes == []
+    resume, view, cv, resumes = run(scenario)
+    assert view.meets == view.below == [] and cv is None and resumes == []
     assert world.vectors.count(resume.id) == 0 and not list(world.settings.files_path.glob("*"))
 
 
@@ -255,23 +282,20 @@ def test_many_criteria_are_judged_in_groups_and_all_scored(run, world):
     def every_one_met(schema, prompt):
         if schema != "Judgement":
             return reply(schema, prompt)
-        numbers = [int(line.split(".")[0]) for line in prompt.split("\n\nRESUME")[0].splitlines()[1:]]
-        return {"verdicts": [{"criterion": n, "verdict": "met", "quote": "Python services"} for n in numbers]}
+        return {"verdicts": [{"criterion": n, "verdict": "met", "quote": "Python"} for n, _ in numbered(prompt)]}
 
     world.model.reply = every_one_met
 
     async def scenario(s):
         await ingest(s, *PYTHON_CV)
-        requirement = await s.requirements.create(
-            "admin", requirement_form(must_have="\n".join(f"skill {i}" for i in range(25)), nice_to_have=""))
-        started = await s.matches.start("admin", requirement.id)
-        await s.run_job("match", started.id)
-        return await s.matches.latest(requirement.id)
+        _, view = await results(
+            s, world, must_have="\n".join(f"skill {i}" for i in range(25)), nice_to_have="")
+        return view
 
-    [candidate] = run(scenario).top
+    [candidate] = run(scenario).meets
     assert candidate.score == 10 and [v.criterion for v in candidate.verdicts] == [f"skill {i}" for i in range(25)]
     judged = [user for _, user in world.model.prompts if user.startswith("CRITERIA")]
-    assert len(judged) == 4 and all(len(p.split("\n\nRESUME")[0].splitlines()) <= 9 for p in judged)
+    assert [len(numbered(p)) for p in judged] == [8, 8, 8, 1]
 
 
 def test_a_very_long_requirement_still_leaves_room_for_the_resume(run, world):

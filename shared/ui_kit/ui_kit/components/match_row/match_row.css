@@ -1,0 +1,18 @@
+.ui-match + .ui-match { border-top: 1px solid var(--ui-border); }
+.ui-match__summary { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem var(--ui-space); padding: 0.85rem 1.25rem; cursor: pointer; }
+.ui-match__rank { min-width: 1.5rem; color: var(--ui-muted); font-variant-numeric: tabular-nums; }
+.ui-match__name { font-weight: 600; overflow-wrap: anywhere; }
+.ui-match__combined { color: var(--ui-muted); }
+.ui-match__score { white-space: nowrap; color: var(--ui-muted); font-variant-numeric: tabular-nums; }
+.ui-match__score strong { color: var(--ui-text); font-size: 1.25rem; }
+.ui-match__chips { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.35rem; margin-left: auto; }
+.ui-match__body { padding: 0 1.25rem 1rem 3.75rem; }
+.ui-match__heading { margin: 0.75rem 0 0.25rem; font-size: 0.9375rem; font-weight: 600; }
+.ui-match__cv { border: 1px solid var(--ui-border); border-radius: var(--ui-radius-small); margin-top: 0.5rem; }
+.ui-match__cv .ui-match__body { padding-left: 1.25rem; }
+.ui-match__criteria { margin: 0; padding: 0; list-style: none; }
+.ui-match__criteria li { padding: 0.45rem 0; }
+.ui-match__criterion { display: flex; justify-content: space-between; gap: 0.75rem; font-weight: 500; }
+.ui-match__criterion small { color: var(--ui-muted); font-weight: 400; }
+.ui-match__quote { margin: 0.35rem 0 0; padding-left: 0.75rem; border-left: 2px solid var(--ui-border); color: var(--ui-muted); font-size: 0.8125rem; overflow-wrap: anywhere; }
+.ui-match__actions { display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 0.5rem; }

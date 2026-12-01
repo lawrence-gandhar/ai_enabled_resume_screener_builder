@@ -45,7 +45,7 @@ class Services:
     rate: RateJob
 
     async def run_job(self, kind: str, item_id: str) -> None:
-        jobs = {"ingest": self.ingest.run, "match": self.matches.run, "cv": self.cvs.run, "rate": self.rate.run}
+        jobs = {"ingest": self.ingest.run, "rate": self.rate.run, "cv": self.cvs.run}
         await jobs[kind](item_id)
 
 
@@ -78,7 +78,7 @@ def build_services(
         people=PeopleService(people, resumes, audit),
         resumes=resumes,
         requirements=requirements,
-        matches=MatchService(repository, requirements, embedder, vectors, judge, queue, audit, settings),
+        matches=MatchService(repository, store, ratings, requirements),
         cvs=CVService(repository, resumes, requirements, model, PdfRenderer(), queue, audit, settings),
         ingest=IngestJob(repository, files, embedder, Extractor(model, settings.text_limit), vectors, settings,
                          PersonResolver(people), profiles),

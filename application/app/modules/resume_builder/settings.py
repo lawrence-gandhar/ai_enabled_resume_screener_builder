@@ -11,7 +11,6 @@ class ResumeBuilderSettings(ServiceSettings):
     ollama_embed_model: str = "nomic-embed-text"
     ollama_timeout: int = Field(600, ge=5, le=3600)
     ollama_context_size: int = Field(8192, ge=2048, le=131072)
-    shortlist_size: int = Field(10, ge=1, le=100)
     max_upload_mb: int = Field(10, ge=1, le=50)
     max_pages: int = Field(20, ge=1, le=200)
     files_dir: str = "/data/resumes"

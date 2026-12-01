@@ -1,36 +1,33 @@
 {% from "card/card.html" import card %}
 {% from "empty_state/empty_state.html" import empty_state %}
-{% from "job_progress/job_progress.html" import job_progress %}
-{% from "score_card/score_card.html" import score_card, score_grid %}
-{% from "toast/toast.html" import toast %}
-{% macro person_name(c) %}{% if c.person_id %}<a href="/people/{{ c.person_id }}">{{ c.name }}</a>{% else %}{{ c.name }}{% endif %}{% endmacro %}
-<div id="results-region"{% if polling %} hx-get="/requirements/{{ requirement_id }}/results" hx-trigger="every 3s" hx-swap="outerHTML"{% endif %}>
-{% if not run %}
-  {% call card() %}{{ empty_state("No matches yet", "la-search", "Choose Find matches to score the uploaded resumes against this requirement.") }}{% endcall %}
-{% elif polling %}
-  {{ job_progress("Reading resumes and checking each requirement. This can take several minutes." if run.status == "processing" else "Waiting for the worker.", run.done, run.total) }}
-{% elif run.status == "failed" %}
-  <div class="alert alert-danger" role="alert">{{ failure }}</div>
-{% else %}
-  <p class="text-secondary">Matched {{ started }}. {{ run.ranked | length }} assessed.</p>
-  {% call score_grid() %}
-    {% for candidate in run.top %}
-      {% set profile = "/people/" ~ candidate.person_id if candidate.person_id else "" %}
-      {% call score_card(loop.index, candidate.name, candidate.score, candidate.verdicts, profile) %}
-        {% if profile %}<a class="btn btn-light ui-button" href="{{ profile }}"><i class="las la-user"></i>View profile</a>{% endif %}
-        {% if candidate.resume_id in cvs %}<a class="btn btn-light ui-button" href="/cv/{{ cvs[candidate.resume_id] }}"><i class="las la-eye"></i>View CV</a>{% endif %}
-        <button type="button" class="btn btn-primary ui-button" hx-post="/requirements/{{ requirement_id }}/cv/{{ candidate.resume_id }}" hx-disabled-elt="this"><i class="las la-file-signature"></i>Create CV</button>
-      {% endcall %}
-    {% endfor %}
-  {% endcall %}
-  {% if run.ranked | length > run.top | length or run.not_assessed %}
-  {% call card("All candidates") %}
-  <ol class="list-group list-group-flush">
-    {% for c in run.ranked %}<li class="list-group-item d-flex justify-content-between"><span>{{ person_name(c) }}</span><span>{{ c.score ~ " / 10" if c.score is not none else "Could not be assessed" }}</span></li>{% endfor %}
-    {% for c in run.not_assessed %}<li class="list-group-item d-flex justify-content-between text-secondary"><span>{{ person_name(c) }}</span><span>Not assessed</span></li>{% endfor %}
-  </ol>
-  {% endcall %}
+{% from "match_row/match_row.html" import match_row %}
+{% macro candidates(title, found, hint) %}
+{% call card(title ~ " (" ~ found | length ~ ")") %}
+  {% for candidate in found %}
+    {% call(cv) match_row(candidate, loop.index) %}
+      <a class="btn btn-light ui-button" href="/people/{{ candidate.person_id }}/files/{{ cv.resume_id }}"><i class="las la-download"></i>Download</a>
+      {% if cv.resume_id in cvs %}<a class="btn btn-light ui-button" href="/cv/{{ cvs[cv.resume_id] }}"><i class="las la-eye"></i>View CV</a>{% endif %}
+      <button type="button" class="btn btn-primary ui-button" hx-post="/requirements/{{ requirement_id }}/cv/{{ cv.resume_id }}" hx-disabled-elt="this"><i class="las la-file-signature"></i>Create CV</button>
+    {% endcall %}
+  {% else %}
+    <p class="text-secondary px-3 py-3 mb-0">{{ hint }}</p>
+  {% endfor %}
+{% endcall %}
+{% endmacro %}
+<div id="results-region"{% if view.polling %} hx-get="/requirements/{{ requirement_id }}/results" hx-trigger="every 5s" hx-swap="outerHTML"{% endif %}>
+  {% if view.polling %}<div class="alert alert-info" role="status">Rating CVs. Scores fill in as each one finishes.</div>{% endif %}
+  {% if view.failure %}<div class="alert alert-danger" role="alert">{{ view.failure }}</div>{% endif %}
+  {% if view.unrated %}
+  <div class="alert alert-warning d-flex justify-content-between align-items-center" role="status">
+    <span>Some CVs are not fully rated.</span>
+    <button type="button" class="btn btn-primary ui-button" hx-post="/requirements/{{ requirement_id }}/rate" hx-target="#results-region" hx-swap="outerHTML" hx-disabled-elt="this"><i class="las la-play"></i>Rate now</button>
+  </div>
   {% endif %}
-{% endif %}
+  {% if not view.meets and not view.below %}
+    {% call card() %}{{ empty_state("No one rated yet", "la-search", "CVs uploaded on People are rated automatically.") }}{% endcall %}
+  {% else %}
+    <p class="text-secondary">Pass score {{ view.pass_score }} / 10, on the combined score.</p>
+    {{ candidates("Meets requirement", view.meets, "No one reaches the pass score yet.") }}
+    {{ candidates("Below pass score", view.below, "No one is below the pass score.") }}
+  {% endif %}
 </div>
-{% if error %}<div hx-swap-oob="beforeend:#toasts">{{ toast(error, "danger") }}</div>{% endif %}

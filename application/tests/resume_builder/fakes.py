@@ -76,11 +76,6 @@ def blank_pdf(pages: int = 1) -> bytes:
     return out.getvalue()
 
 
-def _cosine(a, b) -> float:
-    dot = sum(x * y for x, y in zip(a, b))
-    return dot / ((sum(x * x for x in a) ** 0.5) * (sum(y * y for y in b) ** 0.5))
-
-
 class MemoryVectorStore:
     """The pgvector store's behaviour, without a database."""
 
@@ -89,14 +84,6 @@ class MemoryVectorStore:
 
     async def replace(self, resume_id, model, chunks, vectors):
         self.rows[resume_id] = (model, list(zip(chunks, vectors)))
-
-    async def similarities(self, model, query):
-        return {rid: max(_cosine(v, query) for _, v in rows) for rid, (m, rows) in self.rows.items() if m == model}
-
-    async def closest(self, resume_id, model, queries, limit):
-        rows = self.rows.get(resume_id, (model, []))[1]
-        ranked = sorted(range(len(rows)), key=lambda i: -max(_cosine(rows[i][1], q) for q in queries))[:limit]
-        return [rows[i][0] for i in sorted(ranked)]
 
     async def delete(self, resume_id):
         self.rows.pop(resume_id, None)

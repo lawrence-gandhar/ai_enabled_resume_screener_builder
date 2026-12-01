@@ -6,7 +6,7 @@ from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.modules.resume_builder.matching.models import CriterionAnswer, Rating, RatingState
-from app.modules.resume_builder.models import MatchResult, MatchRun, Requirement, Resume, ResumeChunk, TailoredCV, now
+from app.modules.resume_builder.models import Requirement, Resume, ResumeChunk, TailoredCV, now
 from app.modules.resume_builder.people.kinds import KINDS
 
 Row = TypeVar("Row")
@@ -45,7 +45,7 @@ class Repository:
 
     async def delete_resume(self, resume_id: str) -> None:
         async with self._sessions.begin() as session:
-            for model in (MatchResult, TailoredCV, ResumeChunk, CriterionAnswer, Rating):
+            for model in (TailoredCV, ResumeChunk, CriterionAnswer, Rating):
                 await session.execute(delete(model).where(model.resume_id == resume_id))
             await session.execute(delete(RatingState).where(RatingState.id == resume_id))
             for kind in KINDS.values():
@@ -54,9 +54,7 @@ class Repository:
             await session.execute(delete(Resume).where(Resume.id == resume_id))
 
     async def delete_requirement(self, requirement_id: str) -> None:
-        runs = select(MatchRun.id).where(MatchRun.requirement_id == requirement_id)
         async with self._sessions.begin() as session:
-            await session.execute(delete(MatchResult).where(MatchResult.run_id.in_(runs)))
-            for model in (MatchRun, TailoredCV, Rating):
+            for model in (TailoredCV, Rating):
                 await session.execute(delete(model).where(model.requirement_id == requirement_id))
             await session.execute(delete(Requirement).where(Requirement.id == requirement_id))

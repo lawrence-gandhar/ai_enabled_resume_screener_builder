@@ -132,6 +132,9 @@ class RatingService:
         await self.enqueue(resume_ids)
 
     async def rate_now(self, actor: str) -> int:
+        # Rows can be missing although every answer is stored, as straight after the upgrade.
+        for requirement in await self._repository.find(Requirement):
+            await self.refresh_requirement(requirement.id)
         ready = await self._repository.find(Resume, Resume.status == "ready", order=Resume.created_at)
         queued = await self.enqueue([r.id for r in ready if r.is_read])
         await self._audit.record(actor, "match.start", "All CVs", "success", {"cvs": queued})
