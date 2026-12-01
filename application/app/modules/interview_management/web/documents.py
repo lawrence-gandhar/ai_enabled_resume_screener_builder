@@ -3,18 +3,19 @@
 from ai_kit.errors import Rejected
 from ai_kit.files import MAX_FILES
 from ai_kit.jobs import is_busy
-from litestar import Controller, Request, get, post
+from litestar import Controller, Request, Response, get, post
 from litestar.datastructures import UploadFile
 from litestar.params import Parameter
 from litestar.response import Template
 from service_kit.auth.guards import require
 from service_kit.paging import link, paged
-from service_kit.web import actor, app_page, page
+from service_kit.web import actor, app_page, page, redirect
 
 from app.modules.interview_management.errors import message
 from app.modules.interview_management.permissions import Permission
 from app.modules.interview_management.presenters import documents as presenter
-from app.modules.interview_management.web import services
+from app.modules.interview_management.presenters import requirements as requirement_presenter
+from app.modules.interview_management.web import NOTICES, services
 
 PATH = "/interview/documents"
 
@@ -31,9 +32,10 @@ async def _context(request: Request, query: str = "", number: int = 1) -> dict:
                          link(PATH, q=query))
     pending = presenter.pending_list(documents, found.needs_vectors)
     back = {"q": query, "page": str(pages.current)}
+    links = await services(request).links.by_document()
     return {
         "pending": pending if pending.rows else None,
-        "table_data": presenter.documents_table(shown, found.needs_vectors, back),
+        "table_data": presenter.documents_table(shown, found.needs_vectors, links, back),
         "pages": pages, "total": len(documents), "query": query,
         "refresh": link(f"{PATH}/table", q=query, page=pages.current),
         "polling": any(is_busy(d) for d in documents),
@@ -52,8 +54,9 @@ class DocumentController(Controller):
 
     @get()
     async def index(self, request: Request, q: str = "",
-                    number: int = Parameter(query="page", default=1)) -> Template:
+                    number: int = Parameter(query="page", default=1), notice: str = "") -> Template:
         return app_page(request, "interview_documents.html", PATH, title="Documents", messages=(),
+                        notice=NOTICES.get(notice),
                         max_mb=request.app.state.settings.max_upload_mb, **await _context(request, q, number))
 
     @get("/table")
@@ -103,3 +106,26 @@ class DocumentController(Controller):
         number = str(form.get("page", "1"))
         return await _region(request, [(f"{document.filename} deleted.", "success")], str(form.get("q", "")),
                              int(number) if number.isdigit() else 1)
+
+    @get("/{document_id:str}/requirements")
+    async def choose(self, request: Request, document_id: str, q: str = "",
+                     number: int = Parameter(query="page", default=1)) -> Template:
+        found = services(request)
+        document = await found.documents.get(document_id)
+        wanted = q.strip().casefold()
+        everything = await found.links.requirements()
+        base = f"{PATH}/{document_id}/requirements"
+        shown, pages = paged([r for r in everything if wanted in r.title.casefold()], number, link(base, q=q))
+        linked = {r.id for r in (await found.links.by_document()).get(document_id, [])}
+        empty = "No requirements match your search." if everything else "No requirements yet. Add one on Requirements."
+        return app_page(request, "interview_choose.html", PATH, title="Choose requirements",
+                        summary=document.filename, back=PATH, back_label="All documents", search_action=base,
+                        search_hint="Search by title", card_title="Requirements", query=q, pages=pages,
+                        chooser=requirement_presenter.choose_requirements(document_id, shown, linked, empty))
+
+    @post("/{document_id:str}/requirements", status_code=200)
+    async def save_requirements(self, request: Request, document_id: str) -> Response:
+        form = await request.form()
+        await services(request).links.set_for_document(
+            actor(request), document_id, form.getall("shown", []), form.getall("ids", []))
+        return redirect(f"{PATH}?notice=linked")

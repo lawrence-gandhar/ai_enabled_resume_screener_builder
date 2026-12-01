@@ -1,0 +1,12 @@
+{% extends "layout/layout.html" %}
+{% from "page_header/page_header.html" import page_header %}
+{% from "card/card.html" import card %}
+{% from "search/search.html" import search %}
+{% from "table/table.html" import table %}
+{% from "pagination/pagination.html" import pagination %}
+{% block content %}
+{% call page_header("Interviews", "Choose the documents each requirement's interview questions will come from.") %}
+  {% if total %}{{ search("/interview/requirements", query, "Search by title", "Search requirements") }}{% endif %}
+{% endcall %}
+{% call card() %}{{ table(table_data) }}{{ pagination(pages) }}{% endcall %}
+{% endblock %}

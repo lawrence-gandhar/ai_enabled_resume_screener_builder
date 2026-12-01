@@ -3,8 +3,9 @@
 from collections.abc import Callable
 
 from service_kit.web import when
-from ui_kit import Action, Actions, Badge, Column, PickList, PickRow, Stacked, Table
+from ui_kit import Action, Actions, Badge, Badges, Column, PickList, PickRow, Stacked, Table
 
+from app.module import RequirementInfo
 from app.modules.interview_management.errors import message
 from app.modules.interview_management.models import Document
 
@@ -35,14 +36,18 @@ def pending_list(documents: list[Document], needs_vectors: Callable[[Document], 
 
 
 def documents_table(documents: list[Document], needs_vectors: Callable[[Document], bool],
-                    back: dict[str, str], empty: str = "No documents match your search.") -> Table:
+                    links: dict[str, list[RequirementInfo]], back: dict[str, str],
+                    empty: str = "No documents match your search.") -> Table:
     rows = [{
         "file": Stacked(d.filename, _reason(d)),
+        "requirements": Badges([Badge(r.title) for r in links.get(d.id, [])], "None"),
         "status": status(d, needs_vectors(d)),
         "added": when(d.created_at),
-        "actions": Actions([Action(
-            "Delete document", "la-trash", post=f"/interview/documents/{d.id}/delete", target=REGION, values=back,
-            confirm=f"Delete {d.filename}? Its links to requirements are removed too.")]),
+        "actions": Actions([
+            Action("Choose requirements", "la-tasks", href=f"/interview/documents/{d.id}/requirements"),
+            Action("Delete document", "la-trash", post=f"/interview/documents/{d.id}/delete", target=REGION,
+                   values=back, confirm=f"Delete {d.filename}? Its links to requirements are removed too.")]),
     } for d in documents]
-    columns = [Column("file", "File"), Column("status", "Status"), Column("added", "Uploaded"), Column("actions", "")]
+    columns = [Column("file", "File"), Column("requirements", "Requirements"), Column("status", "Status"),
+               Column("added", "Uploaded"), Column("actions", "")]
     return Table("documents-table", columns, rows, empty)

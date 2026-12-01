@@ -3,13 +3,14 @@
 {% macro pick_list(data) %}
 <form class="ui-pick" id="{{ data.id }}" hx-post="{{ data.action }}" hx-sync="this:drop"
   {% if data.target %}hx-target="{{ data.target }}" hx-swap="outerHTML"{% else %}hx-swap="none"{% endif %}>
+  {% for name, value in data.hidden %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
   {% if data.rows %}
   <label class="ui-pick__all"><input type="checkbox" class="form-check-input" data-pick-all> Select all</label>
   <ul class="ui-pick__rows">
     {% for row in data.rows %}
     <li class="ui-pick__row">
       <label class="ui-pick__label">
-        <input type="checkbox" class="form-check-input" name="ids" value="{{ row.value }}">
+        <input type="checkbox" class="form-check-input" name="ids" value="{{ row.value }}"{% if row.checked %} checked{% endif %}>
         <span class="ui-pick__main">
           <span class="ui-pick__title">{{ row.title }}</span>
           {% if row.detail %}<span class="ui-pick__detail">{{ row.detail }}</span>{% endif %}

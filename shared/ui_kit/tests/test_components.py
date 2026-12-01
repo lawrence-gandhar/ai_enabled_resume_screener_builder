@@ -168,3 +168,12 @@ def test_match_row_shows_every_verdict_and_cv():
                  "✓", "Met", "~", "Partial", "✗", "Not met", "?", "Not checked", "do r1", "/people/p1", "&lt;i&gt;A"):
         assert text in html
     assert "match_row/match_row.js" in " ".join(component_scripts())
+
+
+def test_pick_list_rows_can_start_ticked_and_carry_hidden_values():
+    data = PickList("p", "/go", [PickRow("a", "One", checked=True), PickRow("b", "Two")], "Save",
+                    hidden=[("shown", "a"), ("shown", "<b>")])
+    html = render(use("pick_list") + "{{ pick_list(d) }}", d=data)
+    assert re.search(r'name="ids" value="a"\s+checked', html)
+    assert not re.search(r'name="ids" value="b"\s+checked', html)
+    assert '<input type="hidden" name="shown" value="a">' in html and 'value="&lt;b&gt;"' in html

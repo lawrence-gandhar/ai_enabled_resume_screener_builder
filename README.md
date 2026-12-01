@@ -6,7 +6,7 @@ One web application, running in Docker, made of modules:
 |---|---|
 | Data Management | Stores PostgreSQL connections, with encrypted passwords |
 | Resume Builder | Analyzes PDF CVs, rates the CVs you choose against requirements and generates tailored CVs |
-| Interview Management | Stores PDF documents and prepares them for writing interview questions |
+| Interview Management | Stores PDF documents, links them to requirements and prepares them for writing interview questions |
 
 The modules share one sign-in, menu, dashboard and audit log. In Data Management, choosing tables,
 building queries and pipelines are not built yet. In Resume Builder, editing a CV or a profile by
@@ -119,7 +119,11 @@ documents they will be written from.
 1. **Upload** PDFs on **Documents**. Uploading only stores them.
 2. **Vectorize** them: tick files and press **Vectorize selected**, or press **Vectorize all**. Each
    document shows **Not vectorized**, **Queued**, **Processing**, **Ready** or **Failed** with the reason.
-3. After changing `OLLAMA_EMBED_MODEL`, vectorize the documents again; they show **Not vectorized**.
+3. **Link** documents to requirements, one document to several requirements or several documents to
+   one. Press **Choose requirements** beside a document, or open **Interviews** and **Choose
+   documents** beside a requirement. Tick, then **Save links**. A search or another page keeps the
+   links it does not show. Requirements are added on **Requirements**.
+4. After changing `OLLAMA_EMBED_MODEL`, vectorize the documents again; they show **Not vectorized**.
 
 - It needs the embedding model on your [Ollama server](#connect-ollama).
 - Text PDFs only, with the same size, page and upload limits as CVs. An identical file is rejected.

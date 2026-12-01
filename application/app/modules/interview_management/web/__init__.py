@@ -4,6 +4,8 @@ from litestar import Request
 
 from app.modules.interview_management.container import Services
 
+NOTICES = {"linked": "Links saved."}
+
 
 def services(request: Request) -> Services:
     return request.app.state.interviews

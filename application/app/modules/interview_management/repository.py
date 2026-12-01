@@ -12,3 +12,12 @@ class Repository(SharedRepository):
             for model in (DocumentRequirement, DocumentChunk):
                 await session.execute(delete(model).where(model.document_id == document_id))
             await session.execute(delete(Document).where(Document.id == document_id))
+
+    async def change_links(self, added: set[tuple[str, str]], removed: set[tuple[str, str]]) -> None:
+        """Pairs of document ID and requirement ID, changed together."""
+        async with self._sessions.begin() as session:
+            for document_id, requirement_id in removed:
+                await session.execute(delete(DocumentRequirement).where(
+                    DocumentRequirement.document_id == document_id,
+                    DocumentRequirement.requirement_id == requirement_id))
+            session.add_all(DocumentRequirement(document_id=d, requirement_id=r) for d, r in added)

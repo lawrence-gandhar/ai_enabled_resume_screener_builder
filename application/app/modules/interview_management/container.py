@@ -11,6 +11,8 @@ from ai_kit.vectors import SqlVectorStore, VectorStore
 from service_kit.audit.service import AuditService
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.module import RequirementDirectory
+from app.modules.interview_management.documents.links import LinkService
 from app.modules.interview_management.documents.service import DocumentService
 from app.modules.interview_management.documents.vectorize import VectorizeJob
 from app.modules.interview_management.models import DocumentChunk
@@ -22,6 +24,7 @@ from app.modules.interview_management.settings import InterviewSettings
 class Services:
     documents: DocumentService
     vectorize: VectorizeJob
+    links: LinkService
     repository: Repository
     audit: AuditService
 
@@ -38,6 +41,7 @@ def build_services(
     sessions: async_sessionmaker[AsyncSession],
     audit: AuditService,
     *,
+    requirements: RequirementDirectory,
     queue: JobQueue,
     embedder: Embedder | None = None,
     vectors: VectorStore | None = None,
@@ -48,6 +52,7 @@ def build_services(
     return Services(
         documents=DocumentService(repository, files, queue, audit, settings, vectors, embedder),
         vectorize=VectorizeJob(repository, files, embedder, vectors, settings),
+        links=LinkService(repository, requirements, audit),
         repository=repository,
         audit=audit,
     )

@@ -132,3 +132,80 @@ def test_the_dashboard_counts_documents(client):
     page = client.get("/").text
     for shown in ("Interview Management", "Documents", "Vectorized", "Failed documents"):
         assert shown in page
+
+
+REQUIREMENTS = "/interview/requirements"
+
+
+def requirement(client, title="Python developer"):
+    post(client, "/requirements", {"title": title, "must_have": "Python"})
+    with client.portal() as portal:
+        listed = portal.call(client.app.state.resume_builder.requirements.list)
+    return next(r.id for r in listed if r.title == title)
+
+
+def one_document(client, name="guide.pdf", text=TEXT):
+    upload(client, (name, pdf(text)))
+    return next(d.id for d in documents(client) if d.filename == name)
+
+
+def test_a_requirement_is_ticked_on_a_document_and_unticked_on_the_requirement(client):
+    role, document = requirement(client), one_document(client)
+    page = client.get(f"{BASE}/{document}/requirements").text
+    assert "Python developer" in page and f'name="shown" value="{role}"' in page and "checked" not in page
+    saved = post(client, f"{BASE}/{document}/requirements", {"shown": role, "ids": role})
+    assert saved.headers["HX-Redirect"] == f"{BASE}?notice=linked"
+    listed = client.get(f"{BASE}?notice=linked").text
+    assert "Links saved." in listed and "Python developer" in listed
+    page = client.get(f"{REQUIREMENTS}/{role}").text
+    assert "guide.pdf" in page and "checked" in page
+    saved = post(client, f"{REQUIREMENTS}/{role}/documents", {"shown": document})
+    assert saved.headers["HX-Redirect"] == f"{REQUIREMENTS}/{role}?notice=linked"
+    assert "Python developer" not in client.get(BASE).text
+
+
+def test_the_interviews_list_counts_linked_and_ready_documents(client, world):
+    role = requirement(client)
+    first, second = one_document(client), one_document(client, "more.pdf", "More " + TEXT)
+    post(client, f"{BASE}/vectorize", {"ids": first})
+    work(client, world)
+    post(client, f"{REQUIREMENTS}/{role}/documents",
+         {"shown": [first, second], "ids": [first, second]})
+    page = client.get(REQUIREMENTS).text
+    cells = page.split("Python developer")[1].split("</tr>")[0]
+    assert "<td>2</td>" in cells and "<td>1</td>" in cells
+
+
+def test_search_on_a_choosing_page_keeps_other_links(client):
+    first, second = requirement(client, "Python developer"), requirement(client, "Data analyst")
+    document = one_document(client)
+    post(client, f"{BASE}/{document}/requirements", {"shown": [first, second], "ids": [first, second]})
+    page = client.get(f"{BASE}/{document}/requirements?q=data").text
+    assert "Data analyst" in page and "Python developer" not in page
+    post(client, f"{BASE}/{document}/requirements", {"shown": second})
+    listed = client.get(BASE).text
+    assert "Python developer" in listed and "Data analyst" not in listed
+
+
+def test_a_deleted_requirement_leaves_the_pages_working(client):
+    role, document = requirement(client), one_document(client)
+    post(client, f"{BASE}/{document}/requirements", {"shown": role, "ids": role})
+    post(client, f"/requirements/{role}/delete")
+    for path in (BASE, REQUIREMENTS, f"{BASE}/{document}/requirements"):
+        page = client.get(path)
+        assert page.status_code == 200 and "Python developer" not in page.text
+    assert client.get(f"{REQUIREMENTS}/{role}").status_code == 404
+
+
+def test_empty_choosing_pages_say_what_to_do(client):
+    document = one_document(client)
+    assert "Add one on Requirements." in client.get(f"{BASE}/{document}/requirements").text
+    role = requirement(client)
+    post(client, f"{BASE}/{document}/delete")
+    assert "Upload them on Documents." in client.get(f"{REQUIREMENTS}/{role}").text
+
+
+@pytest.mark.parametrize("path", [REQUIREMENTS, f"{REQUIREMENTS}/x", f"{BASE}/x/requirements"])
+def test_linking_pages_need_a_login(client, path):
+    client.cookies.clear()
+    assert client.get(path, follow_redirects=False).status_code == 303

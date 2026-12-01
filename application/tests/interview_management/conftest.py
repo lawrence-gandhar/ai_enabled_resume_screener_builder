@@ -8,14 +8,24 @@ from app.modules.interview_management.container import build_services
 from tests.resume_builder.fakes import FakeEmbedder, MemoryVectorStore, RecordingQueue
 
 
+class NoRequirements:
+    """For tests of documents alone."""
+
+    async def list(self):
+        return []
+
+    async def find(self, requirement_id):
+        return None
+
+
 class World:
     def __init__(self, settings_values):
         self.settings = load_settings(**settings_values)
         self.embedder, self.queue, self.vectors = FakeEmbedder(), RecordingQueue(), MemoryVectorStore()
 
     def services(self, sessions, audit):
-        return build_services(self.settings, sessions, audit, queue=self.queue, embedder=self.embedder,
-                              vectors=self.vectors)
+        return build_services(self.settings, sessions, audit, requirements=NoRequirements(), queue=self.queue,
+                              embedder=self.embedder, vectors=self.vectors)
 
 
 @pytest.fixture

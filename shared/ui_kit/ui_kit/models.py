@@ -117,6 +117,7 @@ class PickRow:
     detail: str = ""
     badges: Sequence[Badge] = ()
     actions: Actions | None = None
+    checked: bool = False  # ticked when the page opens
 
 
 @dataclass(frozen=True)
@@ -130,6 +131,7 @@ class PickList:
     empty: str = ""
     all_button: str = ""
     target: str = ""  # page region the reply replaces; none when the reply redirects
+    hidden: Sequence[tuple[str, str]] = ()  # names and values posted along with the ticks
 
 
 @dataclass(frozen=True)

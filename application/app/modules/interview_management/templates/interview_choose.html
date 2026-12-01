@@ -1,0 +1,13 @@
+{% extends "layout/layout.html" %}
+{% from "page_header/page_header.html" import page_header %}
+{% from "card/card.html" import card %}
+{% from "search/search.html" import search %}
+{% from "pick_list/pick_list.html" import pick_list %}
+{% from "pagination/pagination.html" import pagination %}
+{% block content %}
+{% call page_header(title, summary) %}
+  {{ search(search_action, query, search_hint, search_hint) }}
+  <a class="btn btn-light ui-button" href="{{ back }}"><i class="las la-arrow-left"></i>{{ back_label }}</a>
+{% endcall %}
+{% call card(card_title) %}{{ pick_list(chooser) }}{{ pagination(pages) }}{% endcall %}
+{% endblock %}
