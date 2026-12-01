@@ -201,3 +201,4 @@ docker stop rs-throwaway
 | `shared/ai_kit/` | Model client, PDF reading, text vectors, file storage and background jobs |
 | `docs/` | [Architecture](docs/architecture.md), and each module's design and plans |
 | `system_designs/` | System and data flow diagrams |
+| `.claude/skills/git-workflow/` | Rules for commits, commit messages, branches and merges |
