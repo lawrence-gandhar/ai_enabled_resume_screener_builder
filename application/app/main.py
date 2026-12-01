@@ -12,7 +12,7 @@ from service_kit.logs import configure_logging
 from app.celery_app import create_celery_app
 from app.config import Settings, load_settings
 from app.dashboard import dashboard
-from app.installed import build_modules
+from app.installed import build_modules, job_handlers
 from app.modules.data_management.connections.adapters.base import DatabaseAdapter
 from app.modules.data_management.connections.target import Resolver, system_resolver
 from app.modules.resume_builder.resumes.vectors import VectorStore
@@ -40,6 +40,7 @@ def create_app(
     installed = build_modules(
         settings, resources, queue=queue or CeleryQueue(create_celery_app(settings)), adapters=adapters,
         resolve=resolve, embedder=embedder, model=model, vectors=vectors, model_status=model_status)
+    job_handlers(installed)  # a job kind claimed twice stops start-up
     state: dict = {"modules": installed, "settings": settings}
     for module in installed:
         state |= module.state
