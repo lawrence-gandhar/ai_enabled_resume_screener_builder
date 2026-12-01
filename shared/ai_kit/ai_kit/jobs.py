@@ -8,7 +8,6 @@ from typing import Protocol
 from ai_kit.errors import Rejected
 from ai_kit.llm.base import ModelError
 
-
 TASK_NAME = "jobs.run"
 ACTIVE = ("queued", "processing")
 # A job untouched this long is presumed lost and may be started again.

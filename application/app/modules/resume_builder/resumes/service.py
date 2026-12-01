@@ -6,12 +6,12 @@ import hashlib
 
 from ai_kit.errors import Rejected
 from ai_kit.files import FileStore, clean_filename
+from ai_kit.jobs import JobQueue, is_busy, submit
 from service_kit.audit.service import AuditService
 from service_kit.errors import AppError, ErrorCode
 from sqlalchemy.exc import IntegrityError
 
 from app.modules.resume_builder.settings import ResumeBuilderSettings as Settings
-from app.modules.resume_builder.jobs import JobQueue, is_busy, submit
 from app.modules.resume_builder.models import Resume, new_id
 from app.modules.resume_builder.people.profile import ProfileBuilder
 from app.modules.resume_builder.repository import Repository

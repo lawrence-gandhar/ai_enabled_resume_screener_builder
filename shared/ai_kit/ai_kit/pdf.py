@@ -4,7 +4,6 @@ import logging
 from ai_kit.errors import Rejected
 from pypdf import PdfReader
 
-
 MIN_CHARACTERS = 20
 logger = logging.getLogger(__name__)
 

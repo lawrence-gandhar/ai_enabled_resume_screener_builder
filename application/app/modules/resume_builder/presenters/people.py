@@ -1,10 +1,10 @@
 """People, their profiles and their files as data for the shared components."""
 
+from ai_kit.jobs import is_busy
 from service_kit.web import when
 from ui_kit import Action, Actions, Badge, Badges, Column, PickList, PickRow, Stacked, Table
 
 from app.modules.resume_builder.errors import message
-from app.modules.resume_builder.jobs import is_busy
 from app.modules.resume_builder.models import Resume
 from app.modules.resume_builder.people.kinds import KINDS
 from app.modules.resume_builder.people.models import Person

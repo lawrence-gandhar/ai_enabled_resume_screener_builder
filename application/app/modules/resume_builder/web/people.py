@@ -3,6 +3,7 @@
 from urllib.parse import quote
 
 from ai_kit.errors import Rejected
+from ai_kit.jobs import is_busy
 from litestar import Controller, Request, Response, get, post
 from litestar.datastructures import UploadFile
 from litestar.params import Parameter
@@ -12,7 +13,6 @@ from service_kit.errors import AppError, ErrorCode
 from service_kit.web import app_page, page
 
 from app.modules.resume_builder.errors import message
-from app.modules.resume_builder.jobs import is_busy
 from app.modules.resume_builder.models import Resume
 from app.modules.resume_builder.paging import link, paged
 from app.modules.resume_builder.people.models import Person

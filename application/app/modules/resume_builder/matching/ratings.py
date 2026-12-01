@@ -4,9 +4,9 @@ import logging
 from collections.abc import Mapping
 from dataclasses import dataclass
 
+from ai_kit.jobs import JobQueue, is_busy
 from service_kit.audit.service import AuditService
 
-from app.modules.resume_builder.jobs import JobQueue, is_busy
 from app.modules.resume_builder.matching.criteria import criteria_of
 from app.modules.resume_builder.matching.database import combine, cv_verdicts
 from app.modules.resume_builder.matching.models import Rating

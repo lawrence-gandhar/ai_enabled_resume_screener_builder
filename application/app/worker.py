@@ -2,12 +2,12 @@
 
 import asyncio
 
+from ai_kit.jobs import TASK_NAME, CeleryQueue
 from service_kit.app import build_resources
 
 from app.celery_app import create_celery_app
 from app.config import load_settings
 from app.modules.resume_builder.container import build_services
-from app.modules.resume_builder.jobs import TASK_NAME, CeleryQueue
 
 settings = load_settings()
 celery_app = create_celery_app(settings)

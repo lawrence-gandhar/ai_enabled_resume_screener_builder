@@ -5,11 +5,11 @@ import asyncio
 from ai_kit.chunking import split
 from ai_kit.errors import Rejected
 from ai_kit.files import FileStore
+from ai_kit.jobs import guarded
 from ai_kit.llm.base import Embedder
 from ai_kit.pdf import extract_text
 
 from app.modules.resume_builder.settings import ResumeBuilderSettings as Settings
-from app.modules.resume_builder.jobs import guarded
 from app.modules.resume_builder.models import Resume
 from app.modules.resume_builder.people.extractor import Extractor
 from app.modules.resume_builder.people.profile import ProfileBuilder

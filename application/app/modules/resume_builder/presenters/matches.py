@@ -1,9 +1,9 @@
 """Ratings as data for the shared components."""
 
+from ai_kit.jobs import is_busy
 from ui_kit import Action, Actions, Badge, Badges, Column, PickList, PickRow, Stacked, Table
 
 from app.modules.resume_builder.errors import message
-from app.modules.resume_builder.jobs import is_busy
 from app.modules.resume_builder.matching.models import Rating, RatingState
 from app.modules.resume_builder.matching.service import Fit, Fits, Unfinished
 from app.modules.resume_builder.matching.suggestions import Suggestion

@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 
 from ai_kit.files import FileStore
+from ai_kit.jobs import JobQueue
 from ai_kit.llm.base import Embedder, LanguageModel
 from ai_kit.llm.ollama import ollama_client
 from service_kit.audit.service import AuditService
@@ -11,7 +12,6 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.modules.resume_builder.settings import ResumeBuilderSettings as Settings
 from app.modules.resume_builder.cv.render import PdfRenderer
 from app.modules.resume_builder.cv.service import CVService
-from app.modules.resume_builder.jobs import JobQueue
 from app.modules.resume_builder.matching.judge import Judge
 from app.modules.resume_builder.matching.rate_job import RateJob
 from app.modules.resume_builder.matching.ratings import RatingService
