@@ -2,8 +2,9 @@
 
 import re
 
+from ai_kit.quotes import normalise, quote_found
+
 from app.modules.resume_builder.cv.schema import CVContent, Education, Experience
-from app.modules.resume_builder.matching.evidence import normalise, quote_found
 
 # Share of a highlight's longer words that must appear in the source. Rephrasing is allowed.
 MIN_OVERLAP = 0.7

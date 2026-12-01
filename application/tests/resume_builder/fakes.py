@@ -1,11 +1,12 @@
 """Stand-ins for the model server and job queue, plus real PDF builders."""
 
 import io
+from math import hypot, sumprod
 
 from ai_kit.llm.base import ModelError
-import weasyprint
+from ai_kit.vectors import Piece
 from pypdf import PdfWriter
-
+import weasyprint
 
 # One dimension per topic, so similarity is predictable.
 TOPICS = ("python", "java", "sql", "docker", "nursing", "sales")
@@ -90,3 +91,14 @@ class MemoryVectorStore:
 
     def count(self, resume_id) -> int:
         return len(self.rows.get(resume_id, ("", []))[1])
+
+    async def search(self, owner_ids, model, vector, limit):
+        found = [(_distance(vector, other), owner_id, position, content)
+                 for owner_id in owner_ids if self.rows.get(owner_id, ("", []))[0] == model
+                 for position, (content, other) in enumerate(self.rows[owner_id][1])]
+        return [Piece(owner_id, content) for _, owner_id, _, content in sorted(found)[:limit]]
+
+
+def _distance(one: list[float], two: list[float]) -> float:
+    lengths = hypot(*one) * hypot(*two)
+    return 1 - (sumprod(one, two) / lengths if lengths else 0)
