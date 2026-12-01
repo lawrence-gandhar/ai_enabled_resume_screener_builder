@@ -197,7 +197,7 @@ docker stop rs-throwaway
 | `application/app/` | Sign-in wiring, menu, dashboard and worker |
 | `application/app/modules/<module>/` | One module each; modules never import each other |
 | `shared/ui_kit/` | Reusable components, one folder each with its template and CSS |
-| `shared/service_kit/` | Settings, logging, audit, login and web setup |
-| `shared/ai_kit/` | Model client, PDF reading, file storage and background jobs |
+| `shared/service_kit/` | Settings, logging, audit, login, web setup, data access and paging |
+| `shared/ai_kit/` | Model client, PDF reading, text vectors, file storage and background jobs |
 | `docs/` | [Architecture](docs/architecture.md), and each module's design and plans |
 | `system_designs/` | System and data flow diagrams |
