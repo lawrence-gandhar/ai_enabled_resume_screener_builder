@@ -59,6 +59,8 @@ class ResumeService:
 
     async def retry(self, actor: str, resume_id: str) -> Resume:
         resume = await self.get(resume_id)
+        if resume.is_read:
+            raise Rejected("already_read")
         if is_busy(resume):
             raise Rejected("busy")
         await self._repository.change(Resume, resume_id, status="queued", error_code="")

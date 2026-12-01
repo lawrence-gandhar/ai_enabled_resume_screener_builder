@@ -19,6 +19,7 @@ MESSAGES = {
     "no_resumes": "Upload at least one resume and wait until it is ready.",
     "nothing_read": "No details could be read from this CV. Check the file or the model, then try again.",
     "no_files": "This person has no uploaded CV to read.",
+    "already_read": "This CV has already been read. To read it again, delete it and upload the file.",
     "busy": "This is still being processed.",
     "internal_error": "Something went wrong. Try again.",
 }

@@ -286,3 +286,18 @@ def test_a_very_long_requirement_still_leaves_room_for_the_resume(run, world):
     prompt = world.model.prompts[-1][1]
     assert len(prompt) < world.settings.ollama_context_size * 3 and "Built Python services" in prompt
     assert "Python" in prompt.split("RESUME")[0]  # skills come before the long description
+
+
+def test_a_read_cv_is_not_read_again(run, world):
+    world.model.reply = reply
+
+    async def scenario(s):
+        done = await ingest(s, *PYTHON_CV)
+        calls = len(world.model.prompts)
+        with pytest.raises(Rejected) as error:
+            await s.resumes.retry("admin", done.id)
+        await s.run_job("ingest", done.id)  # a second delivery of the same job
+        return error.value.code, calls, await s.resumes.get(done.id)
+
+    code, calls, after = run(scenario)
+    assert code == "already_read" and len(world.model.prompts) == calls and after.status == "ready"

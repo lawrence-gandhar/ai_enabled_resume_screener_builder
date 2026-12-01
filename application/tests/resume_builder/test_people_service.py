@@ -62,6 +62,7 @@ def test_deleting_a_person_removes_everything(run, world):
 def test_a_late_job_for_a_deleted_person_creates_nothing(run, world):
     async def scenario(s):
         one = await upload(s, world, cv("Asha Rao", "asha@example.com", "", "Python"))
+        await s.repository.change(Resume, one.id, extracted=None)
         await s.resumes.retry("admin", one.id)
         await s.people.delete("admin", one.person_id)
         await s.run_job("ingest", one.id)

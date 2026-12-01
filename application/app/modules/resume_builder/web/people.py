@@ -29,8 +29,9 @@ async def _list_context(request: Request, query: str = "") -> dict:
         if resume.person_id:
             file_counts[resume.person_id] = file_counts.get(resume.person_id, 0) + 1
     waiting = [r for r in resumes if r.status != "ready"]
-    # Offered to people with a CV, none of which is being read now.
-    readable = set(file_counts) - {r.person_id for r in resumes if is_busy(r)}
+    # Offered to people with an unread CV, none of which is being read now.
+    unread = {r.person_id for r in resumes if r.person_id and not r.is_read}
+    readable = unread - {r.person_id for r in resumes if is_busy(r)}
     return {
         "table_data": presenter.people_table(
             shown, {k: len(v) for k, v in skills.items()}, file_counts, readable),

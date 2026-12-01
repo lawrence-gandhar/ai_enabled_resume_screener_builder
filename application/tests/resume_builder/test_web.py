@@ -9,6 +9,7 @@ from service_kit.db import Base
 from sqlalchemy import create_engine
 
 from app.modules.resume_builder.container import build_services
+from app.modules.resume_builder.models import Resume
 from app.main import create_app
 from tests.resume_builder.fakes import pdf
 from tests.resume_builder.replies import PYTHON_CV, reply
@@ -161,9 +162,25 @@ def test_a_failed_upload_is_listed_and_can_be_deleted(app_client, world):
     assert "asha.pdf deleted." in after and "No details could be read" not in after
 
 
-def test_reading_again_and_deleting_from_the_person_page(app_client, world):
+def unread(client, resume):
+    """As a CV migrated from the first version: ready, but its details were never read."""
+    stored(client, lambda: client.app.state.resume_builder.repository.change(Resume, resume.id, extracted=None))
+
+
+def test_a_read_cv_offers_no_second_reading(app_client, world):
     resume = ready_resume(app_client, world)
     back = f"/people/{resume.person_id}"
+    page = app_client.get(back).text
+    assert "Read again" not in page and "Try again" not in page
+    assert f"/people/files/{resume.id}/retry" not in page
+    assert "already been read" in post(app_client, f"/people/files/{resume.id}/retry").text
+    assert world.queue.jobs == []
+
+
+def test_reading_an_unread_cv_and_deleting_from_the_person_page(app_client, world):
+    resume = ready_resume(app_client, world)
+    back = f"/people/{resume.person_id}"
+    unread(app_client, resume)
     again = post(app_client, f"/people/files/{resume.id}/retry", {"back": "person"})
     assert again.headers["hx-redirect"] == f"{back}?notice=reading" and "every 3s" in app_client.get(back).text
     work(app_client, world)
@@ -256,9 +273,12 @@ def test_every_candidate_in_the_results_links_to_their_profile(app_client, world
     assert results.count("View profile") == 3
 
 
-def test_skills_can_be_read_from_the_people_list(app_client, world):
+def test_skills_are_offered_only_for_unread_cvs(app_client, world):
     resume = ready_resume(app_client, world)
     url = f"/people/{resume.person_id}/read"
+    assert f'hx-post="{url}"' not in app_client.get("/people").text
+    assert "already been read" in post(app_client, url).text and world.queue.jobs == []
+    unread(app_client, resume)
     assert f'hx-post="{url}"' in app_client.get("/people").text
     started = post(app_client, url)
     assert "Reading 1 CV for Asha Rao" in started.text and "every 3s" in started.text
@@ -266,7 +286,7 @@ def test_skills_can_be_read_from_the_people_list(app_client, world):
     assert f'hx-post="{url}"' not in started.text  # not offered while it is being read
     assert "still being processed" in post(app_client, url).text and len(world.queue.jobs) == 1
     work(app_client, world)
-    assert f'hx-post="{url}"' in app_client.get("/people/table", headers=HTMX).text
+    assert f'hx-post="{url}"' not in app_client.get("/people/table", headers=HTMX).text
 
 
 def test_reading_skills_needs_a_cv_a_known_person_and_csrf(app_client, world):

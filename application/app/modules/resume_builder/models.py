@@ -33,6 +33,11 @@ class Resume(Base):
     updated_at: Mapped[datetime] = updated()
 
     @property
+    def is_read(self) -> bool:
+        """Its details are stored, so the file is never read again."""
+        return self.status == "ready" and self.extracted is not None
+
+    @property
     def display_name(self) -> str:
         return self.candidate_name or self.filename
 

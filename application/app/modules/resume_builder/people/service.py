@@ -43,12 +43,15 @@ class PeopleService:
         return Profile(person, await self._repository.rows(person_id), await self._repository.resumes(person_id))
 
     async def read_cvs(self, actor: str, person_id: str) -> tuple[Person, int]:
-        """Read the person's CVs again. Returns how many were queued."""
+        """Read the person's CVs that were never read. Returns how many were queued."""
         person = await self.get(person_id)
         resumes = await self._repository.resumes(person_id)
         if not resumes:
             raise Rejected("no_files")
-        idle = [resume for resume in resumes if not is_busy(resume)]
+        unread = [resume for resume in resumes if not resume.is_read]
+        if not unread:
+            raise Rejected("already_read")
+        idle = [resume for resume in unread if not is_busy(resume)]
         if not idle:
             raise Rejected("busy")
         for resume in idle:

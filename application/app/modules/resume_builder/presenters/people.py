@@ -41,9 +41,8 @@ def people_table(people: list[Person], skill_counts: dict[str, int], file_counts
 def _file_actions(resume: Resume, target: str, back: dict) -> list[Action]:
     base = f"/people/files/{resume.id}"
     actions = []
-    if not is_busy(resume):
-        label = "Read again" if resume.status == "ready" else "Try again"
-        actions.append(Action(label, "la-redo", post=f"{base}/retry", target=target, values=back))
+    if not resume.is_read and not is_busy(resume):
+        actions.append(Action("Try again", "la-redo", post=f"{base}/retry", target=target, values=back))
     actions.append(Action("Delete CV", "la-trash", post=f"{base}/delete", target=target, values=back,
                           confirm=f"Delete {resume.filename}? Details that only this CV states are removed."))
     return actions

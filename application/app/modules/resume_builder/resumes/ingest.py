@@ -31,6 +31,10 @@ class IngestJob:
         self._extractor, self._vectors, self._settings = extractor, vectors, settings
 
     async def run(self, resume_id: str) -> None:
+        current = await self._repository.get(Resume, resume_id)
+        if current is None or current.is_read:
+            return
+
         async def work() -> None:
             data = self._files.read(resume_id)
             text, pages = await asyncio.to_thread(extract_text, data, self._settings.max_pages)
