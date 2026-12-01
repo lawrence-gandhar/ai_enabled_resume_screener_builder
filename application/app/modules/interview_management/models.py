@@ -4,9 +4,9 @@ from datetime import datetime
 
 from ai_kit.llm.base import EMBEDDING_SIZE
 from pgvector.sqlalchemy import Vector
-from service_kit.columns import created, owner, primary_id, updated
+from service_kit.columns import created, new_id, owner, primary_id, updated
 from service_kit.db import Base
-from sqlalchemy import JSON, Integer, Text, UniqueConstraint
+from sqlalchemy import JSON, Boolean, Integer, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 
@@ -85,3 +85,32 @@ class GenerationRun(Base):
     error_code: Mapped[str] = mapped_column(Text, default="")
     created_at: Mapped[datetime] = created()
     updated_at: Mapped[datetime] = updated()
+
+
+class Participant(Base):
+    """A staff member or candidate who may sign in to the test portal."""
+
+    __tablename__ = "interview_participant"
+
+    id: Mapped[str] = primary_id()
+    username: Mapped[str] = mapped_column(Text, unique=True)  # stored normalised
+    name: Mapped[str] = mapped_column(Text)
+    kind: Mapped[str] = mapped_column(Text)  # staff or candidate
+    password_hash: Mapped[str] = mapped_column(Text)
+    # What a signed-in session holds. A new one ends every earlier session.
+    session_stamp: Mapped[str] = mapped_column(Text, unique=True, default=new_id)
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = created()
+    updated_at: Mapped[datetime] = updated()
+
+
+class Assignment(Base):
+    """A participant given a requirement's test. Its ID is the test link."""
+
+    __tablename__ = "interview_assignment"
+    __table_args__ = (UniqueConstraint("participant_id", "requirement_id", name="uq_interview_assignment_pair"),)
+
+    id: Mapped[str] = primary_id()
+    participant_id: Mapped[str] = owner("interview_participant")
+    requirement_id: Mapped[str] = mapped_column(Text, index=True)  # another module's, so no foreign key
+    created_at: Mapped[datetime] = created()

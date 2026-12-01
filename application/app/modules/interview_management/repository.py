@@ -3,7 +3,14 @@
 from service_kit.repository import Repository as SharedRepository
 from sqlalchemy import delete, update
 
-from app.modules.interview_management.models import Document, DocumentChunk, DocumentRequirement, Question
+from app.modules.interview_management.models import (
+    Assignment,
+    Document,
+    DocumentChunk,
+    DocumentRequirement,
+    Participant,
+    Question,
+)
 
 
 class Repository(SharedRepository):
@@ -16,6 +23,11 @@ class Repository(SharedRepository):
             # Approved questions outlive their source, which they then no longer point to.
             await session.execute(update(Question).where(from_it).values(document_id=None))
             await session.execute(delete(Document).where(Document.id == document_id))
+
+    async def delete_participant(self, participant_id: str) -> None:
+        async with self._sessions.begin() as session:
+            await session.execute(delete(Assignment).where(Assignment.participant_id == participant_id))
+            await session.execute(delete(Participant).where(Participant.id == participant_id))
 
     async def change_links(self, added: set[tuple[str, str]], removed: set[tuple[str, str]]) -> None:
         """Pairs of document ID and requirement ID, changed together."""
