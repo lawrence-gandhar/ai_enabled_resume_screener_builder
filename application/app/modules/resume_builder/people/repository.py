@@ -1,6 +1,6 @@
 """Transactions over a person and their detail rows."""
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.modules.resume_builder.columns import now
@@ -29,6 +29,16 @@ class PeopleRepository:
             # Few people are ever merged, so the remembered addresses are checked in code.
             people = await session.scalars(select(Person).order_by(Person.created_at))
             return next((p for p in people if email in p.other_emails), None)
+
+    async def all(self) -> list[Person]:
+        async with self._sessions() as session:
+            return list(await session.scalars(select(Person).order_by(func.lower(Person.name), Person.id)))
+
+    async def delete(self, person_id: str) -> None:
+        async with self._sessions.begin() as session:
+            for kind in KINDS.values():
+                await session.execute(delete(kind.table).where(kind.table.person_id == person_id))
+            await session.execute(delete(Person).where(Person.id == person_id))
 
     async def create(self, person: Person) -> None:
         async with self._sessions.begin() as session:

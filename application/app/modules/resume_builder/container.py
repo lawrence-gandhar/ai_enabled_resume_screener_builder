@@ -17,6 +17,7 @@ from app.modules.resume_builder.people.extractor import Extractor
 from app.modules.resume_builder.people.profile import ProfileBuilder
 from app.modules.resume_builder.people.repository import PeopleRepository
 from app.modules.resume_builder.people.resolver import PersonResolver
+from app.modules.resume_builder.people.service import PeopleService
 from app.modules.resume_builder.repository import Repository
 from app.modules.resume_builder.requirements.service import RequirementService
 from app.modules.resume_builder.resumes.files import FileStore
@@ -35,6 +36,7 @@ class Services:
     audit: AuditService
     repository: Repository
     profiles: ProfileBuilder
+    people: PeopleService
 
     async def run_job(self, kind: str, item_id: str) -> None:
         jobs = {"ingest": self.ingest.run, "match": self.matches.run, "cv": self.cvs.run}
@@ -60,11 +62,12 @@ def build_services(
     embedder, model = embedder or client, model or client
     vectors = vectors or SqlVectorStore(sessions)
     repository, files = Repository(sessions), FileStore(settings.files_path)
-    resumes = ResumeService(repository, files, queue, audit, settings, vectors)
-    requirements = RequirementService(repository, audit)
     people = PeopleRepository(sessions)
     profiles = ProfileBuilder(people)
+    resumes = ResumeService(repository, files, queue, audit, settings, vectors, profiles)
+    requirements = RequirementService(repository, audit)
     return Services(
+        people=PeopleService(people, resumes, audit),
         resumes=resumes,
         requirements=requirements,
         matches=MatchService(repository, requirements, embedder, vectors, Judge(model), queue, audit, settings),

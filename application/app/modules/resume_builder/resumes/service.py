@@ -11,6 +11,7 @@ from app.modules.resume_builder.settings import ResumeBuilderSettings as Setting
 from app.modules.resume_builder.errors import Rejected
 from app.modules.resume_builder.jobs import JobQueue, is_busy, submit
 from app.modules.resume_builder.models import Resume, new_id
+from app.modules.resume_builder.people.profile import ProfileBuilder
 from app.modules.resume_builder.repository import Repository
 from app.modules.resume_builder.resumes.files import FileStore
 from app.modules.resume_builder.resumes.vectors import VectorStore
@@ -23,9 +24,9 @@ def clean_filename(name: str) -> str:
 
 class ResumeService:
     def __init__(self, repository: Repository, files: FileStore, queue: JobQueue, audit: AuditService,
-                 settings: Settings, vectors: VectorStore) -> None:
+                 settings: Settings, vectors: VectorStore, profiles: ProfileBuilder) -> None:
         self._repository, self._files, self._queue = repository, files, queue
-        self._vectors = vectors
+        self._vectors, self._profiles = vectors, profiles
         self._audit, self._settings = audit, settings
 
     async def list(self) -> list[Resume]:
@@ -84,5 +85,7 @@ class ResumeService:
         await self._vectors.delete(resume_id)
         await self._repository.delete_resume(resume_id)
         self._files.delete(resume_id)
+        if resume.person_id:
+            await self._profiles.rebuild(resume.person_id)
         await self._audit.record(actor, "resume.delete", resume.filename, "success", {"resume_id": resume_id})
         return resume

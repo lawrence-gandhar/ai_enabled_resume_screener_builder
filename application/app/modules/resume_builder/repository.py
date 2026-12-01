@@ -6,6 +6,7 @@ from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.modules.resume_builder.models import MatchResult, MatchRun, Requirement, Resume, ResumeChunk, TailoredCV, now
+from app.modules.resume_builder.people.kinds import KINDS
 
 Row = TypeVar("Row")
 
@@ -45,6 +46,9 @@ class Repository:
         async with self._sessions.begin() as session:
             for model in (MatchResult, TailoredCV, ResumeChunk):
                 await session.execute(delete(model).where(model.resume_id == resume_id))
+            for kind in KINDS.values():
+                await session.execute(
+                    update(kind.table).where(kind.table.resume_id == resume_id).values(resume_id=None))
             await session.execute(delete(Resume).where(Resume.id == resume_id))
 
     async def delete_requirement(self, requirement_id: str) -> None:
