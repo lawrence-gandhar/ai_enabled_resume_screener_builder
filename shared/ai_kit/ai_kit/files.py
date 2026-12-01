@@ -1,5 +1,17 @@
 from pathlib import Path, PurePosixPath
 
+from ai_kit.errors import Rejected
+
+MAX_FILES = 20  # in one upload
+
+
+def check_pdf(data: bytes, max_mb: int) -> None:
+    """Refuse an upload that is too large or does not start like a PDF."""
+    if len(data) > max_mb * 1024 * 1024:
+        raise Rejected("too_large")
+    if not data.startswith(b"%PDF-"):
+        raise Rejected("not_pdf")
+
 
 def clean_filename(name: str, default: str = "document.pdf") -> str:
     """The name without any folder or control characters."""

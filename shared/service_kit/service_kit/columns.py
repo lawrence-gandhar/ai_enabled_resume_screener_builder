@@ -1,4 +1,4 @@
-"""Column definitions shared by the module's tables."""
+"""Column definitions shared by the modules' tables."""
 
 from datetime import UTC, datetime
 from uuid import uuid4

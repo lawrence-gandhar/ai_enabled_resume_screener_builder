@@ -2,11 +2,10 @@
 
 from datetime import datetime
 
+from service_kit.columns import created, owner, primary_id, updated
 from service_kit.db import Base
 from sqlalchemy import ForeignKey, Integer, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
-
-from app.modules.resume_builder.columns import created, owner, primary_id, updated
 
 
 class CriterionAnswer(Base):

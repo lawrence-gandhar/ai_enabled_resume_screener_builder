@@ -2,8 +2,10 @@
 
 from pathlib import Path
 
+from ai_kit.files import MAX_FILES
 from ai_kit.jobs import CeleryQueue, JobQueue
 from ai_kit.llm.base import Embedder, LanguageModel, ModelStatus
+from ai_kit.vectors import VectorStore
 from litestar import Litestar
 from service_kit.app import build_resources, create_web_app
 from service_kit.auth.limiter import LoginLimiter
@@ -15,12 +17,9 @@ from app.dashboard import dashboard
 from app.installed import build_modules, job_handlers
 from app.modules.data_management.connections.adapters.base import DatabaseAdapter
 from app.modules.data_management.connections.target import Resolver, system_resolver
-from app.modules.resume_builder.resumes.vectors import VectorStore
 from app.product import product
 
 APP_DIR = Path(__file__).parent
-FILES_PER_UPLOAD = 20
-
 
 def create_app(
     settings: Settings,
@@ -50,7 +49,7 @@ def create_app(
         vendor_dir=APP_DIR / "vendor",
         handlers=[dashboard, *(handler for module in installed for handler in module.handlers)],
         state=state, stores=stores, limiter=limiter, health_checks=health_checks,
-        max_body_size=(settings.max_upload_mb * FILES_PER_UPLOAD + 1) * 1024 * 1024,
+        max_body_size=(settings.max_upload_mb * MAX_FILES + 1) * 1024 * 1024,
     )
 
 

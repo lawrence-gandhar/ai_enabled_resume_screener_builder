@@ -4,13 +4,13 @@ from litestar import Controller, Request, Response, get, post
 from litestar.enums import RequestEncodingType
 from litestar.params import Body
 from litestar.response import Template
-
 from service_kit.auth.guards import require
+from service_kit.web import app_page, page
+
 from app.modules.data_management.connections import presenter
 from app.modules.data_management.connections.results import TestOutcome
 from app.modules.data_management.connections.service import ConnectionService, InvalidConnection
 from app.modules.data_management.permissions import Permission
-from service_kit.web import app_page, page
 
 FormData = Annotated[dict[str, str], Body(media_type=RequestEncodingType.URL_ENCODED)]
 NOTICES = {"created": "Connection saved. Test it before it can be used.", "updated": "Changes saved.",

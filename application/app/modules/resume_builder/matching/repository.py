@@ -2,10 +2,10 @@
 
 from collections.abc import Awaitable, Callable
 
+from service_kit.columns import now
 from sqlalchemy import delete, select, true, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.modules.resume_builder.columns import now
 from app.modules.resume_builder.matching.models import CriterionAnswer, Rating, RatingState
 from app.modules.resume_builder.models import Requirement, Resume
 from app.modules.resume_builder.people.models import Person

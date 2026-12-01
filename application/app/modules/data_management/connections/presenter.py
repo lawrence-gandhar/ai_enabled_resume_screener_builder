@@ -2,11 +2,12 @@
 
 from urllib.parse import quote
 
+from service_kit.web import when
+from ui_kit import Action, Actions, Badge, Column, Field, Stacked, Step, Table
+
 from app.modules.data_management.connections.form import ENGINES, TLS_MODES, ConnectionForm
 from app.modules.data_management.connections.results import FAILURES, STAGES, TestOutcome
 from app.modules.data_management.connections.service import ConnectionView
-from service_kit.web import when
-from ui_kit import Action, Actions, Badge, Column, Field, Stacked, Step, Table
 
 STAGE_LABELS = {"network": "Network", "encryption": "Encryption", "login": "Login", "database": "Database"}
 SECURITY = {"verify-full": "Verified", "verify-ca": "Certificate verified", "require": "Not verified",

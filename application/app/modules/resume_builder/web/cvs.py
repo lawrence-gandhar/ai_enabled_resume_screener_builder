@@ -5,11 +5,11 @@ from ai_kit.jobs import ACTIVE
 from litestar import Controller, Request, Response, get
 from litestar.response import Template
 from service_kit.auth.guards import require
-from service_kit.web import app_page, page
+from service_kit.web import actor, app_page, page
 
 from app.modules.resume_builder.errors import message
 from app.modules.resume_builder.permissions import Permission
-from app.modules.resume_builder.web import actor, services
+from app.modules.resume_builder.web import services
 
 
 async def _cv_context(request: Request, cv_id: str) -> dict:

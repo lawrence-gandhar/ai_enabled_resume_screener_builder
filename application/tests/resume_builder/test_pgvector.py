@@ -3,10 +3,11 @@
 import asyncio
 import os
 
+from ai_kit.vectors import SqlVectorStore
 import pytest
 from service_kit.db import create_engine_and_sessions
 
-from app.modules.resume_builder.resumes.vectors import SqlVectorStore
+from app.modules.resume_builder.models import ResumeChunk
 from tests.resume_builder.fakes import vector
 
 URL = os.getenv("TEST_PGVECTOR_URL")
@@ -18,7 +19,7 @@ def test_store_replaces_pieces_and_deletes_with_the_resume():
         from sqlalchemy import text
 
         engine, sessions = create_engine_and_sessions(URL)
-        store = SqlVectorStore(sessions)
+        store = SqlVectorStore(sessions, ResumeChunk, "resume_id")
         async with sessions.begin() as session:
             await session.execute(text("TRUNCATE resume CASCADE"))
             for rid in ("a" * 32, "b" * 32):

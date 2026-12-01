@@ -1,16 +1,16 @@
 import asyncio
 import re
 
-import pytest
 from litestar.stores.memory import MemoryStore
 from litestar.testing import TestClient
+import pytest
 from service_kit.auth.limiter import MemoryLoginLimiter
 from service_kit.db import Base
 from sqlalchemy import create_engine
 
+from app.main import create_app
 from app.modules.resume_builder.container import build_services
 from app.modules.resume_builder.models import Resume
-from app.main import create_app
 from tests.resume_builder.fakes import pdf
 from tests.resume_builder.replies import PYTHON_CV, reply
 from tests.resume_builder.test_services import requirement_form
@@ -527,7 +527,7 @@ def test_people_show_five_fits_and_a_count(app_client, world):
 
 
 def test_results_page_two_keeps_polling_that_page(app_client, world, monkeypatch):
-    monkeypatch.setattr("app.modules.resume_builder.paging.PAGE_SIZE", 1)
+    monkeypatch.setattr("service_kit.paging.PAGE_SIZE", 1)
     first = ready_resume(app_client, world)
     second = ready_resume(app_client, world, "Ben Ode", "ben@example.com", "SQL tuning", filename="ben.pdf")
     requirement_id = titled(app_client, "API role", "Builds APIs")
@@ -540,7 +540,7 @@ def test_results_page_two_keeps_polling_that_page(app_client, world, monkeypatch
 
 
 def test_choosing_lists_are_paged_apart_from_the_results(app_client, world, monkeypatch):
-    monkeypatch.setattr("app.modules.resume_builder.paging.PAGE_SIZE", 1)
+    monkeypatch.setattr("service_kit.paging.PAGE_SIZE", 1)
     ready_resume(app_client, world)
     ready_resume(app_client, world, "Ben Ode", "ben@example.com", "SQL tuning", filename="ben.pdf")
     requirement_id = titled(app_client, "Python role", "Python")
@@ -561,7 +561,7 @@ def test_a_persons_ratings_are_paged_with_fits_first(app_client, world, monkeypa
     page = app_client.get(f"/people/{resume.person_id}").text
     table = page[page.index('id="person-ratings"'):]
     assert table.index("Fitting role") < table.index("Rust role")
-    monkeypatch.setattr("app.modules.resume_builder.paging.PAGE_SIZE", 1)
+    monkeypatch.setattr("service_kit.paging.PAGE_SIZE", 1)
     second = app_client.get(f"/people/{resume.person_id}?page=2").text
     table = second[second.index('id="person-ratings"'):second.index("Skills</h2>")]
     assert "Rust role" in table and "Fitting role" not in table

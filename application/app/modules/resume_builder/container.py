@@ -7,10 +7,10 @@ from ai_kit.files import FileStore
 from ai_kit.jobs import JobQueue
 from ai_kit.llm.base import Embedder, LanguageModel
 from ai_kit.llm.ollama import ollama_client
+from ai_kit.vectors import SqlVectorStore, VectorStore
 from service_kit.audit.service import AuditService
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.modules.resume_builder.settings import ResumeBuilderSettings as Settings
 from app.modules.resume_builder.cv.render import PdfRenderer
 from app.modules.resume_builder.cv.service import CVService
 from app.modules.resume_builder.matching.judge import Judge
@@ -18,6 +18,7 @@ from app.modules.resume_builder.matching.rate_job import RateJob
 from app.modules.resume_builder.matching.ratings import RatingService
 from app.modules.resume_builder.matching.repository import RatingRepository
 from app.modules.resume_builder.matching.service import MatchService
+from app.modules.resume_builder.models import ResumeChunk
 from app.modules.resume_builder.people.extractor import Extractor
 from app.modules.resume_builder.people.profile import ProfileBuilder
 from app.modules.resume_builder.people.repository import PeopleRepository
@@ -27,7 +28,7 @@ from app.modules.resume_builder.repository import Repository
 from app.modules.resume_builder.requirements.service import RequirementService
 from app.modules.resume_builder.resumes.ingest import IngestJob
 from app.modules.resume_builder.resumes.service import ResumeService
-from app.modules.resume_builder.resumes.vectors import SqlVectorStore, VectorStore
+from app.modules.resume_builder.settings import ResumeBuilderSettings as Settings
 
 
 @dataclass
@@ -65,7 +66,7 @@ def build_services(
 ) -> Services:
     client = ollama_client(settings)
     embedder, model = embedder or client, model or client
-    vectors = vectors or SqlVectorStore(sessions)
+    vectors = vectors or SqlVectorStore(sessions, ResumeChunk, "resume_id")
     repository, files = Repository(sessions), FileStore(settings.files_path)
     people = PeopleRepository(sessions)
     store, judge = RatingRepository(sessions), Judge(model)

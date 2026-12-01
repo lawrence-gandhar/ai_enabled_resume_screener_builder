@@ -1,6 +1,6 @@
+from ai_kit.errors import Rejected
+from ai_kit.files import FileStore, check_pdf, clean_filename
 import pytest
-
-from ai_kit.files import FileStore, clean_filename
 
 
 def test_a_file_is_kept_under_its_id_until_deleted(tmp_path):
@@ -20,3 +20,10 @@ def test_names_are_made_safe(name, expected):
 
 def test_the_default_name_can_be_chosen():
     assert clean_filename("", default="resume.pdf") == "resume.pdf"
+
+
+@pytest.mark.parametrize(("data", "code"), [(b"%PDF-" + b"x" * 1024 * 1024, "too_large"), (b"hello", "not_pdf")])
+def test_only_pdfs_within_the_size_limit_pass(data, code):
+    with pytest.raises(Rejected) as error:
+        check_pdf(data, max_mb=1)
+    assert error.value.code == code

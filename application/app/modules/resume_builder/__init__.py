@@ -5,6 +5,7 @@ from pathlib import Path
 from ai_kit.jobs import JobQueue
 from ai_kit.llm.base import Embedder, LanguageModel, ModelError, ModelStatus
 from ai_kit.llm.ollama import ollama_client
+from ai_kit.vectors import VectorStore
 from litestar import Request
 from service_kit.app import Resources
 from ui_kit import Badge, Tile
@@ -12,7 +13,6 @@ from ui_kit import Badge, Tile
 from app.module import DashboardSection, Module
 from app.modules.resume_builder.container import build_services
 from app.modules.resume_builder.errors import message
-from app.modules.resume_builder.resumes.vectors import VectorStore
 from app.modules.resume_builder.settings import ResumeBuilderSettings
 from app.modules.resume_builder.web.cvs import CVController
 from app.modules.resume_builder.web.matches import MatchController

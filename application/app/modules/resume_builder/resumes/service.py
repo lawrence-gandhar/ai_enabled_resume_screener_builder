@@ -5,17 +5,17 @@ from __future__ import annotations
 import hashlib
 
 from ai_kit.errors import Rejected
-from ai_kit.files import FileStore, clean_filename
+from ai_kit.files import FileStore, check_pdf, clean_filename
 from ai_kit.jobs import JobQueue, is_busy, submit
+from ai_kit.vectors import VectorStore
 from service_kit.audit.service import AuditService
 from service_kit.errors import AppError, ErrorCode
 from sqlalchemy.exc import IntegrityError
 
-from app.modules.resume_builder.settings import ResumeBuilderSettings as Settings
 from app.modules.resume_builder.models import Resume, new_id
 from app.modules.resume_builder.people.profile import ProfileBuilder
 from app.modules.resume_builder.repository import Repository
-from app.modules.resume_builder.resumes.vectors import VectorStore
+from app.modules.resume_builder.settings import ResumeBuilderSettings as Settings
 
 
 class ResumeService:
@@ -35,10 +35,7 @@ class ResumeService:
         return resume
 
     async def upload(self, actor: str, filename: str, data: bytes) -> Resume:
-        if len(data) > self._settings.max_upload_mb * 1024 * 1024:
-            raise Rejected("too_large")
-        if not data.startswith(b"%PDF-"):
-            raise Rejected("not_pdf")
+        check_pdf(data, self._settings.max_upload_mb)
         digest = hashlib.sha256(data).hexdigest()
         if await self._repository.find(Resume, Resume.sha256 == digest):
             raise Rejected("duplicate")

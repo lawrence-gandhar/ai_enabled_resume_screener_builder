@@ -5,16 +5,16 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from uuid import uuid4
 
+from service_kit.audit.service import AuditService
+from service_kit.errors import AppError, ErrorCode
 from sqlalchemy.exc import IntegrityError
 
-from service_kit.audit.service import AuditService
 from app.modules.data_management.connections.adapters.base import AdapterError, ConnectionParams, DatabaseAdapter
 from app.modules.data_management.connections.form import ConnectionForm, InvalidConnection, parse
 from app.modules.data_management.connections.models import DatabaseConnection
 from app.modules.data_management.connections.repository import ConnectionRepository
 from app.modules.data_management.connections.results import TestOutcome, failure, success
 from app.modules.data_management.connections.target import TargetGuard
-from service_kit.errors import AppError, ErrorCode
 from app.modules.data_management.security.crypto import DecryptionError, Sealed, SecretCipher
 
 __all__ = ["ConnectionService", "ConnectionView", "InvalidConnection"]

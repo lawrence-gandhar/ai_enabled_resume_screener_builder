@@ -1,16 +1,16 @@
 import asyncio
 
 import pytest
-from sqlalchemy import select
-
 from service_kit.audit.models import AuditEvent
 from service_kit.audit.repository import SqlAuditRepository
 from service_kit.audit.service import AuditService
+from service_kit.db import Base, create_engine_and_sessions
+from sqlalchemy import select
+
 from app.modules.data_management.connections.models import DatabaseConnection
 from app.modules.data_management.connections.repository import SqlConnectionRepository
 from app.modules.data_management.connections.service import ConnectionService, InvalidConnection
 from app.modules.data_management.connections.target import TargetGuard
-from service_kit.db import Base, create_engine_and_sessions
 from app.modules.data_management.security.crypto import AesGcmCipher
 from tests.data_management.fakes import FakeAdapter, form, resolve
 

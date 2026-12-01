@@ -5,12 +5,12 @@ from litestar import Controller, Request, Response, get, post
 from litestar.params import Parameter
 from litestar.response import Template
 from service_kit.auth.guards import require
-from service_kit.web import app_page, page
+from service_kit.paging import link, paged
+from service_kit.web import FormData, actor, app_page, page, redirect
 
-from app.modules.resume_builder.paging import link, paged
 from app.modules.resume_builder.permissions import Permission
 from app.modules.resume_builder.presenters import requirements as presenter
-from app.modules.resume_builder.web import NOTICES, FormData, actor, redirect, services
+from app.modules.resume_builder.web import NOTICES, services
 
 
 def _requirement_panel(request: Request, values: dict, errors: dict | None = None,

@@ -8,15 +8,15 @@ from ai_kit.files import FileStore
 from ai_kit.jobs import guarded
 from ai_kit.llm.base import Embedder
 from ai_kit.pdf import extract_text
+from ai_kit.vectors import VectorStore
 
-from app.modules.resume_builder.settings import ResumeBuilderSettings as Settings
 from app.modules.resume_builder.models import Resume
 from app.modules.resume_builder.people.extractor import Extractor
 from app.modules.resume_builder.people.profile import ProfileBuilder
 from app.modules.resume_builder.people.resolver import PersonResolver
 from app.modules.resume_builder.people.schema import Extraction
 from app.modules.resume_builder.repository import Repository
-from app.modules.resume_builder.resumes.vectors import VectorStore
+from app.modules.resume_builder.settings import ResumeBuilderSettings as Settings
 
 
 def _useful(found: Extraction) -> bool:

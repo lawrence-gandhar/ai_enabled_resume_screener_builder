@@ -3,6 +3,7 @@
 from urllib.parse import quote
 
 from ai_kit.errors import Rejected
+from ai_kit.files import MAX_FILES
 from ai_kit.jobs import is_busy
 from litestar import Controller, Request, Response, get, post
 from litestar.datastructures import UploadFile
@@ -10,18 +11,16 @@ from litestar.params import Parameter
 from litestar.response import Template
 from service_kit.auth.guards import require
 from service_kit.errors import AppError, ErrorCode
-from service_kit.web import app_page, page
+from service_kit.paging import link, paged
+from service_kit.web import actor, app_page, page, redirect, refused
 
 from app.modules.resume_builder.errors import message
 from app.modules.resume_builder.models import Resume
-from app.modules.resume_builder.paging import link, paged
 from app.modules.resume_builder.people.models import Person
 from app.modules.resume_builder.permissions import Permission
 from app.modules.resume_builder.presenters import matches as match_presenter
 from app.modules.resume_builder.presenters import people as presenter
-from app.modules.resume_builder.web import NOTICES, actor, redirect, refused, services
-
-MAX_FILES = 20
+from app.modules.resume_builder.web import NOTICES, services
 
 
 async def _list_context(request: Request, query: str = "") -> dict:

@@ -4,8 +4,8 @@ from dataclasses import dataclass
 from hashlib import sha256
 
 from ai_kit.jobs import is_busy
+from service_kit import paging
 
-from app.modules.resume_builder import paging
 from app.modules.resume_builder.errors import message
 from app.modules.resume_builder.matching.models import Rating, RatingState
 from app.modules.resume_builder.matching.ratings import PersonRating, RatingService, unanswered

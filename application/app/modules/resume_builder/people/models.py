@@ -2,11 +2,10 @@
 
 from datetime import datetime
 
+from service_kit.columns import created, owner, primary_id, updated
+from service_kit.db import Base
 from sqlalchemy import JSON, Boolean, ForeignKey, Integer, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, declared_attr, mapped_column
-from service_kit.db import Base
-
-from app.modules.resume_builder.columns import created, owner, primary_id, updated
 
 # Emails are in a unique index, which cannot hold text of any size.
 EMAIL_LENGTH = 200

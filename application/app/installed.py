@@ -4,6 +4,7 @@ import logging
 
 from ai_kit.jobs import JobQueue
 from ai_kit.llm.base import Embedder, LanguageModel, ModelStatus
+from ai_kit.vectors import VectorStore
 from service_kit.app import Resources
 
 from app import modules
@@ -11,7 +12,6 @@ from app.config import Settings
 from app.module import JobHandler, Module
 from app.modules.data_management.connections.adapters.base import DatabaseAdapter
 from app.modules.data_management.connections.target import Resolver, system_resolver
-from app.modules.resume_builder.resumes.vectors import VectorStore
 
 logger = logging.getLogger(__name__)
 

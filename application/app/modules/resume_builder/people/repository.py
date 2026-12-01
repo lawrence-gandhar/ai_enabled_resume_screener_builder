@@ -1,9 +1,9 @@
 """Transactions over a person and their detail rows."""
 
+from service_kit.columns import now
 from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.modules.resume_builder.columns import now
 from app.modules.resume_builder.matching.models import Rating
 from app.modules.resume_builder.models import Resume
 from app.modules.resume_builder.people.kinds import KINDS
