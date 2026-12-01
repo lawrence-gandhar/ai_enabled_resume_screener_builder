@@ -8,6 +8,8 @@ from app.modules.resume_builder.jobs import guarded
 from app.modules.resume_builder.llm.base import Embedder
 from app.modules.resume_builder.models import Resume
 from app.modules.resume_builder.people.extractor import Extractor
+from app.modules.resume_builder.people.profile import ProfileBuilder
+from app.modules.resume_builder.people.resolver import PersonResolver
 from app.modules.resume_builder.people.schema import Extraction
 from app.modules.resume_builder.repository import Repository
 from app.modules.resume_builder.resumes.chunking import split
@@ -22,8 +24,10 @@ def _useful(found: Extraction) -> bool:
 
 class IngestJob:
     def __init__(self, repository: Repository, files: FileStore, embedder: Embedder, extractor: Extractor,
-                 vectors: VectorStore, settings: Settings) -> None:
+                 vectors: VectorStore, settings: Settings, resolver: PersonResolver,
+                 profiles: ProfileBuilder) -> None:
         self._repository, self._files, self._embedder = repository, files, embedder
+        self._resolver, self._profiles = resolver, profiles
         self._extractor, self._vectors, self._settings = extractor, vectors, settings
 
     async def run(self, resume_id: str) -> None:
@@ -35,12 +39,15 @@ class IngestJob:
             found, unverified = await self._extractor.read(text)
             if not _useful(found):
                 raise Rejected("nothing_read")
-            if await self._repository.get(Resume, resume_id) is None:
+            resume = await self._repository.get(Resume, resume_id)
+            if resume is None:
                 return  # deleted while we worked
+            person_id = await self._resolver.resolve(resume, found)
             await self._vectors.replace(resume_id, self._embedder.model, chunks, vectors)
             await self._repository.change(
                 Resume, resume_id, text=text, page_count=pages, status="ready", error_code="",
                 extracted=found.model_dump(), unverified=unverified,
-                candidate_name=found.name[:150], candidate_email=found.email[:200])
+                person_id=person_id, candidate_name=found.name[:150], candidate_email=found.email[:200])
+            await self._profiles.rebuild(person_id)
 
         await guarded(self._repository, Resume, resume_id, "ingest", work)

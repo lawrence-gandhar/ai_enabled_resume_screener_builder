@@ -2,6 +2,8 @@
 
 from dataclasses import dataclass
 
+from sqlalchemy import JSON
+
 from app.modules.resume_builder.people.keys import skill_key
 from app.modules.resume_builder.people.models import (PersonCertification, PersonEducation, PersonExperience,
                                                       PersonProject, PersonSection, PersonSkill)
@@ -17,6 +19,18 @@ class Kind:
     table: type
     fields: tuple[str, ...]
     key_fields: tuple[str, ...]
+
+    def fit(self, values: dict) -> dict:
+        """The kind's own fields, with text cut to what its column holds."""
+        fitted = {}
+        for field in self.fields:
+            column = self.table.__table__.c[field]
+            value = values.get(field)
+            if isinstance(column.type, JSON):
+                fitted[field] = list(value or [])
+            else:
+                fitted[field] = str(value or "").strip()[:getattr(column.type, "length", None)]
+        return fitted
 
     def key(self, values: dict) -> str:
         return "|".join(skill_key(str(values.get(field) or "")) for field in self.key_fields)[:KEY_LENGTH]
