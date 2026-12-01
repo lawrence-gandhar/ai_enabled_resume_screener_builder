@@ -55,6 +55,24 @@ def _cv_results(found: PersonRating, stored: dict[str | None, Rating]) -> list[C
             for index, (cv, score) in enumerate(zip(found.cvs, scores))]
 
 
+@dataclass(frozen=True)
+class Fit:
+    """A requirement whose pass score is reached."""
+
+    requirement: Requirement
+    score: int
+    unchecked: int
+
+
+@dataclass(frozen=True)
+class Fits:
+    rated: set[str]  # people with any rating
+    found: dict[tuple[str, str | None], list[Fit]]  # by person and CV; no CV means combined
+
+    def of(self, person_id: str, resume_id: str | None = None) -> list[Fit]:
+        return self.found.get((person_id, resume_id), [])
+
+
 class MatchService:
     def __init__(self, repository: Repository, store: RatingRepository, ratings: RatingService,
                  requirements: RequirementService) -> None:
@@ -71,6 +89,25 @@ class MatchService:
             by_requirement.setdefault(rating.requirement_id, []).append(rating)
         requirements = await self._requirements.list()
         return [(r, by_requirement[r.id]) for r in requirements if r.id in by_requirement]
+
+    async def fits(self) -> Fits:
+        """What every person and CV fits, best score first."""
+        requirements = {r.id: r for r in await self._requirements.list()}
+        rated, found = set(), {}
+        for rating in await self._store.all_ratings():
+            requirement = requirements.get(rating.requirement_id)
+            if requirement is None:
+                continue
+            rated.add(rating.person_id)
+            if rating.score >= requirement.pass_score:
+                fit = Fit(requirement, rating.score, rating.unchecked)
+                found.setdefault((rating.person_id, rating.resume_id), []).append(fit)
+        for fits in found.values():
+            fits.sort(key=lambda f: (-f.score, f.requirement.title.casefold()))
+        return Fits(rated, found)
+
+    async def rating_busy(self, resume_ids: list[str]) -> bool:
+        return any(is_busy(state) for state in (await self._store.states(resume_ids)).values())
 
     async def version(self, requirement_id: str) -> str:
         """A cheap fingerprint of what the results show, so a poll with nothing new can be skipped."""

@@ -5,14 +5,14 @@ from jinja2 import Environment, FileSystemLoader
 
 from ui_kit import (
     COMPONENT_DIR, TEMPLATE_DIR, Action, Actions, Badge, Column, Field, NavItem, Page, Stacked, Step, Table, Tile,
-    Brand, component_scripts, component_stylesheets,
+    Brand, Badge, Badges, component_scripts, component_stylesheets,
 )
 
 NAMES = ["layout", "sidebar", "topbar", "table", "pagination", "offcanvas", "tile", "modal",
          "form_field", "toast", "empty_state", "auth_card",
          "button", "badge", "card", "page_header", "connection_route",
          "form_section", "form_actions", "search", "page_grid",
-         "cv_document", "file_upload", "match_row", "job_progress", "section", "profile_section"]
+         "cv_document", "file_upload", "match_row", "badge_list", "job_progress", "section", "profile_section"]
 
 
 def render(source: str, **data) -> str:
@@ -35,6 +35,13 @@ def test_table_renders_injected_rows():
     table = Table("t1", [Column("name", "Name")], [{"name": "Alpha"}, {"name": "Beta"}])
     html = render(use("table") + "{{ table(data) }}", data=table)
     assert "Name" in html and "Alpha" in html and "Beta" in html
+
+
+def test_a_table_cell_can_hold_several_badges():
+    rows = [{"tags": Badges([Badge("Python"), Badge("<b>SQL</b>", "success")])}, {"tags": Badges([], "None yet")}]
+    html = render(use("table") + "{{ table(data) }}", data=Table("t1", [Column("tags", "Tags")], rows))
+    assert html.count('class="ui-badge ') == 2 and "ui-badge--success" in html and "ui-badge-list" in html
+    assert "&lt;b&gt;SQL" in html and "None yet" in html
 
 
 def test_empty_table_shows_empty_state():

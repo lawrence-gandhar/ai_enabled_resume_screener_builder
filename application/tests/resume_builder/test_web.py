@@ -260,6 +260,52 @@ def test_a_poll_with_nothing_new_leaves_the_results_alone(app_client, world):
     assert changed.status_code == 200 and "every 5s" not in changed.text
 
 
+def badge(label: str, tone: str = "neutral") -> str:
+    return f'<span class="ui-badge ui-badge--{tone}">{label}</span>'
+
+
+def test_people_list_shows_skills_and_fitting_requirements_as_badges(app_client, world):
+    ready_resume(app_client, world)
+    page = app_client.get("/people").text
+    assert badge("Python") in page and "Not rated yet" in page
+    new_requirement(app_client)
+    post(app_client, "/requirements", requirement_form(title="Rust role", must_have="Rust", nice_to_have=""))
+    work(app_client, world)
+    page = app_client.get("/people/table", headers=HTMX).text
+    assert badge("Backend developer · 10/10", "success") in page
+    assert "Rust role" not in page and "Not rated yet" not in page
+
+
+def test_a_person_who_fits_nothing_is_told_apart_from_one_not_rated(app_client, world):
+    ready_resume(app_client, world)
+    post(app_client, "/requirements", requirement_form(title="Rust role", must_have="Rust", nice_to_have=""))
+    work(app_client, world)
+    page = app_client.get("/people").text
+    assert "Fits none yet" in page and "Not rated yet" not in page
+
+
+def test_person_page_shows_what_each_cv_fits(app_client, world):
+    resume = ready_resume(app_client, world)
+    new_requirement(app_client)
+    post(app_client, "/requirements", requirement_form(title="Rust role", must_have="Rust", nice_to_have=""))
+    work(app_client, world)
+    page = app_client.get(f"/people/{resume.person_id}").text
+    assert badge("Python") in page
+    files = page[page.index('id="person-files"'):]
+    assert badge("Backend developer · 10/10", "success") in files and "Rust role ·" not in files
+    ratings = page[page.index('id="person-ratings"'):page.index('class="ui-badge-list', page.index("Skills</h2>"))]
+    assert badge("Fits", "success") in ratings and badge("Below pass score") in ratings
+
+
+def test_people_screens_refresh_while_cvs_are_being_rated(app_client, world):
+    resume = ready_resume(app_client, world)
+    post(app_client, "/requirements", requirement_form(must_have="Builds APIs"))
+    pages = ("/people", f"/people/{resume.person_id}")
+    assert all("every 3s" in app_client.get(path).text for path in pages)
+    work(app_client, world)
+    assert all("every 3s" not in app_client.get(path).text for path in pages)
+
+
 def test_cv_flow_to_pdf(app_client, world):
     resume_id = ready_resume(app_client, world).id
     requirement_id = new_requirement(app_client)

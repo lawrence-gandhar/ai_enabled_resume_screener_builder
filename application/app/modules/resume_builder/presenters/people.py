@@ -1,7 +1,7 @@
 """People, their profiles and their files as data for the shared components."""
 
 from service_kit.web import when
-from ui_kit import Action, Actions, Badge, Column, Stacked, Table
+from ui_kit import Action, Actions, Badge, Badges, Column, Stacked, Table
 
 from app.modules.resume_builder.errors import message
 from app.modules.resume_builder.jobs import is_busy
@@ -24,17 +24,19 @@ def _person_actions(person: Person, readable: bool) -> Actions:
     return Actions(actions)
 
 
-def people_table(people: list[Person], skill_counts: dict[str, int], file_counts: dict[str, int],
-                 readable: set[str], empty: str = "No people match your search.") -> Table:
+def people_table(people: list[Person], skills: dict[str, list[str]], fits: dict[str, Badges],
+                 file_counts: dict[str, int], readable: set[str],
+                 empty: str = "No people match your search.") -> Table:
     rows = [{
         "name": Stacked(person.name, person.headline),
         "email": person.email or Badge("No email", "warning"),
-        "skills": skill_counts.get(person.id, 0),
+        "skills": Badges([Badge(name) for name in skills.get(person.id, [])], "None listed"),
+        "fits": fits[person.id],
         "files": file_counts.get(person.id, 0),
         "actions": _person_actions(person, person.id in readable),
     } for person in people]
     columns = [Column("name", "Name"), Column("email", "Email"), Column("skills", "Skills"),
-               Column("files", "CVs"), Column("actions", "")]
+               Column("fits", "Fits requirements"), Column("files", "CVs"), Column("actions", "")]
     return Table("people-table", columns, rows, empty)
 
 
@@ -48,13 +50,15 @@ def _file_actions(resume: Resume, target: str, back: dict) -> list[Action]:
     return actions
 
 
-def _files(table_id: str, resumes: list[Resume], actions) -> Table:
+def _files(table_id: str, resumes: list[Resume], actions, fits: dict[str, Badges] | None = None) -> Table:
     rows = [{
         "file": Stacked(resume.filename, message(resume.error_code) if resume.status == "failed" else ""),
+        "fits": (fits or {}).get(resume.id, ""),
         "status": STATUSES[resume.status], "added": when(resume.created_at),
         "actions": Actions(actions(resume)),
     } for resume in resumes]
-    columns = [Column("file", "File"), Column("status", "Status"), Column("added", "Uploaded"), Column("actions", "")]
+    columns = [Column("file", "File"), *([Column("fits", "Fits requirements")] if fits is not None else []),
+               Column("status", "Status"), Column("added", "Uploaded"), Column("actions", "")]
     return Table(table_id, columns, rows, "No files.")
 
 
@@ -63,12 +67,12 @@ def uploads_table(resumes: list[Resume]) -> Table:
     return _files("uploads-table", resumes, lambda r: _file_actions(r, "#people-region", {}))
 
 
-def person_files(person: Person, resumes: list[Resume]) -> Table:
+def person_files(person: Person, resumes: list[Resume], fits: dict[str, Badges]) -> Table:
     def actions(resume: Resume) -> list[Action]:
         download = Action("Download", "la-download", href=f"/people/{person.id}/files/{resume.id}")
         return [download, *_file_actions(resume, "#person-region", {"back": "person"})]
 
-    return _files("person-files", resumes, actions)
+    return _files("person-files", resumes, actions, fits)
 
 
 def contact_rows(person: Person) -> list[dict]:
@@ -80,8 +84,6 @@ def contact_rows(person: Person) -> list[dict]:
 
 def _item(kind: str, row) -> tuple[str, str, list[str]]:
     """A row's main text, quieter text and bullet lines."""
-    if kind == "skill":
-        return row.name, ", ".join(v for v in (row.category, row.years) if v), []
     if kind == "experience":
         dates = " to ".join(v for v in (row.start, row.end) if v)
         return ", ".join(v for v in (row.title, row.employer) if v), dates, row.highlights
@@ -94,9 +96,19 @@ def _item(kind: str, row) -> tuple[str, str, list[str]]:
     return row.entry, row.heading, []
 
 
+def skill_badges(profile: Profile) -> Badges:
+    """Visible skills, with years where a CV states them."""
+    return Badges([Badge(" · ".join(v for v in (row.name, row.years) if v) + (" (From BA)" if row.origin == "ba" else ""),
+                         "warning" if row.origin == "ba" else "neutral")
+                   for row in profile.items["skill"] if not row.hidden], "Nothing listed.")
+
+
 def profile_sections(profile: Profile) -> list[tuple[str, list[dict]]]:
+    """Every kind of detail but skills, which are shown as badges."""
     sections = []
     for name, kind in KINDS.items():
+        if name == "skill":
+            continue
         rows = []
         for row in profile.items[name]:
             if row.hidden:

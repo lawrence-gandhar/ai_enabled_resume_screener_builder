@@ -2,7 +2,7 @@
 
 from collections.abc import Awaitable, Callable
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, true
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.modules.resume_builder.matching.models import CriterionAnswer, Rating, RatingState
@@ -54,6 +54,9 @@ class RatingRepository:
 
     async def person_ratings(self, person_id: str) -> list[Rating]:
         return await self._find(Rating.person_id == person_id)
+
+    async def all_ratings(self) -> list[Rating]:
+        return await self._find(true())
 
     async def _find(self, where) -> list[Rating]:
         async with self._sessions() as session:

@@ -1,13 +1,26 @@
 """Ratings as data for the shared components."""
 
-from ui_kit import Action, Actions, Column, Table
+from ui_kit import Action, Actions, Badge, Badges, Column, Table
 
 from app.modules.resume_builder.matching.models import Rating
+from app.modules.resume_builder.matching.service import Fit, Fits
 from app.modules.resume_builder.models import Requirement, Resume
 
 
 def _score(rating: Rating) -> str:
     return f"{rating.score} / 10" + (" (provisional)" if rating.unchecked else "")
+
+
+def fit_badges(fits: Fits, person_id: str, resume_id: str | None = None) -> Badges:
+    """The requirements a person, or one of their CVs, reaches the pass score for."""
+    found: list[Fit] = fits.of(person_id, resume_id)
+    items = [Badge(f"{f.requirement.title} · {f.score}/10" + (" (provisional)" if f.unchecked else ""), "success")
+             for f in found]
+    return Badges(items, "Fits none yet" if person_id in fits.rated else "Not rated yet")
+
+
+def _fit(requirement: Requirement, rating: Rating) -> Badge:
+    return Badge("Fits", "success") if rating.score >= requirement.pass_score else Badge("Below pass score")
 
 
 def person_ratings_table(entries: list[tuple[Requirement, list[Rating]]], resumes: list[Resume]) -> Table:
@@ -18,9 +31,11 @@ def person_ratings_table(entries: list[tuple[Requirement, list[Rating]]], resume
         rows.append({
             "requirement": requirement.title,
             "combined": _score(by_cv[None]) if None in by_cv else "",
+            "fit": _fit(requirement, by_cv[None]) if None in by_cv else "",
             "cvs": ", ".join(f"{r.filename}: {_score(by_cv[r.id])}" for r in resumes if r.id in by_cv),
             "actions": Actions([Action("Open results", "la-search", href=f"/requirements/{requirement.id}/matches")]),
         })
-    columns = [Column("requirement", "Requirement"), Column("combined", "Combined"), Column("cvs", "CVs"),
+    columns = [Column("requirement", "Requirement"), Column("combined", "Combined"), Column("fit", "Fit"),
+               Column("cvs", "CVs"),
                Column("actions", "")]
     return Table("person-ratings", columns, rows, "Not rated yet.")

@@ -71,6 +71,15 @@ class Badge:
 
 
 @dataclass(frozen=True)
+class Badges:
+    """Several badges that wrap; the empty message shows when there are none."""
+
+    items: Sequence[Badge]
+    empty: str = ""
+    kind: str = "badges"
+
+
+@dataclass(frozen=True)
 class Stacked:
     """A main value with a quieter line under it."""
 

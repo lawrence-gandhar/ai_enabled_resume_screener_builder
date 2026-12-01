@@ -22,6 +22,7 @@ async def _list_context(request: Request, query: str = "") -> dict:
     found = services(request)
     people, resumes = await found.people.list(), await found.resumes.list()
     skills = await found.people.skill_names()
+    fits = await found.matches.fits()
     wanted = query.strip().casefold()
     shown = [p for p in people
              if any(wanted in text.casefold() for text in (p.name, p.email or "", *skills.get(p.id, [])))]
@@ -35,9 +36,9 @@ async def _list_context(request: Request, query: str = "") -> dict:
     readable = unread - {r.person_id for r in resumes if is_busy(r)}
     return {
         "table_data": presenter.people_table(
-            shown, {k: len(v) for k, v in skills.items()}, file_counts, readable),
+            shown, skills, {p.id: match_presenter.fit_badges(fits, p.id) for p in shown}, file_counts, readable),
         "uploads": presenter.uploads_table(waiting) if waiting else None, "total": len(people), "query": query,
-        "polling": any(is_busy(r) for r in resumes),
+        "polling": any(is_busy(r) for r in resumes) or await found.matches.rating_busy([r.id for r in resumes]),
     }
 
 
@@ -48,13 +49,18 @@ async def _region(request: Request, messages: list[tuple[str, str]] = ()) -> Tem
 async def _person_context(request: Request, person_id: str) -> dict:
     profile = await services(request).people.profile(person_id)
     ratings = await services(request).matches.for_person(person_id)
+    fits = await services(request).matches.fits()
+    cv_ids = [r.id for r in profile.resumes]
+    cv_fits = {r.id: match_presenter.fit_badges(fits, person_id, r.id) for r in profile.resumes if r.is_read}
     return {
         "ratings": match_presenter.person_ratings_table(ratings, profile.resumes),
+        "skills": presenter.skill_badges(profile),
         "person": profile.person, "contact": presenter.contact_rows(profile.person),
         "sections": presenter.profile_sections(profile),
-        "files": presenter.person_files(profile.person, profile.resumes),
+        "files": presenter.person_files(profile.person, profile.resumes, cv_fits),
         "unverified": [(r.filename, r.unverified) for r in profile.resumes if r.unverified],
-        "polling": any(is_busy(r) for r in profile.resumes),
+        "polling": (any(is_busy(r) for r in profile.resumes)
+                    or await services(request).matches.rating_busy(cv_ids)),
     }
 
 
@@ -93,7 +99,7 @@ class PeopleController(Controller):
     @get("/{person_id:str}")
     async def show(self, request: Request, person_id: str, notice: str = "") -> Template:
         context = await _person_context(request, person_id)
-        if not request.headers.get("hx-request"):  # the page refreshes itself while a CV is read
+        if not request.headers.get("hx-request"):  # the page refreshes itself during background work
             await request.app.state.audit.record(actor(request), "person.view", context["person"].name, "success")
         return app_page(request, "person.html", "/people", title=context["person"].name,
                         notice=NOTICES.get(notice), **context)
