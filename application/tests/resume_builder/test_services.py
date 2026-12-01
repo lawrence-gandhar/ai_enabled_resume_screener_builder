@@ -3,28 +3,7 @@ from sqlalchemy import select
 
 from app.modules.resume_builder.errors import Rejected
 from tests.resume_builder.fakes import blank_pdf, pdf
-
-PYTHON_CV = ("Asha Rao", "asha@example.com", "Built Python services at Acme Ltd", "SQL reporting")
-JAVA_CV = ("Ben Ode", "ben@example.com", "Wrote Java applications at Globex", "SQL tuning")
-NURSE_CV = ("Cara Lim", "cara@example.com", "Nursing at City Hospital")
-
-
-def reply(schema: str, prompt: str) -> dict:
-    if schema == "CandidateDetails":
-        name = next((n for n in ("Asha Rao", "Ben Ode", "Cara Lim", "Dev Nair") if n in prompt), "")
-        email = "asha@example.com" if "asha@example.com" in prompt else ""
-        return {"name": name, "email": email}
-    if schema == "Judgement":
-        verdicts = []
-        for index, (word, quote) in enumerate([("Python", "Python services"), ("SQL", "SQL")]):
-            if word in prompt.split("RESUME")[-1]:
-                if quote not in prompt:
-                    quote = f"{word} scripts"
-                verdicts.append({"criterion": index + 1, "verdict": "met", "quote": quote})
-        return {"verdicts": verdicts}
-    return {"headline": "", "summary": "", "skills": ["Python", "Rust"], "experience": [], "education": [],
-            "certifications": []}
-
+from tests.resume_builder.replies import JAVA_CV, NURSE_CV, PYTHON_CV, reply
 
 def requirement_form(**changes) -> dict:
     return {"title": "Backend developer", "description": "APIs", "must_have": "Python\n",

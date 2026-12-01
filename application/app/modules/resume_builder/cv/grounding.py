@@ -14,7 +14,7 @@ def _numbers_supported(text: str, source: str) -> bool:
                for number in re.findall(r"\d+", text))
 
 
-def _highlight_supported(text: str, source: str) -> bool:
+def highlight_supported(text: str, source: str) -> bool:
     words = [w for w in re.findall(r"[^\W\d_]{4,}", normalise(text))]
     known = set(re.findall(r"[^\W\d_]{4,}", normalise(source)))
     overlap = sum(w in known for w in words) / len(words) if words else 0
@@ -45,7 +45,7 @@ def ground(content: CVContent, source: str) -> tuple[CVContent, list[str]]:
             continue
         highlights = []
         for line in job.highlights:
-            if _highlight_supported(line, source):
+            if highlight_supported(line, source):
                 highlights.append(line)
             else:
                 removed.append(f"Highlight: {line}")

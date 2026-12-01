@@ -11,7 +11,8 @@ from sqlalchemy import create_engine
 from app.modules.resume_builder.container import build_services
 from app.main import create_app
 from tests.resume_builder.fakes import pdf
-from tests.resume_builder.test_services import PYTHON_CV, reply, requirement_form
+from tests.resume_builder.replies import PYTHON_CV, reply
+from tests.resume_builder.test_services import requirement_form
 
 HTMX = {"HX-Request": "true"}
 

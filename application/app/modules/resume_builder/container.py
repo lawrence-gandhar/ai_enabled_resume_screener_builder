@@ -13,6 +13,7 @@ from app.modules.resume_builder.llm.base import Embedder, LanguageModel
 from app.modules.resume_builder.llm.ollama import OllamaClient
 from app.modules.resume_builder.matching.judge import Judge
 from app.modules.resume_builder.matching.service import MatchService
+from app.modules.resume_builder.people.extractor import Extractor
 from app.modules.resume_builder.repository import Repository
 from app.modules.resume_builder.requirements.service import RequirementService
 from app.modules.resume_builder.resumes.files import FileStore
@@ -29,6 +30,7 @@ class Services:
     cvs: CVService
     ingest: IngestJob
     audit: AuditService
+    repository: Repository
 
     async def run_job(self, kind: str, item_id: str) -> None:
         jobs = {"ingest": self.ingest.run, "match": self.matches.run, "cv": self.cvs.run}
@@ -61,6 +63,7 @@ def build_services(
         requirements=requirements,
         matches=MatchService(repository, requirements, embedder, vectors, Judge(model), queue, audit, settings),
         cvs=CVService(repository, resumes, requirements, model, PdfRenderer(), queue, audit, settings),
-        ingest=IngestJob(repository, files, embedder, model, vectors, settings),
+        ingest=IngestJob(repository, files, embedder, Extractor(model, settings.text_limit), vectors, settings),
         audit=audit,
+        repository=repository,
     )
