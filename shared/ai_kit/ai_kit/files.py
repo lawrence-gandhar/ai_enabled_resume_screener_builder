@@ -3,6 +3,17 @@ from pathlib import Path, PurePosixPath
 from ai_kit.errors import Rejected
 
 MAX_FILES = 20  # in one upload
+MAX_UPLOAD_TOTAL_MB = 200  # all of one upload's files together, which are held in memory
+
+
+def upload_limit_mb(max_file_mb: int) -> int:
+    """The most one upload may hold: room for every file allowed, but never beyond the total."""
+    return min(max_file_mb * MAX_FILES, max(MAX_UPLOAD_TOTAL_MB, max_file_mb))
+
+
+def upload_hint(max_file_mb: int) -> str:
+    return (f"PDF files up to {max_file_mb} MB each, {MAX_FILES} at a time "
+            f"and {upload_limit_mb(max_file_mb)} MB in all.")
 
 
 def check_pdf(data: bytes, max_mb: int) -> None:

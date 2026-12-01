@@ -77,7 +77,7 @@ Upload: PDF → check file → save, shown as **Not analyzed**. No model is call
 
 **Analyze** (clicked): text → vectors → model extracts every detail into a fixed shape → code keeps only what is found in the text → saved on the resume → person profile rebuilt.
 
-- PDF only (checked by content), up to 10 MB and 20 pages, several at once. Identical files are rejected.
+- PDF only (checked by content), up to 100 MB (10 MB until 2026-12-01) and 20 pages, several at once. Identical files are rejected.
 - Status: not analyzed, queued, processing, analyzed, failed (reason shown).
 - **Analyze** on one file, **Analyze selected** for ticked files, or **Analyze all** for every file not analyzed. One job per file.
 - A person appears only after their CV is analyzed, because the name and email come from the analysis. Until then the file is listed on People under **CVs not analyzed**.

@@ -58,7 +58,7 @@ def test_upload_is_queued_then_indexed(run, world):
 
 
 @pytest.mark.parametrize(("data", "code"), [
-    (b"hello", "not_pdf"), (b"", "not_pdf"), (b"%PDF-" + b"0" * (11 * 1024 * 1024), "too_large")])
+    (b"hello", "not_pdf"), (b"", "not_pdf"), (b"%PDF-" + b"0" * (101 * 1024 * 1024), "too_large")])
 def test_bad_uploads_are_rejected(run, data, code):
     async def scenario(s):
         with pytest.raises(Rejected) as error:

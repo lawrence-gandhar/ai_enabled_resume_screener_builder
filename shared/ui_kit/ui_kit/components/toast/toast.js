@@ -13,7 +13,9 @@
     show();
   };
   document.addEventListener("htmx:afterSettle", show);
-  document.addEventListener("htmx:responseError", () => fail("That did not work. Reload the page and try again."));
+  document.addEventListener("htmx:responseError", (event) => fail(event.detail.xhr.status === 413
+    ? "These files are too large to upload together. Upload fewer at a time."
+    : "That did not work. Reload the page and try again."));
   document.addEventListener("htmx:sendError", () => fail("The server cannot be reached."));
   show();
 })();

@@ -346,6 +346,15 @@ def test_question_posts_need_a_login_and_csrf(client, path):
     assert client.post(address, follow_redirects=False).status_code in (303, 403)
 
 
+def test_the_upload_area_states_both_limits(client):
+    for path in (BASE, "/people"):
+        assert "PDF files up to 100 MB each, 20 at a time and 200 MB in all." in client.get(path).text
+
+
+def test_an_upload_too_large_altogether_is_refused(client):
+    assert client.app.request_max_body_size == 201 * 1024 * 1024
+
+
 def test_a_shortfall_is_explained(client, world):
     role, path = prepared(client, world)
     world.model.reply = lambda schema, prompt: {"questions": []}

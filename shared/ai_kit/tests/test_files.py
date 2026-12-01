@@ -1,5 +1,5 @@
 from ai_kit.errors import Rejected
-from ai_kit.files import FileStore, check_pdf, clean_filename
+from ai_kit.files import FileStore, check_pdf, clean_filename, upload_limit_mb
 import pytest
 
 
@@ -27,3 +27,8 @@ def test_only_pdfs_within_the_size_limit_pass(data, code):
     with pytest.raises(Rejected) as error:
         check_pdf(data, max_mb=1)
     assert error.value.code == code
+
+
+@pytest.mark.parametrize(("per_file", "together"), [(1, 20), (10, 200), (50, 200), (100, 200)])
+def test_one_upload_holds_at_most_200_mb(per_file, together):
+    assert upload_limit_mb(per_file) == together

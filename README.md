@@ -86,7 +86,8 @@ the rest. A person's page shows which requirements each CV fits and every score.
 
 ### Limits
 
-- Text PDFs only; scanned pages do not work. Up to 10 MB and 20 pages per file, 20 files per upload.
+- Text PDFs only; scanned pages do not work. Up to 100 MB (`MAX_UPLOAD_MB`) and 20 pages per file,
+  20 files and 200 MB per upload.
   An identical file is rejected.
 - Background jobs run one at a time, in the order you started them, and cannot be cancelled. A large
   selection delays anything started after it.
@@ -168,7 +169,7 @@ All settings are in `.env`; [.env.example](.env.example) lists them with their d
 | `ALLOWED_DB_HOSTS` | Optional list of database hosts that may be connected to |
 | `OLLAMA_URL`, `OLLAMA_CHAT_MODEL`, `OLLAMA_EMBED_MODEL` | The Ollama server and its models |
 | `OLLAMA_TIMEOUT`, `OLLAMA_CONTEXT_SIZE` | Seconds to wait for a reply, and the model's context size |
-| `MAX_UPLOAD_MB`, `MAX_PAGES` | Upload size for all PDFs; pages in a CV |
+| `MAX_UPLOAD_MB`, `MAX_PAGES` | Size of one PDF (1 to 100, default 100); pages in a CV |
 | `INTERVIEW_MAX_PAGES` | Pages in an interview document |
 
 ## Back up and upgrade
