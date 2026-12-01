@@ -3,10 +3,11 @@
 Decided 2026-11-30: one system, one web application, divided into modules. This replaces the earlier "separate services" approach.
 
 ```
-Browser ─→ web (one sign-in, menu, dashboard, audit)
+Admin ───────→ web (one sign-in, menu, dashboard, audit)
              ├── module: Data Management
              ├── module: Resume Builder ──jobs──→ worker ──→ Ollama
              └── module: Interview Management ──jobs──→ worker
+Test takers ─→ portal (participant sign-in, their own tests only)
            PostgreSQL with pgvector, Redis, uploaded files
 ```
 
@@ -14,6 +15,7 @@ Browser ─→ web (one sign-in, menu, dashboard, audit)
 
 - A module lives in `application/app/modules/<name>/` and is added through its `build` function, which returns the contract in `application/app/module.py`: menu links, pages, audit names and its dashboard section.
 - A module declares the background jobs it runs in the same contract. Job kinds are unique across modules.
+- The portal is the same code started by `application/app/portal.py`. A module gives it pages and its sign-in as a `PortalPart`. It gets no Admin password, no encryption key and no uploaded files, but shares the database and Redis passwords.
 - A module never imports another module. A test enforces this.
 - A module owns its tables. If one module needs another's data, it goes through an interface defined for that purpose.
 - Interview Management reads Resume Builder's requirements through `RequirementDirectory` in `application/app/module.py`. Its tables refer to a requirement by ID only, without a foreign key.

@@ -6,9 +6,9 @@ One web application, running in Docker, made of modules:
 |---|---|
 | Data Management | Stores PostgreSQL connections, with encrypted passwords |
 | Resume Builder | Analyzes PDF CVs, rates the CVs you choose against requirements and generates tailored CVs |
-| Interview Management | Stores PDF documents, writes interview questions from them and lets you approve each one |
+| Interview Management | Stores PDF documents, writes interview questions from them, and manages the people invited to tests |
 
-The modules share one sign-in, menu, dashboard and audit log. In Data Management, choosing tables,
+The modules share one Admin sign-in, menu, dashboard and audit log. Test takers use a separate portal. In Data Management, choosing tables,
 building queries and pipelines are not built yet. In Resume Builder, editing a CV or a profile by
 hand and merging people are not built yet.
 
@@ -31,7 +31,8 @@ from `.env`.
 | Apply a change in `.env` | `docker compose up -d` |
 | Follow background jobs | `docker compose logs -f worker` |
 
-- The web port is reachable from this computer only, unless you change `WEB_BIND`.
+- Participants use the [test portal](#test-portal) at http://localhost:8001.
+- Both ports are reachable from this computer only, unless you change `WEB_BIND` or `PORTAL_BIND`.
 - Set a strong `POSTGRES_PASSWORD` outside local development. Changing it after the first start does
   not change the password stored in the database.
 - Back up `ENCRYPTION_KEY` separately from the database. Stored connection passwords cannot be
@@ -115,7 +116,8 @@ email addresses, phone numbers and links are removed from the text before it is 
 ## Interview Management
 
 Tests with timed multiple-choice questions are being built in stages. Today you can prepare documents,
-generate questions from them and approve them. Taking a test is not built yet.
+generate and approve questions, add participants, assign them and let them log in to the test portal.
+Taking a test is not built yet.
 
 1. **Upload** PDFs on **Documents**. Uploading only stores them.
 2. **Vectorize** them: tick files and press **Vectorize selected**, or press **Vectorize all**. Each
@@ -162,6 +164,31 @@ document, but that does not prove the marked answer is right or the other option
 - After raising the limit, run `docker compose up -d`, then vectorize a failed document again.
 - Document text is sent to your Ollama address. Files and vectors stay in this project's Docker volumes.
 
+### Test portal
+
+Participants log in at http://localhost:8001 (or your `PORTAL_PORT`), a separate web page that has
+none of the Admin's pages. It accepts participant accounts only, and is given neither the Admin
+password nor `ENCRYPTION_KEY`. It does use the same database and Redis passwords as the Admin page, so
+someone who broke into the portal could read CVs and stored connections (connection passwords stay
+encrypted).
+
+### Open the portal to other computers
+
+The portal listens on this computer only. **No HTTPS server is included**, and without HTTPS
+passwords cross the network in the clear. To open it:
+
+1. Put an HTTPS server (a reverse proxy) in front of port `PORTAL_PORT`.
+2. In `.env` set `PORTAL_URL` to the address participants use, such as `https://tests.example.com`, and
+   `PORTAL_COOKIE_SECURE=true`.
+3. If the HTTPS server runs on another computer, set `PORTAL_BIND` to the address of this computer
+   that it connects to. Do not use `0.0.0.0` unless a firewall limits who reaches the port.
+4. Set `PORTAL_PROXY_IPS` to the HTTPS server's address as the portal sees it, so that blocked logins
+   count each visitor's address instead of the server's. For a server on this computer this is
+   usually the Docker network's gateway.
+5. Run `docker compose up -d`.
+
+Leave the Admin page (`WEB_BIND`) on this computer.
+
 ## Add a database connection
 
 Open **Connections**, choose **Add connection**, fill in the form, **Test connection**, then save.
@@ -177,8 +204,11 @@ All settings are in `.env`; [.env.example](.env.example) lists them with their d
 
 | Setting | Purpose |
 |---|---|
-| `ADMIN_USERNAME`, `ADMIN_PASSWORD` | The one sign-in |
-| `WEB_BIND`, `WEB_PORT` | Where the web page listens |
+| `ADMIN_USERNAME`, `ADMIN_PASSWORD` | The Admin's sign-in |
+| `WEB_BIND`, `WEB_PORT` | Where the Admin's web page listens |
+| `PORTAL_BIND`, `PORTAL_PORT` | Where the test portal listens |
+| `PORTAL_URL` | The address test links start with |
+| `PORTAL_COOKIE_SECURE`, `PORTAL_PROXY_IPS` | For a portal behind HTTPS |
 | `COOKIE_SECURE` | `false` for plain HTTP, `true` behind HTTPS |
 | `ALLOWED_DB_HOSTS` | Optional list of database hosts that may be connected to |
 | `OLLAMA_URL`, `OLLAMA_CHAT_MODEL`, `OLLAMA_EMBED_MODEL` | The Ollama server and its models |

@@ -26,10 +26,16 @@ x-app-env: &app-env
   MAX_PAGES: ${MAX_PAGES:-20}
   # Interview Management
   INTERVIEW_MAX_PAGES: ${INTERVIEW_MAX_PAGES:-200}
+  PORTAL_URL: ${PORTAL_URL:-http://localhost:${PORTAL_PORT:-8001}}
 
 x-app: &app
   image: resume-screener/app:dev
   build: .
+
+x-web-healthcheck: &web-healthcheck
+  test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=5)"]
+  interval: 10s
+  retries: 6
 
 # Lets the app reach services running on this computer, such as a database or Ollama.
 x-hosts: &hosts
@@ -95,10 +101,29 @@ services:
         condition: service_completed_successfully
       redis:
         condition: service_healthy
-    healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=5)"]
-      interval: 10s
-      retries: 6
+    healthcheck: *web-healthcheck
+
+  # The test portal: only the database and Redis, and no Admin password or encryption key.
+  portal:
+    <<: *app
+    restart: unless-stopped
+    command: ["uvicorn", "--factory", "app.portal:build", "--host", "0.0.0.0", "--port", "8000", "--no-server-header"]
+    environment:
+      <<: *database-url
+      REDIS_URL: redis://:${REDIS_PASSWORD:?set in .env}@redis:6379/0
+      ENVIRONMENT: ${ENVIRONMENT:-production}
+      SECRET_KEY: ${SECRET_KEY:?set in .env}
+      COOKIE_SECURE: ${PORTAL_COOKIE_SECURE:-${COOKIE_SECURE:-true}}
+      # Which proxy may say where a visitor really comes from.
+      FORWARDED_ALLOW_IPS: ${PORTAL_PROXY_IPS:-127.0.0.1}
+    ports:
+      - "${PORTAL_BIND:-127.0.0.1}:${PORTAL_PORT:-8001}:8000"
+    depends_on:
+      seeder:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    healthcheck: *web-healthcheck
 
   worker:
     <<: *app
