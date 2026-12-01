@@ -36,7 +36,7 @@ def build_modules(
         modules.data_management.build(settings, resources, adapters=adapters, resolve=resolve),
         resume,
         modules.interview_management.build(
-            settings, resources, requirements=resume.requirements, queue=queue, embedder=embedder,
+            settings, resources, requirements=resume.requirements, queue=queue, embedder=embedder, model=model,
             vectors=document_vectors),
     ]
 

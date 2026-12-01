@@ -3,7 +3,7 @@
 from pathlib import Path
 
 from ai_kit.jobs import JobQueue
-from ai_kit.llm.base import Embedder
+from ai_kit.llm.base import Embedder, LanguageModel
 from ai_kit.vectors import VectorStore
 from litestar import Request
 from service_kit.app import Resources
@@ -34,10 +34,11 @@ def build(
     requirements: RequirementDirectory,
     queue: JobQueue,
     embedder: Embedder | None = None,
+    model: LanguageModel | None = None,
     vectors: VectorStore | None = None,
 ) -> Module:
     services = build_services(settings, resources.sessions, resources.audit, requirements=requirements, queue=queue,
-                              embedder=embedder, vectors=vectors)
+                              embedder=embedder, model=model, vectors=vectors)
     return Module(
         name="Interview Management",
         navigation=(("Documents", "/interview/documents", "la-file-pdf"),

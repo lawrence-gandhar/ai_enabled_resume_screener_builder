@@ -1,4 +1,4 @@
-"""Reviewing questions: only approved ones will be used in tests."""
+"""Asking for questions and reviewing them: only approved ones will be used in tests."""
 
 from __future__ import annotations
 
@@ -7,17 +7,20 @@ import re
 import unicodedata
 
 from ai_kit.errors import Rejected
+from ai_kit.jobs import JobQueue, is_busy, submit
 from ai_kit.quotes import normalise
 from service_kit.audit.service import AuditService
 from service_kit.errors import AppError, ErrorCode
 
 from app.module import RequirementDirectory, RequirementInfo
-from app.modules.interview_management.models import Question
+from app.modules.interview_management.models import GenerationRun, Question
+from app.modules.interview_management.questions.sources import Sources
 from app.modules.interview_management.repository import Repository
 
 STATUSES = ("draft", "approved", "rejected")
 OPTIONS = 4
 MAX_MARKS = 100
+MAX_WANTED = 50  # questions in one run
 REPEATED = "Another question says the same."
 
 
@@ -57,8 +60,36 @@ def parse_edit(data: dict[str, str]) -> dict:
 
 
 class QuestionService:
-    def __init__(self, repository: Repository, requirements: RequirementDirectory, audit: AuditService) -> None:
+    def __init__(self, repository: Repository, requirements: RequirementDirectory, audit: AuditService,
+                 queue: JobQueue, sources: Sources) -> None:
         self._repository, self._requirements, self._audit = repository, requirements, audit
+        self._queue, self._sources = queue, sources
+
+    async def start(self, actor: str, requirement_id: str, count_text: str) -> GenerationRun:
+        """Queue the writing of new questions."""
+        requirement = await self.requirement(requirement_id)
+        text = str(count_text).strip()
+        count = int(text) if re.fullmatch(r"[0-9]{1,2}", text) else 0
+        if not 1 <= count <= MAX_WANTED:
+            raise Rejected("bad_count")
+        if not await self._sources.usable(requirement_id):
+            raise Rejected("no_documents")
+        if any(is_busy(run) for run in await self._runs(requirement_id)):
+            raise Rejected("busy")
+        run = GenerationRun(requirement_id=requirement_id, requested=count)
+        await self._repository.add(run)
+        await self._audit.record(actor, "question.generate", requirement.title, "success",
+                                 {"requirement_id": requirement_id, "count": count})
+        await submit(self._queue, self._repository, run, "questions")
+        return await self._repository.get(GenerationRun, run.id)
+
+    async def latest_run(self, requirement_id: str) -> GenerationRun | None:
+        return next(iter(await self._runs(requirement_id)), None)
+
+    async def _runs(self, requirement_id: str) -> list[GenerationRun]:
+        """Newest first."""
+        return await self._repository.find(
+            GenerationRun, GenerationRun.requirement_id == requirement_id, order=GenerationRun.created_at.desc())
 
     async def requirement(self, requirement_id: str) -> RequirementInfo:
         found = await self._requirements.find(requirement_id)

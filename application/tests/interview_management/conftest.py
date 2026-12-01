@@ -5,7 +5,7 @@ from service_kit.db import Base, create_engine_and_sessions
 
 from app.config import load_settings
 from app.modules.interview_management.container import build_services
-from tests.resume_builder.fakes import FakeEmbedder, MemoryVectorStore, RecordingQueue
+from tests.resume_builder.fakes import FakeEmbedder, FakeModel, MemoryVectorStore, RecordingQueue
 
 
 class NoRequirements:
@@ -22,10 +22,11 @@ class World:
     def __init__(self, settings_values):
         self.settings = load_settings(**settings_values)
         self.embedder, self.queue, self.vectors = FakeEmbedder(), RecordingQueue(), MemoryVectorStore()
+        self.model, self.requirements = FakeModel(), NoRequirements()
 
     def services(self, sessions, audit):
-        return build_services(self.settings, sessions, audit, requirements=NoRequirements(), queue=self.queue,
-                              embedder=self.embedder, vectors=self.vectors)
+        return build_services(self.settings, sessions, audit, requirements=self.requirements, queue=self.queue,
+                              embedder=self.embedder, model=self.model, vectors=self.vectors)
 
 
 @pytest.fixture

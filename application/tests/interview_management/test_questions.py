@@ -36,7 +36,8 @@ def reviewing(run):
     """Run a scenario with a review service over requirement `a`."""
     def runner(scenario):
         async def prepared(s):
-            return await scenario(QuestionService(s.repository, Requirements(), s.audit), s)
+            service = QuestionService(s.repository, Requirements(), s.audit, queue=None, sources=None)
+            return await scenario(service, s)
 
         return run(prepared)
 
