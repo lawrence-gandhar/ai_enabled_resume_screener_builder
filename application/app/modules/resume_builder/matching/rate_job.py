@@ -5,6 +5,7 @@ from collections.abc import Callable
 from ai_kit.chunking import split
 from ai_kit.graph.failures import failure_code
 from ai_kit.graph.outcome import Skip
+from ai_kit.llm.base import ModelError
 
 from app.modules.resume_builder.matching.cv_text import render
 from app.modules.resume_builder.matching.database import best
@@ -33,8 +34,9 @@ class RateJob:
         resume = await self._repository.get(Resume, resume_id)
         if resume is None:
             raise Skip
-        if resume.is_read and await self._pending(resume_id):
-            await self._work(resume)
+        if resume.is_read and await self._pending(resume_id) and await self._work(resume):
+            # The pairs are already marked failed; raising makes the batch count this CV as failed, not done.
+            raise ModelError("model_bad_reply")
 
     async def fail(self, resume_id: str, code: str) -> None:
         """Record a failed rating on the pairs that were being worked on."""
@@ -59,7 +61,8 @@ class RateJob:
                     found.append((pair, requirement))
         return found
 
-    async def _work(self, resume: Resume) -> None:
+    async def _work(self, resume: Resume) -> bool:
+        """Rate the pending pairs. True when the model left criteria out and some pair failed for it."""
         text = render(Extraction.model_validate(resume.extracted), resume.candidate_name)
         tried: set[str] = set()
         seen: list[tuple[RatingState, Requirement]] = []
@@ -77,16 +80,19 @@ class RateJob:
                                     verdict=v.verdict, quote=v.quote)
                     for v in verdicts if v.verdict != "not_checked"]
             if rows and not await self._store.save_answers(resume.id, rows):
-                return  # the CV was deleted
+                return False  # the CV was deleted
             await self._ratings.refresh_answered(
                 resume.person_id, {criterion_key(row.text) for row in rows},
                 [requirement.id for _, requirement in seen])
+        failed = False
         for pair, requirement in seen:
             left = await self._ratings.missing(resume, [requirement])
             if any(criterion_key(c["text"]) in tried for c in left):
                 await self._store.mark([pair.id], "failed", "model_bad_reply")  # the model left criteria out
+                failed = True
             else:
                 await self._store.mark([pair.id], "ready")
+        return failed
 
     async def _fail(self, resume: Resume, code: str) -> None:
         """Pairs being worked on fail, unless they already have every answer."""
