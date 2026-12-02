@@ -13,14 +13,15 @@ STEP_NAMES = [*STEPS, "rate"]  # in the order cv_steps runs them
 
 def cv_steps(ingest: IngestJob, rate: RateJob) -> list[Step]:
     """Reading the CV (skipped when it is read), then rating what its chosen requirements need."""
-    def step(call) -> Step:
+    def step(call, *, with_batch: bool = False) -> Step:
         async def run(state: dict) -> dict:
-            await call(state["resume_id"])
+            await (call(state["resume_id"], state["batch_id"]) if with_batch else call(state["resume_id"]))
             return {}
 
         return run
 
-    return [*(step(getattr(ingest, name)) for name in STEPS), step(rate.rate)]
+    # Rating gets the batch id, so it can pause between its own steps and tell what it is doing.
+    return [*(step(getattr(ingest, name)) for name in STEPS), step(rate.rate, with_batch=True)]
 
 
 class FailureRecorder:

@@ -1,40 +1,45 @@
 """Asks the model what the requirements chosen for one CV still need to know."""
 
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 
-from ai_kit.chunking import split
 from ai_kit.graph.failures import failure_code
 from ai_kit.graph.outcome import Skip
 from ai_kit.llm.base import ModelError
 
-from app.modules.resume_builder.matching.cv_text import render
-from app.modules.resume_builder.matching.database import best
-from app.modules.resume_builder.matching.judge import BATCH, Judge
-from app.modules.resume_builder.matching.models import CriterionAnswer, RatingState
+from app.modules.resume_builder.matching.judge import Judge
+from app.modules.resume_builder.matching.models import RatingState
+from app.modules.resume_builder.matching.rating_graph import RatingGraph, Report
 from app.modules.resume_builder.matching.ratings import RatingService
 from app.modules.resume_builder.matching.repository import RatingRepository
-from app.modules.resume_builder.matching.scoring import Verdict
 from app.modules.resume_builder.models import Requirement, Resume
-from app.modules.resume_builder.people.keys import criterion_key
-from app.modules.resume_builder.people.schema import Extraction
 from app.modules.resume_builder.repository import Repository
 
-PART_OVERLAP = 200
 PENDING = ("queued", "processing")
+IsPaused = Callable[[str], Awaitable[bool]]
+
+
+async def _never_paused(batch_id: str) -> bool:
+    return False
+
+
+async def _no_report(batch_id: str, resume_id: str, detail: str) -> None:
+    return None
 
 
 class RateJob:
     def __init__(self, repository: Repository, store: RatingRepository, ratings: RatingService,
-                 judge: Judge, text_limit: Callable[[], int]) -> None:
+                 judge: Judge, text_limit: Callable[[], int], is_paused: IsPaused | None = None,
+                 report: Report | None = None) -> None:
         self._repository, self._store, self._ratings = repository, store, ratings
         self._judge, self._text_limit = judge, text_limit
+        self._graph = RatingGraph(repository, store, ratings, judge, text_limit, self._pending,
+                                  is_paused or _never_paused, report or _no_report)
 
-    async def rate(self, resume_id: str) -> None:
-        """Rate what the CV's chosen requirements still need. Raises on failure; Skip if the CV is gone."""
-        resume = await self._repository.get(Resume, resume_id)
-        if resume is None:
-            raise Skip
-        if resume.is_read and await self._pending(resume_id) and await self._work(resume):
+    async def rate(self, resume_id: str, batch_id: str = "") -> None:
+        """Rate what the CV's chosen requirements still need. Raises on failure; Skip if the CV is gone.
+
+        With a batch id the rating can be paused between its steps and tells what it is doing."""
+        if await self._graph.run(resume_id, batch_id):
             # The pairs are already marked failed; raising makes the batch count this CV as failed, not done.
             raise ModelError("model_bad_reply")
 
@@ -61,39 +66,6 @@ class RateJob:
                     found.append((pair, requirement))
         return found
 
-    async def _work(self, resume: Resume) -> bool:
-        """Rate the pending pairs. True when the model left criteria out and some pair failed for it."""
-        text = render(Extraction.model_validate(resume.extracted), resume.candidate_name)
-        tried: set[str] = set()
-        seen: list[tuple[RatingState, Requirement]] = []
-        # Looked up again each round, so that a pair chosen meanwhile is included.
-        while pending := await self._pending(resume.id):
-            seen = pending
-            await self._store.mark([pair.id for pair, _ in seen], "processing")
-            missing = await self._ratings.missing(resume, [requirement for _, requirement in seen])
-            todo = [c for c in missing if criterion_key(c["text"]) not in tried][:BATCH]
-            if not todo:
-                break
-            verdicts = await self._assess(todo, text)
-            tried.update(criterion_key(c["text"]) for c in todo)
-            rows = [CriterionAnswer(resume_id=resume.id, key=criterion_key(v.criterion), text=v.criterion,
-                                    verdict=v.verdict, quote=v.quote)
-                    for v in verdicts if v.verdict != "not_checked"]
-            if rows and not await self._store.save_answers(resume.id, rows):
-                return False  # the CV was deleted
-            await self._ratings.refresh_answered(
-                resume.person_id, {criterion_key(row.text) for row in rows},
-                [requirement.id for _, requirement in seen])
-        failed = False
-        for pair, requirement in seen:
-            left = await self._ratings.missing(resume, [requirement])
-            if any(criterion_key(c["text"]) in tried for c in left):
-                await self._store.mark([pair.id], "failed", "model_bad_reply")  # the model left criteria out
-                failed = True
-            else:
-                await self._store.mark([pair.id], "ready")
-        return failed
-
     async def _fail(self, resume: Resume, code: str) -> None:
         """Pairs being worked on fail, unless they already have every answer."""
         for pair, requirement in await self._pending(resume.id):
@@ -103,10 +75,3 @@ class RateJob:
                 await self._store.mark([pair.id], "failed", code)
             else:
                 await self._store.mark([pair.id], "ready")
-
-    async def _assess(self, criteria: list[dict], text: str) -> list[Verdict]:
-        """A long reading is judged in parts, keeping the best answer to each criterion."""
-        limit = self._text_limit()  # asked for on each rating, so a reloaded context size reaches the next job
-        parts = [text] if len(text) <= limit else split(text, limit, PART_OVERLAP)
-        found = [await self._judge.assess(criteria, part) for part in parts]
-        return [best(answers) for answers in zip(*found)]

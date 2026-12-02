@@ -276,3 +276,35 @@ def test_retry_failed_on_a_rating_batch_rates_the_failed_pairs_again(run, world)
     assert failed == [("failed", "model_unauthorized")]
     assert after == [("ready", "")] and (batch.status, batch.done, batch.failed) == ("completed", 1, 0)
     assert scores and all(score >= 1 for score in scores.values())
+
+
+def test_a_rating_batch_tells_what_the_substep_is_doing(run, world, monkeypatch):
+    from app.modules.resume_builder.batches.repository import BatchRepository
+    from tests.resume_builder.test_ratings import Brain, require
+
+    told = []
+    real = BatchRepository.detail
+
+    async def recording(self, batch_id, resume_id, text):
+        told.append((batch_id, resume_id, text))
+        await real(self, batch_id, resume_id, text)
+
+    monkeypatch.setattr(BatchRepository, "detail", recording)
+    brain = Brain()
+    world.model.reply = brain
+
+    async def scenario(s):
+        brain.cvs["alpha"] = {"name": "Asha Rao", "email": "asha@example.com", "skills": [],
+                              "experience": [{"title": "Engineer", "employer": "Acme",
+                                              "highlights": ["Built payment APIs"]}]}
+        resume = await s.resumes.upload("admin", "alpha.pdf", pdf("Asha Rao", "asha@example.com", "Engineer", "Acme",
+                                                                   "Built payment APIs", "alpha"))
+        await s.batches.start_analyze("admin", [resume.id])
+        await s.run_job(*world.queue.jobs[-1])
+        requirement = await require(s, "Builds APIs")
+        await s.batches.start_rate("admin", [(requirement.id, resume.id)])
+        await s.run_job(*world.queue.jobs[-1])
+        return resume.id, await s.batches.current("rate")
+
+    resume_id, batch = run(scenario)
+    assert (batch.id, resume_id, "judging part 1 of 1") in told
