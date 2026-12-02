@@ -29,6 +29,9 @@ x-app-env: &app-env
   # Interview Management
   INTERVIEW_MAX_PAGES: ${INTERVIEW_MAX_PAGES:-200}
   PORTAL_URL: ${PORTAL_URL:-http://localhost:${PORTAL_PORT:-8001}}
+  # Settings: where the portal listens, shown read-only (Docker fixes it at start-up)
+  PORTAL_BIND: ${PORTAL_BIND:-127.0.0.1}
+  PORTAL_PORT: ${PORTAL_PORT:-8001}
 
 x-app: &app
   image: resume-screener/app:dev

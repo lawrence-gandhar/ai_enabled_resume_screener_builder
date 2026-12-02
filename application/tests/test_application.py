@@ -26,7 +26,9 @@ def client(settings_values):
         return None
 
     model = FakeModel()
-    app = create_app(load_settings(**settings_values), stores={"sessions": MemoryStore()}, limiter=MemoryLoginLimiter(),
+    # The Settings page shows the portal address; keep it apart from the old per-service localhost links.
+    settings = load_settings(**settings_values, portal_url="http://portal.example:8001")
+    app = create_app(settings, stores={"sessions": MemoryStore()}, limiter=MemoryLoginLimiter(),
                      health_checks={"database": ok, "redis": ok}, adapters={"postgresql": FakeAdapter()},
                      resolve=resolve, queue=RecordingQueue(), embedder=FakeEmbedder(), model=model,
                      vectors=MemoryVectorStore(), model_status=model,
@@ -38,14 +40,15 @@ def client(settings_values):
         yield test_client
 
 
-@pytest.mark.parametrize("path", ["/", "/connections", "/people", "/requirements", "/interview/documents", "/audit"])
+@pytest.mark.parametrize("path", ["/", "/settings", "/connections", "/people", "/requirements", "/interview/documents",
+                                  "/audit"])
 def test_one_sign_in_and_one_menu_reach_every_module(client, path):
     page = client.get(path)
     assert page.status_code == 200
-    for link in ('href="/"', 'href="/connections"', 'href="/people"', 'href="/requirements"', 'href="/interview/documents"',
-                 'href="/audit"'):
+    for link in ('href="/"', 'href="/settings"', 'href="/connections"', 'href="/people"', 'href="/requirements"',
+                 'href="/interview/documents"', 'href="/audit"'):
         assert link in page.text
-    for heading in ("Data Management", "Resume Builder", "Interview Management", "Administration"):
+    for heading in ("Settings", "Data Management", "Resume Builder", "Interview Management", "Administration"):
         assert f">{heading}<" in page.text
     assert "Resume Screener" in page.text and "localhost:" not in page.text
 
@@ -66,14 +69,15 @@ def _imports(path: Path) -> set[str]:
     return found
 
 
-NAMES = ("data_management", "resume_builder", "interview_management")
+NAMES = ("settings", "data_management", "resume_builder", "interview_management")
 
 
 @pytest.mark.parametrize(("module", "other"), [(one, two) for one in NAMES for two in NAMES if one != two])
 def test_modules_do_not_import_each_other_or_the_application(module, other):
-    allowed_from_app = ("app.module", f"app.modules.{module}")
     for path in (MODULES / module).rglob("*.py"):
         for name in _imports(path):
-            assert other not in name, (path, name)
-            if name == "app" or name.startswith("app."):
-                assert name.startswith(allowed_from_app), (path, name)
+            parts = name.split(".")
+            # By package, not by text: "settings" is also the name of each module's own settings file.
+            assert parts[:3] != ["app", "modules", other], (path, name)
+            if parts[0] == "app":
+                assert name == "app.module" or parts[:3] == ["app", "modules", module], (path, name)

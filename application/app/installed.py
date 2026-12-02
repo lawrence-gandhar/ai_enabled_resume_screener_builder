@@ -12,6 +12,7 @@ from app.config import Settings
 from app.module import JobHandler, Module
 from app.modules.data_management.connections.adapters.base import DatabaseAdapter
 from app.modules.data_management.connections.target import Resolver, system_resolver
+from app.modules.settings.service import Tester
 
 logger = logging.getLogger(__name__)
 
@@ -28,11 +29,15 @@ def build_modules(
     vectors: VectorStore | None = None,
     model_status: ModelStatus | None = None,
     document_vectors: VectorStore | None = None,
+    gateway_tester: Tester | None = None,
 ) -> list[Module]:
+    # Settings comes first: the others will read its live values.
+    settings_module = modules.settings.build(settings, resources, tester=gateway_tester)
     resume = modules.resume_builder.build(settings, resources, queue=queue, embedder=embedder, model=model,
                                           vectors=vectors, model_status=model_status)
     # A new module is added to this list; the menu, dashboard, audit names and jobs follow from it.
     return [
+        settings_module,
         modules.data_management.build(settings, resources, adapters=adapters, resolve=resolve),
         resume,
         modules.interview_management.build(

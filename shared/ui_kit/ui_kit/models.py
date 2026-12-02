@@ -23,7 +23,7 @@ class Tile:
     label: str
     value: str
     icon: str = "la-cube"
-    tone: str = "neutral"  # neutral, success, danger
+    tone: str = "neutral"  # neutral, success, danger, warning
 
 
 @dataclass(frozen=True)

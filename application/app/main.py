@@ -18,6 +18,7 @@ from app.dashboard import dashboard
 from app.installed import build_modules, job_handlers
 from app.modules.data_management.connections.adapters.base import DatabaseAdapter
 from app.modules.data_management.connections.target import Resolver, system_resolver
+from app.modules.settings.service import Tester
 from app.product import product
 
 APP_DIR = Path(__file__).parent
@@ -36,12 +37,13 @@ def create_app(
     vectors: VectorStore | None = None,
     model_status: ModelStatus | None = None,
     document_vectors: VectorStore | None = None,
+    gateway_tester: Tester | None = None,
 ) -> Litestar:
     resources = build_resources(settings)
     installed = build_modules(
         settings, resources, queue=queue or CeleryQueue(create_celery_app(settings)), adapters=adapters,
         resolve=resolve, embedder=embedder, model=model, vectors=vectors, model_status=model_status,
-        document_vectors=document_vectors)
+        document_vectors=document_vectors, gateway_tester=gateway_tester)
     job_handlers(installed)  # a job kind claimed twice stops start-up
     state: dict = {"modules": installed, "settings": settings}
     for module in installed:

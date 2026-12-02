@@ -1,0 +1,19 @@
+{% extends "layout/layout.html" %}
+{% from "page_header/page_header.html" import page_header %}
+{% from "page_grid/page_grid.html" import page_stack %}
+{% from "card/card.html" import card %}
+{% block content %}
+{{ page_header("Settings", env_note) }}
+{% call page_stack() %}
+  {% include "settings_form.html" %}
+  {% call card("Apply") %}
+    <div class="p-3">
+      <p>{{ in_force }}</p>
+      {% if pending %}<div class="alert alert-warning" role="alert"><i class="las la-exclamation-triangle"></i> Saved changes are not applied yet. Press Reload settings.</div>{% endif %}
+      {% if vectorize %}<div class="alert alert-warning" role="alert"><i class="las la-exclamation-triangle"></i> {{ vectorize }}</div>{% endif %}
+      <p>Test connection and Reload settings use the saved values. Reload settings tests them first and applies nothing if the test fails.</p>
+      {% include "settings_reload.html" %}
+    </div>
+  {% endcall %}
+{% endcall %}
+{% endblock %}

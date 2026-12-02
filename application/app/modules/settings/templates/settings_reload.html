@@ -1,0 +1,16 @@
+{% from "form_actions/form_actions.html" import form_actions %}
+<form id="settings-reload" method="post" hx-post="{{ path }}/reload" hx-target="#settings-reload" hx-swap="outerHTML" hx-disabled-elt="find button">
+  {% if problem %}
+  <div class="alert alert-danger" role="alert">Nothing was applied. {{ problem }}</div>
+  {% if offer_anyway %}
+  <div class="form-check mb-3">
+    <input class="form-check-input" type="checkbox" id="anyway" name="anyway" value="1">
+    <label class="form-check-label" for="anyway">Reload anyway, without a working connection</label>
+  </div>
+  {% endif %}
+  {% endif %}
+  {% call form_actions() %}
+    <button type="button" class="btn btn-light ui-button" hx-post="{{ path }}/test" hx-swap="none"><i class="las la-plug"></i>Test connection</button>
+    <button type="submit" class="btn btn-primary ui-button"><i class="las la-sync"></i>Reload settings</button>
+  {% endcall %}
+</form>
