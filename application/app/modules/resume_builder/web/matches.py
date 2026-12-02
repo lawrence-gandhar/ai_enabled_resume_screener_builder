@@ -2,7 +2,7 @@
 
 from litestar import Controller, Request, Response, get, post
 from litestar.params import Parameter
-from litestar.response import Template
+from litestar.response import Redirect, Template
 from service_kit import paging
 from service_kit.auth.guards import require
 from service_kit.paging import link, paged
@@ -11,8 +11,12 @@ from ui_kit import Page
 
 from app.modules.resume_builder.permissions import Permission
 from app.modules.resume_builder.presenters import batches as batch_presenter
+from app.modules.resume_builder.presenters import compare as compare_presenter
 from app.modules.resume_builder.presenters import matches as presenter
 from app.modules.resume_builder.web import NOTICES, services
+
+
+MIN_COMPARED, MAX_COMPARED = 2, 5
 
 
 async def _results_context(request: Request, requirement_id: str, number: int = 1, choose: int = 1,
@@ -52,6 +56,21 @@ class MatchController(Controller):
             return Response(None, status_code=204)
         context = await _results_context(request, requirement_id, number, choose)
         return page(request, "results_region.html", **context)
+
+    @get("/compare")
+    async def compare(self, request: Request, requirement_id: str) -> Redirect | Template:
+        people = list(dict.fromkeys(request.query_params.getall("people", [])))
+        back = Redirect(f"/requirements/{requirement_id}/matches?notice=compare_count", status_code=303)
+        if not MIN_COMPARED <= len(people) <= MAX_COMPARED:
+            return back
+        found = await services(request).matches.compare(requirement_id, people)
+        if len(found.candidates) < MIN_COMPARED:
+            return back
+        await request.app.state.audit.record(actor(request), "match.compare", found.requirement.title, "success",
+                                             {"people": len(found.candidates)})
+        return app_page(request, "compare.html", "/requirements", title="Compare candidates",
+                        requirement=found.requirement, matrix=compare_presenter.compare_matrix(found),
+                        left_out=found.left_out)
 
     @post("/rate", status_code=200)
     async def rate(self, request: Request, requirement_id: str) -> Response | Template:

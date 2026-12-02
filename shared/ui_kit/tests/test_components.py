@@ -5,14 +5,14 @@ from jinja2 import Environment, FileSystemLoader
 
 from ui_kit import (
     COMPONENT_DIR, TEMPLATE_DIR, Action, Actions, Badge, Column, Field, NavItem, Page, Stacked, Step, Table, Tile,
-    Brand, Badge, Badges, AnswerReview, CopyText, Countdown, QuizQuestion, PickList, PickRow, QuestionCard, BatchProgress, component_scripts, component_stylesheets,
+    Brand, Badge, Badges, AnswerReview, CopyText, Countdown, QuizQuestion, PickList, PickRow, QuestionCard, BatchProgress, CompareCell, CompareColumn, CompareLine, CompareMatrix, component_scripts, component_stylesheets,
 )
 
 NAMES = ["layout", "sidebar", "topbar", "table", "pagination", "offcanvas", "tile", "modal",
          "form_field", "toast", "empty_state", "auth_card",
          "button", "badge", "card", "page_header", "connection_route",
          "form_section", "form_actions", "search", "page_grid",
-         "cv_document", "file_upload", "match_row", "badge_list", "pick_list", "job_progress", "section", "profile_section", "question_review", "copy_field", "quiz_question", "countdown", "answer_review", "batch_status"]
+         "cv_document", "file_upload", "match_row", "badge_list", "pick_list", "job_progress", "section", "profile_section", "question_review", "copy_field", "quiz_question", "countdown", "answer_review", "batch_status", "verdict_badge", "compare_matrix", "compare_bar"]
 
 
 def render(source: str, **data) -> str:
@@ -260,3 +260,51 @@ def test_a_finished_batch_with_failures_offers_retry_failed():
 def test_a_batch_label_is_escaped():
     html = render(use("batch_status") + "{{ batch_status(b) }}", b=batch(label="<b>x</b>"))
     assert "&lt;b&gt;x" in html
+
+
+def test_a_verdict_badge_has_its_mark_word_and_tone():
+    html = render(use("verdict_badge") + '{{ verdict_badge("partial") }}{{ verdict_badge("met", "<i>x</i>") }}')
+    assert "ui-badge--warning" in html and "~ Partial" in html and "ui-badge--success" in html
+    assert "✓ &lt;i&gt;x&lt;/i&gt;" in html and 'title="Met"' in html
+
+
+def matrix() -> CompareMatrix:
+    return CompareMatrix(
+        columns=[CompareColumn("Asha <b>", "/people/a", ["Combined 8 / 10", "2 met"]),
+                 CompareColumn("Ben", "/people/b", ["Combined 5 / 10"])],
+        lines=[CompareLine("Builds APIs", "must", [CompareCell("met", "Built <APIs>"), CompareCell("not_met")]),
+               CompareLine("Mentors", "nice", [CompareCell("not_checked"), CompareCell("partial", "Coached")])],
+        only_this=[["Builds APIs"], []], nobody=["Leads people"])
+
+
+def test_a_compare_matrix_has_a_column_per_person_and_a_row_per_criterion():
+    html = render(use("compare_matrix") + "{{ compare_matrix(m) }}", m=matrix())
+    assert html.count("<th scope=\"col\"") == 3 and html.count("<tr>") >= 3
+    assert "Asha &lt;b&gt;" in html and "Combined 8 / 10" in html and 'href="/people/a"' in html
+    assert "(nice to have)" in html and "✓ Met" in html and "? Not checked" in html and "✗ Not met" in html
+
+
+def test_a_quote_is_inside_its_cell_and_escaped():
+    html = render(use("compare_matrix") + "{{ compare_matrix(m) }}", m=matrix())
+    assert html.count("<details") == 2 and "Built &lt;APIs&gt;" in html and "Coached" in html
+
+
+def test_the_summary_lines_name_what_only_one_meets_and_what_nobody_meets():
+    html = render(use("compare_matrix") + "{{ compare_matrix(m) }}", m=matrix())
+    assert "Only this candidate meets" in html and "Builds APIs" in html and "—" in html
+    assert "No one in this group meets" in html and "Leads people" in html
+
+
+def test_the_compare_bar_starts_disabled_and_submits_the_ticked_people():
+    html = render(use("compare_bar") + '{{ compare_bar("/requirements/r1/compare") }}')
+    assert 'id="compare-form"' in html and 'method="get"' in html and 'action="/requirements/r1/compare"' in html
+    assert "disabled" in html and "Compare selected" in html
+
+
+def test_a_match_row_can_offer_a_tick_box_to_compare():
+    from types import SimpleNamespace
+    candidate = SimpleNamespace(person_id="p1", name="Asha", score=8, unchecked=0, verdicts=[], cvs=[])
+    html = render(use("match_row") + "{% call(cv) match_row(c, 1, pick=True) %}{% endcall %}", c=candidate)
+    assert 'type="checkbox"' in html and 'form="compare-form"' in html and 'name="people" value="p1"' in html
+    plain = render(use("match_row") + "{% call(cv) match_row(c, 1) %}{% endcall %}", c=candidate)
+    assert "checkbox" not in plain

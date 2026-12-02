@@ -223,3 +223,33 @@ class BatchProgress:
     @property
     def waiting(self) -> int:
         return max(self.total - self.done - self.failed, 0)
+
+
+@dataclass(frozen=True)
+class CompareCell:
+    verdict: str  # met, partial, not_met or not_checked
+    quote: str = ""
+
+
+@dataclass(frozen=True)
+class CompareColumn:
+    name: str
+    href: str
+    facts: Sequence[str]  # short lines under the name
+
+
+@dataclass(frozen=True)
+class CompareLine:
+    criterion: str
+    kind: str  # must or nice
+    cells: Sequence[CompareCell]  # one per column, in column order
+
+
+@dataclass(frozen=True)
+class CompareMatrix:
+    """Several people side by side on the same criteria."""
+
+    columns: Sequence[CompareColumn]
+    lines: Sequence[CompareLine]
+    only_this: Sequence[Sequence[str]]  # per column: the criteria only that person meets
+    nobody: Sequence[str]  # criteria no one in the group meets

@@ -5,10 +5,11 @@
 {% from "pagination/pagination.html" import pagination %}
 {% from "page_grid/page_grid.html" import page_stack %}
 {% from "batch_status/batch_status.html" import batch_status %}
+{% from "compare_bar/compare_bar.html" import compare_bar %}
 {% macro candidates(title, found, total, first, hint) %}
 {% call card(title ~ " (" ~ total ~ ")") %}
   {% for candidate in found %}
-    {% call(cv) match_row(candidate, first + loop.index0) %}
+    {% call(cv) match_row(candidate, first + loop.index0, pick=True) %}
       <a class="btn btn-light ui-button" href="/people/{{ candidate.person_id }}/files/{{ cv.resume_id }}"><i class="las la-download"></i>Download</a>
       {% if cv.resume_id in cvs %}<a class="btn btn-light ui-button" href="/cv/{{ cvs[cv.resume_id] }}"><i class="las la-eye"></i>View CV</a>{% endif %}
       <button type="button" class="btn btn-primary ui-button" hx-post="/requirements/{{ requirement_id }}/cv/{{ cv.resume_id }}" hx-disabled-elt="this"><i class="las la-file-signature"></i>Create CV</button>
@@ -29,6 +30,7 @@
     {% if not view.meets_total and not view.below_total %}
       {% call card() %}{{ empty_state("No one rated yet", "la-search", "Tick CVs above and press Rate selected.") }}{% endcall %}
     {% else %}
+      {{ compare_bar("/requirements/" ~ requirement_id ~ "/compare") }}
       <p class="text-secondary mb-0">Pass score {{ view.pass_score }} / 10, on the combined score of the chosen CVs.</p>
       {% set start = (view.page - 1) * page_size %}
       {{ candidates("Meets requirement", view.meets, view.meets_total, start + 1, "No one reaches the pass score yet.") }}

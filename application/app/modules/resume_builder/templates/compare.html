@@ -1,0 +1,14 @@
+{% extends "layout/layout.html" %}
+{% from "page_header/page_header.html" import page_header %}
+{% from "card/card.html" import card %}
+{% from "page_grid/page_grid.html" import page_stack %}
+{% from "compare_matrix/compare_matrix.html" import compare_matrix %}
+{% block content %}
+{% call page_header("Compare candidates", requirement.title ~ ". Scores support a person's decision. Check the evidence before acting on a score.") %}
+  <a class="btn btn-light ui-button" href="/requirements/{{ requirement.id }}/matches"><i class="las la-arrow-left"></i>Back to matches</a>
+{% endcall %}
+{% call page_stack() %}
+  {% call card() %}{{ compare_matrix(matrix) }}{% endcall %}
+  {% if left_out %}<p class="text-secondary mb-0">Not shown, because they have no rating for this requirement: {{ left_out | join(", ") }}.</p>{% endif %}
+{% endcall %}
+{% endblock %}
