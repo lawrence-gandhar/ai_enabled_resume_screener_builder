@@ -1,152 +1,161 @@
-<mxfile>
+<mxfile host="Electron" agent="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) draw.io/26.0.4 Chrome/128.0.6613.186 Electron/32.2.5 Safari/537.36" version="26.0.4">
   <diagram name="Resume Builder - Data Flow" id="rb-flow">
-    <mxGraphModel grid="1" gridSize="10" page="0">
+    <mxGraphModel dx="1364" dy="843" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="0" pageScale="1" pageWidth="827" pageHeight="1169" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
-        <mxCell id="ba1" value="BA team" style="rounded=0;whiteSpace=wrap;html=1;fontStyle=1;" vertex="1" parent="1">
-          <mxGeometry x="0" y="40" width="120" height="60" as="geometry" />
+        <mxCell id="ba1" value="BA team" style="rounded=0;whiteSpace=wrap;html=1;fontStyle=1;" parent="1" vertex="1">
+          <mxGeometry y="40" width="120" height="60" as="geometry" />
         </mxCell>
-        <mxCell id="up" value="Upload PDF&lt;br&gt;(check type, size, duplicate)" style="rounded=1;whiteSpace=wrap;html=1;fontStyle=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+        <mxCell id="up" value="Upload PDF&lt;br&gt;(check type, size, duplicate)" style="rounded=1;whiteSpace=wrap;html=1;fontStyle=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" parent="1" vertex="1">
           <mxGeometry x="210" y="40" width="170" height="60" as="geometry" />
         </mxCell>
-        <mxCell id="read" value="[job] Extract text,&lt;br&gt;embed (once per file)" style="rounded=1;whiteSpace=wrap;html=1;fontStyle=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+        <mxCell id="read" value="[job] Extract text,&lt;br&gt;embed (once per file)" style="rounded=1;whiteSpace=wrap;html=1;fontStyle=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" parent="1" vertex="1">
           <mxGeometry x="470" y="40" width="170" height="60" as="geometry" />
         </mxCell>
-        <mxCell id="extract" value="[job] Model extracts&lt;br&gt;all details" style="rounded=1;whiteSpace=wrap;html=1;fontStyle=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+        <mxCell id="extract" value="[job] Model extracts&lt;br&gt;all details" style="rounded=1;whiteSpace=wrap;html=1;fontStyle=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" parent="1" vertex="1">
           <mxGeometry x="730" y="40" width="170" height="60" as="geometry" />
         </mxCell>
-        <mxCell id="verify" value="Keep only what is&lt;br&gt;found in the text" style="rounded=1;whiteSpace=wrap;html=1;fontStyle=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+        <mxCell id="verify" value="Keep only what is&lt;br&gt;found in the text" style="rounded=1;whiteSpace=wrap;html=1;fontStyle=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" parent="1" vertex="1">
           <mxGeometry x="990" y="40" width="170" height="60" as="geometry" />
         </mxCell>
-        <mxCell id="profile" value="Match person by email,&lt;br&gt;rebuild profile" style="rounded=1;whiteSpace=wrap;html=1;fontStyle=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+        <mxCell id="profile" value="Match person by email,&lt;br&gt;rebuild profile" style="rounded=1;whiteSpace=wrap;html=1;fontStyle=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" parent="1" vertex="1">
           <mxGeometry x="1250" y="40" width="170" height="60" as="geometry" />
         </mxCell>
-        <mxCell id="files" value="Uploaded files" style="shape=cylinder3;boundedLbl=1;size=10;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="1">
+        <mxCell id="files" value="Uploaded files" style="shape=cylinder3;boundedLbl=1;size=10;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" parent="1" vertex="1">
           <mxGeometry x="210" y="150" width="170" height="70" as="geometry" />
         </mxCell>
-        <mxCell id="vec" value="pgvector&lt;br&gt;text pieces and vectors" style="shape=cylinder3;boundedLbl=1;size=10;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="1">
+        <mxCell id="vec" value="pgvector&lt;br&gt;text pieces and vectors" style="shape=cylinder3;boundedLbl=1;size=10;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" parent="1" vertex="1">
           <mxGeometry x="470" y="150" width="170" height="70" as="geometry" />
         </mxCell>
-        <mxCell id="people" value="PostgreSQL&lt;br&gt;people and profiles&lt;br&gt;(origin: cv or ba)" style="shape=cylinder3;boundedLbl=1;size=10;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="1">
+        <mxCell id="people" value="PostgreSQL&lt;br&gt;people and profiles&lt;br&gt;(origin: cv or ba)" style="shape=cylinder3;boundedLbl=1;size=10;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" parent="1" vertex="1">
           <mxGeometry x="1250" y="170" width="170" height="90" as="geometry" />
         </mxCell>
-        <mxCell id="ba2" value="BA team" style="rounded=0;whiteSpace=wrap;html=1;fontStyle=1;" vertex="1" parent="1">
-          <mxGeometry x="0" y="330" width="120" height="60" as="geometry" />
+        <mxCell id="ba2" value="BA team" style="rounded=0;whiteSpace=wrap;html=1;fontStyle=1;" parent="1" vertex="1">
+          <mxGeometry y="330" width="120" height="60" as="geometry" />
         </mxCell>
-        <mxCell id="req" value="Requirement&lt;br&gt;with pass score" style="rounded=1;whiteSpace=wrap;html=1;fontStyle=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+        <mxCell id="req" value="Requirement&lt;br&gt;with pass score" style="rounded=1;whiteSpace=wrap;html=1;fontStyle=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" parent="1" vertex="1">
           <mxGeometry x="210" y="330" width="170" height="60" as="geometry" />
         </mxCell>
-        <mxCell id="dbm" value="Admin chooses pairs of&lt;br&gt;CV and requirement&lt;br&gt;(likely matches first)" style="rounded=1;whiteSpace=wrap;html=1;fontStyle=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+        <mxCell id="dbm" value="Admin chooses pairs of&lt;br&gt;CV and requirement&lt;br&gt;(likely matches first)" style="rounded=1;whiteSpace=wrap;html=1;fontStyle=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" parent="1" vertex="1">
           <mxGeometry x="470" y="330" width="170" height="60" as="geometry" />
         </mxCell>
-        <mxCell id="judge" value="[job] Per CV: model judges&lt;br&gt;unanswered criteria of&lt;br&gt;chosen pairs only" style="rounded=1;whiteSpace=wrap;html=1;fontStyle=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+        <mxCell id="judge" value="[job] Per CV: model judges&lt;br&gt;unanswered criteria of&lt;br&gt;chosen pairs only" style="rounded=1;whiteSpace=wrap;html=1;fontStyle=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" parent="1" vertex="1">
           <mxGeometry x="730" y="330" width="170" height="60" as="geometry" />
         </mxCell>
-        <mxCell id="score" value="Verify quotes, save answers,&lt;br&gt;score chosen CVs and combined" style="rounded=1;whiteSpace=wrap;html=1;fontStyle=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+        <mxCell id="score" value="Verify quotes, save answers,&lt;br&gt;score chosen CVs and combined" style="rounded=1;whiteSpace=wrap;html=1;fontStyle=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" parent="1" vertex="1">
           <mxGeometry x="990" y="330" width="170" height="60" as="geometry" />
         </mxCell>
-        <mxCell id="list" value="Meets / Below pass score,&lt;br&gt;recommended CV" style="rounded=1;whiteSpace=wrap;html=1;fontStyle=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+        <mxCell id="list" value="Meets / Below pass score,&lt;br&gt;recommended CV" style="rounded=1;whiteSpace=wrap;html=1;fontStyle=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" parent="1" vertex="1">
           <mxGeometry x="1250" y="330" width="170" height="60" as="geometry" />
         </mxCell>
-        <mxCell id="ba3" value="BA team" style="rounded=0;whiteSpace=wrap;html=1;fontStyle=1;" vertex="1" parent="1">
-          <mxGeometry x="0" y="580" width="120" height="60" as="geometry" />
+        <mxCell id="ba3" value="BA team" style="rounded=0;whiteSpace=wrap;html=1;fontStyle=1;" parent="1" vertex="1">
+          <mxGeometry y="580" width="120" height="60" as="geometry" />
         </mxCell>
-        <mxCell id="pick" value="Choose a person:&lt;br&gt;Generate CV" style="rounded=1;whiteSpace=wrap;html=1;fontStyle=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+        <mxCell id="pick" value="Choose a person:&lt;br&gt;Generate CV" style="rounded=1;whiteSpace=wrap;html=1;fontStyle=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" parent="1" vertex="1">
           <mxGeometry x="210" y="580" width="170" height="60" as="geometry" />
         </mxCell>
-        <mxCell id="write" value="[job] Model writes&lt;br&gt;tailored CV" style="rounded=1;whiteSpace=wrap;html=1;fontStyle=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+        <mxCell id="write" value="[job] Model writes&lt;br&gt;tailored CV" style="rounded=1;whiteSpace=wrap;html=1;fontStyle=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" parent="1" vertex="1">
           <mxGeometry x="470" y="580" width="170" height="60" as="geometry" />
         </mxCell>
-        <mxCell id="check" value="Remove unsupported facts" style="rounded=1;whiteSpace=wrap;html=1;fontStyle=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+        <mxCell id="check" value="Remove unsupported facts" style="rounded=1;whiteSpace=wrap;html=1;fontStyle=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" parent="1" vertex="1">
           <mxGeometry x="730" y="580" width="170" height="60" as="geometry" />
         </mxCell>
-        <mxCell id="edit" value="Edit CV&lt;br&gt;(or new from profile)" style="rounded=1;whiteSpace=wrap;html=1;fontStyle=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+        <mxCell id="edit" value="Edit CV&lt;br&gt;(or new from profile)" style="rounded=1;whiteSpace=wrap;html=1;fontStyle=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" parent="1" vertex="1">
           <mxGeometry x="990" y="580" width="170" height="60" as="geometry" />
         </mxCell>
-        <mxCell id="pdf" value="Preview and&lt;br&gt;download PDF" style="rounded=1;whiteSpace=wrap;html=1;fontStyle=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+        <mxCell id="pdf" value="Preview and&lt;br&gt;download PDF" style="rounded=1;whiteSpace=wrap;html=1;fontStyle=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" parent="1" vertex="1">
           <mxGeometry x="1250" y="580" width="170" height="60" as="geometry" />
         </mxCell>
-        <mxCell id="cvs" value="PostgreSQL&lt;br&gt;requirements, answers,&lt;br&gt;ratings, CVs, audit" style="shape=cylinder3;boundedLbl=1;size=10;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="1">
+        <mxCell id="cvs" value="PostgreSQL&lt;br&gt;requirements, answers,&lt;br&gt;ratings, CVs, audit" style="shape=cylinder3;boundedLbl=1;size=10;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" parent="1" vertex="1">
           <mxGeometry x="730" y="690" width="170" height="90" as="geometry" />
         </mxCell>
-        <mxCell id="ollama" value="AI gateway&lt;br&gt;(OpenAI-compatible, your address)" style="rounded=0;whiteSpace=wrap;html=1;fontStyle=1;" vertex="1" parent="1">
+        <mxCell id="ollama" value="AI gateway&lt;br&gt;(OpenAI-compatible, your address)" style="rounded=0;whiteSpace=wrap;html=1;fontStyle=1;" parent="1" vertex="1">
           <mxGeometry x="730" y="460" width="170" height="60" as="geometry" />
         </mxCell>
-        <mxCell id="e1" value="PDF" edge="1" parent="1" source="ba1" target="up" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;labelBackgroundColor=#ffffff;">
+        <mxCell id="e1" value="PDF" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;labelBackgroundColor=#ffffff;" parent="1" source="ba1" target="up" edge="1">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="e2" value="" edge="1" parent="1" source="up" target="files" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;labelBackgroundColor=#ffffff;">
+        <mxCell id="e2" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;labelBackgroundColor=#ffffff;" parent="1" source="up" target="files" edge="1">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="e3" value="Analyze clicked" edge="1" parent="1" source="up" target="read" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;labelBackgroundColor=#ffffff;">
+        <mxCell id="e3" value="Analyze clicked" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;labelBackgroundColor=#ffffff;" parent="1" source="up" target="read" edge="1">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="e4" value="store" edge="1" parent="1" source="read" target="vec" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;labelBackgroundColor=#ffffff;">
+        <mxCell id="e4" value="store" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;labelBackgroundColor=#ffffff;" parent="1" source="read" target="vec" edge="1">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="e5" value="" edge="1" parent="1" source="read" target="extract" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;labelBackgroundColor=#ffffff;">
+        <mxCell id="e5" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;labelBackgroundColor=#ffffff;" parent="1" source="read" target="extract" edge="1">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="e6" value="" edge="1" parent="1" source="extract" target="verify" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;labelBackgroundColor=#ffffff;">
+        <mxCell id="e6" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;labelBackgroundColor=#ffffff;" parent="1" source="extract" target="verify" edge="1">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="e7" value="" edge="1" parent="1" source="verify" target="profile" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;labelBackgroundColor=#ffffff;">
+        <mxCell id="e7" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;labelBackgroundColor=#ffffff;" parent="1" source="verify" target="profile" edge="1">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="e8" value="save" edge="1" parent="1" source="profile" target="people" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;labelBackgroundColor=#ffffff;">
+        <mxCell id="e8" value="save" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;labelBackgroundColor=#ffffff;" parent="1" source="profile" target="people" edge="1">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="e9" value="" edge="1" parent="1" source="ba2" target="req" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;labelBackgroundColor=#ffffff;">
+        <mxCell id="e9" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;labelBackgroundColor=#ffffff;" parent="1" source="ba2" target="req" edge="1">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="e10" value="choose" edge="1" parent="1" source="req" target="dbm" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;labelBackgroundColor=#ffffff;">
+        <mxCell id="e10" value="choose" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;labelBackgroundColor=#ffffff;" parent="1" source="req" target="dbm" edge="1">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="e11" value="stored readings" edge="1" parent="1" source="people" target="dbm" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;labelBackgroundColor=#ffffff;exitX=0;exitY=0.5;entryX=0.5;entryY=0;">
+        <mxCell id="e11" value="stored readings" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;labelBackgroundColor=#ffffff;exitX=0;exitY=0.5;entryX=0.5;entryY=0;" parent="1" source="people" target="dbm" edge="1">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="e12" value="Rate selected" edge="1" parent="1" source="dbm" target="judge" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;labelBackgroundColor=#ffffff;">
+        <mxCell id="e12" value="Rate selected" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;labelBackgroundColor=#ffffff;" parent="1" source="dbm" target="judge" edge="1">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="e13" value="verdicts" edge="1" parent="1" source="judge" target="score" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;labelBackgroundColor=#ffffff;">
+        <mxCell id="e13" value="verdicts" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;labelBackgroundColor=#ffffff;" parent="1" source="judge" target="score" edge="1">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="e14" value="" edge="1" parent="1" source="score" target="list" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;labelBackgroundColor=#ffffff;">
+        <mxCell id="e14" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;labelBackgroundColor=#ffffff;" parent="1" source="score" target="list" edge="1">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="e15" value="" edge="1" parent="1" source="ba3" target="pick" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;labelBackgroundColor=#ffffff;">
+        <mxCell id="e15" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;labelBackgroundColor=#ffffff;" parent="1" source="ba3" target="pick" edge="1">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="e16" value="" edge="1" parent="1" source="pick" target="write" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;labelBackgroundColor=#ffffff;">
+        <mxCell id="e16" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;labelBackgroundColor=#ffffff;" parent="1" source="pick" target="write" edge="1">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="e17" value="draft" edge="1" parent="1" source="write" target="check" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;labelBackgroundColor=#ffffff;">
+        <mxCell id="e17" value="draft" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;labelBackgroundColor=#ffffff;" parent="1" source="write" target="check" edge="1">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="e18" value="" edge="1" parent="1" source="check" target="edit" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;labelBackgroundColor=#ffffff;">
+        <mxCell id="e18" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;labelBackgroundColor=#ffffff;" parent="1" source="check" target="edit" edge="1">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="e19" value="" edge="1" parent="1" source="edit" target="pdf" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;labelBackgroundColor=#ffffff;">
+        <mxCell id="e19" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;labelBackgroundColor=#ffffff;" parent="1" source="edit" target="pdf" edge="1">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="e20" value="new items (ba)" edge="1" parent="1" source="edit" target="people" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;labelBackgroundColor=#ffffff;exitX=0.75;exitY=0;entryX=0.25;entryY=1;">
+        <mxCell id="e20" value="new items (ba)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;labelBackgroundColor=#ffffff;exitX=0.75;exitY=0;entryX=0.25;entryY=1;" parent="1" source="edit" target="people" edge="1">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="e21" value="save" edge="1" parent="1" source="edit" target="cvs" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=1;entryY=0.5;">
+        <mxCell id="e21" value="save" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=1;entryY=0.5;" parent="1" source="edit" target="cvs" edge="1">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="e22" value="" edge="1" parent="1" source="extract" target="ollama" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;labelBackgroundColor=#ffffff;dashed=1;startArrow=classic;">
+        <mxCell id="e22" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;labelBackgroundColor=#ffffff;dashed=1;startArrow=classic;" parent="1" source="extract" target="ollama" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="920" y="70" />
+              <mxPoint x="920" y="490" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e23" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;labelBackgroundColor=#ffffff;dashed=1;startArrow=classic;" parent="1" source="judge" target="ollama" edge="1">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="e23" value="" edge="1" parent="1" source="judge" target="ollama" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;labelBackgroundColor=#ffffff;dashed=1;startArrow=classic;">
-          <mxGeometry relative="1" as="geometry" />
+        <mxCell id="e24" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;labelBackgroundColor=#ffffff;dashed=1;startArrow=classic;" parent="1" source="write" target="ollama" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="550" y="490" />
+            </Array>
+          </mxGeometry>
         </mxCell>
-        <mxCell id="e24" value="" edge="1" parent="1" source="write" target="ollama" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;labelBackgroundColor=#ffffff;dashed=1;startArrow=classic;">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>
-        <mxCell id="activity" value="Live batch activity: each step of a CV's worker&lt;br&gt;(start, retry, pause, finish) is written to table batch_item&lt;br&gt;and listed under the batch counts, refreshed by polling" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;dashed=1;" vertex="1" parent="1">
-          <mxGeometry x="560" y="235" width="330" height="70" as="geometry" />
+        <mxCell id="activity" value="Live batch activity: each step of a CV&#39;s worker&lt;br&gt;(start, retry, pause, finish) is written to table batch_item&lt;br&gt;Rating is a subgraph: plan, judge each part, save, score&lt;br&gt;and listed under the batch counts, refreshed by polling" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;dashed=1;" parent="1" vertex="1">
+          <mxGeometry x="560" y="235" width="330" height="90" as="geometry" />
         </mxCell>
       </root>
     </mxGraphModel>

@@ -290,6 +290,9 @@ Problem: the panel only counts done, failed and waiting, so the Admin cannot tel
 ## Rating replies: fixed-size answers (revision 6)
 Seen with phi4-mini: every reply was `{"verdicts": []}`, valid but empty, so every CV failed. `Judge` now sends a schema per request (`judgement_for(n)`) with `minItems` and `maxItems` equal to the number of criteria and each `criterion` an enum of their numbers, so constrained decoding cannot stop early. Only the schema is stricter; a reply that still comes back short is read as before. The criteria left unanswered are asked again once (`ASKS = 2`), then marked not checked and the CV fails with `model_bad_reply`. A bigger model for rating is a Settings choice, not code.
 
+## Rating as a subgraph (revision 7)
+Rating one CV runs as a LangGraph subgraph (`matching/rating_graph.py`) called from the `rate` step: `plan`, then one `judge` worker per part of a long CV (`Send`, results merged by a reducer that keeps the best verdict per criterion), `save`, back to `plan` until nothing is left to ask, then `score`. State is shared with the batch graph through `batch_id` and `resume_id`; the rest is private and holds no CV text. The pause gate runs at `plan`, `save` and `score` (not in `judge`, whose workers run side by side). The sub-step shows in the activity list through `batch_item.detail` (migration `0015`). Full design: `docs/resume_builder/rating_subgraph.md`; stage A (events instead of the table) is not built.
+
 ## Starting a batch
 **Analyze** and **Rate** call `BatchService.start`, which creates the batch row and queues one job of a new kind `batch`. The handler calls `BatchRunner`. The old kinds `ingest` and `rate` stay registered until the graph is proven, so jobs queued before the change still run.
 

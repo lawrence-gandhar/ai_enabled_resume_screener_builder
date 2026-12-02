@@ -108,6 +108,9 @@ may allow more. The number is read when a batch starts.
   *Retrying, attempt 2 of 3* after a temporary failure. A paused CV shows where it stopped, a failed one
   its reason, and one that has not moved for an hour shows **Stalled**. It lists up to 8 CVs (those at work
   first) and counts the rest.
+- Rating a CV is itself a small graph of steps (plan, judge, save, score). A long CV is judged part by part, side
+  by side, and the best answer per criterion is kept. The list shows the sub-step (*judging part 2 of 3*), and
+  **Pause** can stop between the steps, not only between CVs. Nothing already saved is asked again after a resume.
 - Steps that are already done are not repeated: a CV that was read is not read again.
 - Nothing restarts by itself. Only a click starts the model.
 - The progress of a batch is saved in PostgreSQL by the `migrate` service's `python -m app.checkpoints`
