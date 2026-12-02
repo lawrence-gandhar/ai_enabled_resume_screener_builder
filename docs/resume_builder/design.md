@@ -77,7 +77,7 @@ Upload: PDF → check file → save, shown as **Not analyzed**. No model is call
 
 **Analyze** (clicked): text → vectors → model extracts every detail into a fixed shape → code keeps only what is found in the text → saved on the resume → person profile rebuilt.
 
-- PDF only (checked by content), up to 10 MB and 20 pages, several at once. Identical files are rejected.
+- PDF only (checked by content), up to 100 MB (10 MB until 2026-12-01) and 20 pages, several at once. Identical files are rejected.
 - Status: not analyzed, queued, processing, analyzed, failed (reason shown).
 - **Analyze** on one file, **Analyze selected** for ticked files, or **Analyze all** for every file not analyzed. One job per file.
 - A person appears only after their CV is analyzed, because the name and email come from the analysis. Until then the file is listed on People under **CVs not analyzed**.
@@ -127,7 +127,7 @@ Title, description, must-have skills, nice-to-have skills, optional minimum year
 - A criterion not yet judged shows as **Not checked**, adds nothing, and marks the score provisional.
 - Editing a requirement updates its chosen pairs from stored data; new criteria stay **Not checked** until **Rate again** *(call)*.
 - The years criterion reads "At least N years of work experience" *(call)*.
-- Changing the Ollama model does not re-rate *(call)*.
+- Changing the chat model does not re-rate *(call)*.
 
 ### Size
 - No screen asks the database once per requirement while it loads.
@@ -150,7 +150,7 @@ Title, description, must-have skills, nice-to-have skills, optional minimum year
 
 | Screen | Contents |
 |---|---|
-| Dashboard | Counts (people, CVs, failed uploads, requirements), recent activity, services including Ollama |
+| Dashboard | Counts (people, CVs, failed uploads, requirements), recent activity, services including the AI gateway |
 | People (replaces Resumes) | Upload area; **CVs not analyzed** with tick boxes, **Analyze selected** and **Analyze all**; searchable table, merge; every skill and the best fitting requirements as badges |
 | Person | Skills as badges and other details, with origin badges; add, correct and hide; uploaded CVs, each with the requirements it fits, **Analyze** where needed or **Choose requirements**, and created CVs; combined and per-CV score for every chosen requirement, marked as fitting, below the pass score or not checked yet, with rating status, any failure and **Rate again** |
 | Requirements | Paged, searchable list; add and edit in the side panel, including pass score |
@@ -167,20 +167,22 @@ Meets requirement (4)                         pass score 7
 
 Highlighting uses colour and a mark or word, never colour alone.
 
-## Ollama connection
-- Settings: `OLLAMA_URL` (may be empty; AI jobs then fail with a message saying so), `OLLAMA_CHAT_MODEL`, `OLLAMA_EMBED_MODEL`, request timeout, context size.
+## AI gateway connection
+- All model traffic goes to one OpenAI-compatible gateway, so it can be monitored there. Chat uses `/v1/chat/completions`, embeddings use `/v1/embeddings`.
+- Settings: `LLM_URL` (may be empty; AI jobs then fail with a message saying so), `LLM_CHAT_KEY`, `LLM_EMBED_KEY` (a portal key covers one service, so there are two), `LLM_CHAT_MODEL`, `LLM_EMBED_MODEL`, request timeout, context size (used only to size prompts).
+- Structured replies use `response_format` with a JSON schema; the reply must still match the schema.
 - The address must be reachable from inside Docker: `127.0.0.1` or `localhost` there means the container itself.
-- The server needs an embedding model (default `nomic-embed-text`, 768 dimensions) and a chat model. The dashboard shows whether the address answers and both models exist.
+- Models must be started in the portal and granted to the key's user. Rate limits and quotas apply; a refused key or a limit is reported as such. The embedding model must return 768 dimensions. The dashboard lists `/v1/models` with each key and shows whether both models are available.
 
 ## Existing data *(call)*
 Each existing resume gets a person (by email) and an **Analyze** action to extract details. Analyses and saved answers already stored are kept. Scores made before revision 3 are cleared, because no pair was chosen; choosing them again reuses the saved answers. Existing CVs are carried over to `cv_document`. Old match results are cleared.
 
 ## Privacy and operations
-- Files, vectors and profiles stay in this project's Docker volumes. CV text goes only to your Ollama address; use a server you control, over HTTPS if remote.
+- Files, vectors and profiles stay in this project's Docker volumes. CV text goes only to the AI gateway address; use a gateway you control, over HTTPS if it is not on your own network.
 - Name, email, phone and links are removed before matching, and the model is told to judge only the listed criteria. The screen states that scores assist a person's decision.
 - CV text is untrusted: it is passed as data and replies must match a fixed shape. Hidden instructions can still influence a model; the quote check limits this but cannot rule it out. It proves words exist, not that they support the verdict.
 - Uploads, views, edits, merges, moves, matches, CV generation, downloads and deletes are audited without CV text. Logs never contain CV text or prompts.
-- If Ollama is unreachable, jobs fail with the reason shown, to be started again with **Analyze** or **Rate again**, and the app stays up.
+- If the gateway is unreachable, jobs fail with the reason shown, to be started again with **Analyze** or **Rate again**, and the app stays up.
 - Permissions gain `MANAGE_PEOPLE`.
 
 ## Code to reuse

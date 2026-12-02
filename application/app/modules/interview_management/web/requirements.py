@@ -29,7 +29,10 @@ class InterviewController(Controller):
                  if d.status == "ready" and not found.documents.needs_vectors(d)}
         empty = ("No requirements match your search." if everything
                  else "No requirements yet. Add one on Requirements.")
-        table = presenter.requirements_table(shown, await found.links.by_requirement(), ready, empty)
+        table = presenter.requirements_table(shown, await found.links.by_requirement(), ready,
+                                             await found.questions.approved_counts(),
+                                             await found.assignments.counts(), await found.setups.states(),
+                                             empty)
         return app_page(request, "interview_requirements.html", PATH, title="Interviews", table_data=table,
                         total=len(everything), query=q, pages=pages)
 
@@ -49,7 +52,7 @@ class InterviewController(Controller):
         return app_page(request, "interview_choose.html", PATH, title="Choose documents", notice=NOTICES.get(notice),
                         summary=requirement.title, back=PATH, back_label="All interviews", search_action=base,
                         search_hint="Search by file name", card_title="Documents", query=q, pages=pages,
-                        chooser=chooser)
+                        chooser=chooser, next_href=f"{base}/questions", next_label="Questions")
 
     @post("/{requirement_id:str}/documents", status_code=200)
     async def save(self, request: Request, requirement_id: str) -> Response:

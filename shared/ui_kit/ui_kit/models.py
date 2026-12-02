@@ -135,6 +135,69 @@ class PickList:
 
 
 @dataclass(frozen=True)
+class QuestionCard:
+    """A multiple-choice question being reviewed, with the text that supports its answer."""
+
+    id: str
+    text: str
+    options: Sequence[str]
+    correct: int  # position in options, from 0
+    detail: str
+    quote: str
+    source: str
+    passage: str
+    badge: Badge
+    actions: Actions
+
+
+@dataclass(frozen=True)
+class CopyText:
+    """A value to pass on, with a button that copies it."""
+
+    value: str
+    label: str = "Copy"
+    kind: str = "copy"
+
+
+@dataclass(frozen=True)
+class QuizQuestion:
+    """A multiple-choice question being answered. It has nothing that says which option is right."""
+
+    id: str
+    number: int
+    text: str
+    marks: str
+    options: Sequence[str]
+    chosen: int | None  # position in options, from 0
+    save_url: str  # each choice is posted here as `question` and `option`
+
+
+@dataclass(frozen=True)
+class Countdown:
+    """The time left, which submits the form when it runs out."""
+
+    seconds: int
+    form_id: str
+    sync_url: str = ""  # replies {"seconds": n}: the time left by the server's clock
+
+    @property
+    def shown(self) -> str:
+        return f"{self.seconds // 60:02d}:{self.seconds % 60:02d}"
+
+
+@dataclass(frozen=True)
+class AnswerReview:
+    """A question as it was answered, with the right option. For the person marking, not the one tested."""
+
+    number: int
+    text: str
+    options: Sequence[str]
+    chosen: int | None  # position in options, from 0
+    correct: int
+    marks: str
+
+
+@dataclass(frozen=True)
 class Step:
     key: str
     label: str

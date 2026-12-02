@@ -58,7 +58,7 @@ def test_upload_is_queued_then_indexed(run, world):
 
 
 @pytest.mark.parametrize(("data", "code"), [
-    (b"hello", "not_pdf"), (b"", "not_pdf"), (b"%PDF-" + b"0" * (11 * 1024 * 1024), "too_large")])
+    (b"hello", "not_pdf"), (b"", "not_pdf"), (b"%PDF-" + b"0" * (101 * 1024 * 1024), "too_large")])
 def test_bad_uploads_are_rejected(run, data, code):
     async def scenario(s):
         with pytest.raises(Rejected) as error:
@@ -328,7 +328,7 @@ def test_a_very_long_requirement_still_leaves_room_for_the_resume(run, world):
 
     run(scenario)
     prompt = world.model.prompts[-1][1]
-    assert len(prompt) < world.settings.ollama_context_size * 3 and "Built Python services" in prompt
+    assert len(prompt) < world.settings.llm_context_size * 3 and "Built Python services" in prompt
     assert "Python" in prompt.split("RESUME")[0]  # skills come before the long description
 
 

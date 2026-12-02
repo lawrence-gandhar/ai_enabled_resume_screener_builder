@@ -1,0 +1,10 @@
+{% from "form_field/form_field.html" import form_field %}
+{% from "form_actions/form_actions.html" import form_actions %}
+<form method="post" novalidate hx-post="{{ action }}" hx-target="#panel-body">
+  <h2 class="h4">Edit question</h2>
+  {% if errors %}<div class="alert alert-danger" role="alert">Fix the highlighted fields.</div>{% endif %}
+  <input type="hidden" name="status" value="{{ status }}">
+  <input type="hidden" name="page" value="{{ number }}">
+  {% for field in fields %}{{ form_field(field) }}{% endfor %}
+  {% call form_actions() %}<button type="submit" class="btn btn-primary ui-button">Save changes</button>{% endcall %}
+</form>

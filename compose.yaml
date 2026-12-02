@@ -17,19 +17,29 @@ x-app-env: &app-env
   ALLOWED_DB_HOSTS: ${ALLOWED_DB_HOSTS:-}
   DB_CONNECT_TIMEOUT: ${DB_CONNECT_TIMEOUT:-10}
   # Resume Builder
-  OLLAMA_URL: ${OLLAMA_URL:-}
-  OLLAMA_CHAT_MODEL: ${OLLAMA_CHAT_MODEL:-qwen3:4b}
-  OLLAMA_EMBED_MODEL: ${OLLAMA_EMBED_MODEL:-nomic-embed-text}
-  OLLAMA_TIMEOUT: ${OLLAMA_TIMEOUT:-600}
-  OLLAMA_CONTEXT_SIZE: ${OLLAMA_CONTEXT_SIZE:-8192}
-  MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-10}
+  LLM_URL: ${LLM_URL:-}
+  LLM_CHAT_KEY: ${LLM_CHAT_KEY:-}
+  LLM_EMBED_KEY: ${LLM_EMBED_KEY:-}
+  LLM_CHAT_MODEL: ${LLM_CHAT_MODEL:-}
+  LLM_EMBED_MODEL: ${LLM_EMBED_MODEL:-}
+  LLM_TIMEOUT: ${LLM_TIMEOUT:-600}
+  LLM_CONTEXT_SIZE: ${LLM_CONTEXT_SIZE:-8192}
+  MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-100}
   MAX_PAGES: ${MAX_PAGES:-20}
+  # Interview Management
+  INTERVIEW_MAX_PAGES: ${INTERVIEW_MAX_PAGES:-200}
+  PORTAL_URL: ${PORTAL_URL:-http://localhost:${PORTAL_PORT:-8001}}
 
 x-app: &app
   image: resume-screener/app:dev
   build: .
 
-# Lets the app reach services running on this computer, such as a database or Ollama.
+x-web-healthcheck: &web-healthcheck
+  test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=5)"]
+  interval: 10s
+  retries: 6
+
+# Lets the app reach services running on this computer, such as a database.
 x-hosts: &hosts
   - "host.docker.internal:host-gateway"
 
@@ -43,6 +53,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set in .env}
     volumes:
       - app_postgres_data:/var/lib/postgresql/data
+    networks: [default, portal]
     healthcheck:
       # TCP check: the temporary server used during first start does not listen on TCP.
       test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "resume_screener"]
@@ -57,6 +68,7 @@ services:
     command: ["sh", "-c", 'exec docker-entrypoint.sh redis-server --appendonly yes --requirepass "$$REDIS_PASSWORD"']
     volumes:
       - redis_data:/data
+    networks: [default, portal]
     healthcheck:
       test: ["CMD-SHELL", 'REDISCLI_AUTH="$$REDIS_PASSWORD" redis-cli ping | grep -q PONG']
       interval: 5s
@@ -87,16 +99,37 @@ services:
       - resume_files:/data/resumes
       - interview_files:/data/interview
     ports:
-      - "${WEB_BIND:-127.0.0.1}:${WEB_PORT:-8000}:8000"
+      - "${WEB_BIND:-0.0.0.0}:${WEB_PORT:-8000}:8000"
     depends_on:
       seeder:
         condition: service_completed_successfully
       redis:
         condition: service_healthy
-    healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=5)"]
-      interval: 10s
-      retries: 6
+    healthcheck: *web-healthcheck
+
+  # The test portal: only the database and Redis, and no Admin password or encryption key.
+  portal:
+    <<: *app
+    restart: unless-stopped
+    command: ["uvicorn", "--factory", "app.portal:build", "--host", "0.0.0.0", "--port", "8000", "--no-server-header"]
+    environment:
+      <<: *database-url
+      REDIS_URL: redis://:${REDIS_PASSWORD:?set in .env}@redis:6379/0
+      ENVIRONMENT: ${ENVIRONMENT:-production}
+      SECRET_KEY: ${SECRET_KEY:?set in .env}
+      COOKIE_SECURE: ${PORTAL_COOKIE_SECURE:-${COOKIE_SECURE:-true}}
+      # Which proxy may say where a visitor really comes from.
+      FORWARDED_ALLOW_IPS: ${PORTAL_PROXY_IPS:-127.0.0.1}
+    # Not the other services' network: the portal cannot call the Admin page or the worker.
+    networks: [portal]
+    ports:
+      - "${PORTAL_BIND:-127.0.0.1}:${PORTAL_PORT:-8001}:8000"
+    depends_on:
+      seeder:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    healthcheck: *web-healthcheck
 
   worker:
     <<: *app
@@ -120,6 +153,14 @@ services:
       start_period: 20s
       start_interval: 3s
       retries: 3
+
+networks:
+  # A fixed address range, so a proxy on this computer is always seen as the .1 address.
+  portal:
+    ipam:
+      config:
+        - subnet: ${PORTAL_SUBNET_PREFIX:-172.31.250}.0/24
+          gateway: ${PORTAL_SUBNET_PREFIX:-172.31.250}.1
 
 volumes:
   app_postgres_data:

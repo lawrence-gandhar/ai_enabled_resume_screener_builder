@@ -2,7 +2,6 @@ import pytest
 
 from app.modules.resume_builder.cv.grounding import ground
 from app.modules.resume_builder.cv.schema import CVContent
-from app.modules.resume_builder.matching.evidence import quote_found
 from app.modules.resume_builder.matching.redaction import redact
 from app.modules.resume_builder.matching.scoring import Verdict, score
 
@@ -20,14 +19,6 @@ def test_score_formula(verdicts, expected):
 
 
 RESUME = "Asha Rao\nasha.rao@example.com +91 98765 43210\nBuilt   Python services,\n2019 - 2024 at Acme Ltd."
-
-
-@pytest.mark.parametrize(("quote", "found"), [
-    ("built python services", True), ("“Built Python services”", True), ("services, 2019 - 2024", True),
-    ("led a team of ten", False), ("", False), ("a", False), ("ython serv", False),
-])
-def test_quote_must_appear_as_whole_words(quote, found):
-    assert quote_found(quote, RESUME) is found
 
 
 def test_contact_details_are_removed_but_dates_stay():

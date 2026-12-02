@@ -1,0 +1,7 @@
+{% from "form_field/form_field.html" import form_field %}
+{% from "form_actions/form_actions.html" import form_actions %}
+<form id="test-form" method="post" novalidate hx-post="{{ path }}" hx-target="#test-form" hx-swap="outerHTML" hx-disabled-elt="find button">
+  {% if errors %}<div class="alert alert-danger" role="alert">Fix the highlighted fields.</div>{% endif %}
+  {% for field in fields %}{{ form_field(field) }}{% endfor %}
+  {% call form_actions() %}<button type="submit" class="btn btn-primary ui-button">Save settings</button>{% endcall %}
+</form>

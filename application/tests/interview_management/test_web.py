@@ -6,7 +6,9 @@ from service_kit.db import Base
 from sqlalchemy import create_engine
 
 from app.main import create_app
-from tests.resume_builder.fakes import FakeModel, MemoryVectorStore, pdf
+from app.modules.interview_management.models import Question
+from tests.interview_management.test_generation import Model
+from tests.resume_builder.fakes import MemoryVectorStore, pdf
 
 HTMX = {"HX-Request": "true"}
 BASE = "/interview/documents"
@@ -20,7 +22,7 @@ def client(world):
     async def ok() -> None:
         return None
 
-    model = FakeModel()
+    model = world.model
     app = create_app(world.settings, stores={"sessions": MemoryStore()}, limiter=MemoryLoginLimiter(),
                      health_checks={"database": ok, "redis": ok}, queue=world.queue, embedder=world.embedder,
                      model=model, vectors=MemoryVectorStore(), model_status=model, document_vectors=world.vectors)
@@ -87,7 +89,7 @@ def test_a_failure_shows_its_reason(client, world):
     post(client, f"{BASE}/vectorize", {"all": "1"})
     work(client, world)
     page = client.get(BASE).text
-    assert "Failed" in page and "Ollama cannot be reached" in page and "Vectorize selected" in page
+    assert "Failed" in page and "The AI gateway cannot be reached" in page and "Vectorize selected" in page
 
 
 def test_upload_problems_are_explained(client):
@@ -209,3 +211,272 @@ def test_empty_choosing_pages_say_what_to_do(client):
 def test_linking_pages_need_a_login(client, path):
     client.cookies.clear()
     assert client.get(path, follow_redirects=False).status_code == 303
+
+
+def prepared(client, world):
+    """A requirement with one vectorized, linked document, and a model that writes questions."""
+    world.model.reply = Model()
+    role, document = requirement(client), one_document(client)
+    post(client, f"{BASE}/vectorize", {"ids": document})
+    work(client, world)
+    post(client, f"{BASE}/{document}/requirements", {"shown": role, "ids": role})
+    return role, f"{REQUIREMENTS}/{role}/questions"
+
+
+def stored_questions(client, role, status="draft"):
+    with client.portal() as portal:
+        return portal.call(client.app.state.interviews.questions.list, role, status)
+
+
+def generated(client, world, count="2"):
+    role, path = prepared(client, world)
+    post(client, f"{path}/generate", {"count": count})
+    work(client, world)
+    return role, path
+
+
+def edit_form(**changes):
+    return {"text": "Changed question?", "option_0": "a", "option_1": "b", "option_2": "c", "option_3": "d",
+            "correct": "3", "marks": "5", "status": "draft", "page": "1"} | changes
+
+
+def test_generating_shows_progress_then_drafts_with_their_source(client, world):
+    role, path = prepared(client, world)
+    assert "Generate" in client.get(path).text and "every 3s" not in client.get(path).text
+    started = post(client, f"{path}/generate", {"count": "2"}).text
+    assert "Writing questions: 0 of 2 added, 0 discarded" in started and "every 3s" in started
+    work(client, world)
+    page = client.get(path).text
+    for shown in ("Question 1?", "Question 2?", "guide.pdf", "Correct", "Added 2 of 2. 0 discarded.", "Draft (2)"):
+        assert shown in page
+    assert "every 3s" not in page
+
+
+def test_approve_and_reject_move_questions_between_tabs(client, world):
+    role, path = generated(client, world)
+    first, second = stored_questions(client, role)
+    reply = post(client, f"{path}/{first.id}/approve", {"status": "draft", "page": "1"}).text
+    assert "Question 1?" not in reply and "Approved (1)" in reply and "Question 2?" in reply
+    post(client, f"{path}/{second.id}/reject", {"status": "draft", "page": "1"})
+    approved = client.get(f"{path}?status=approved").text
+    assert "Question 1?" in approved and f"{first.id}/approve" not in approved and f"{first.id}/reject" in approved
+    rejected = client.get(f"{path}?status=rejected").text
+    assert "Question 2?" in rejected and f"{second.id}/reject" not in rejected
+    assert "No draft questions" in client.get(path).text
+    assert "Approved question" in client.get("/audit").text
+
+
+def test_editing_in_the_side_panel(client, world):
+    role, path = generated(client, world, "1")
+    [one] = stored_questions(client, role)
+    panel = client.get(f"{path}/{one.id}/edit?status=draft&page=1", headers=HTMX).text
+    assert "Question 1?" in panel and 'name="option_3"' in panel and 'value="four"' in panel
+    wrong = post(client, f"{path}/{one.id}", edit_form(marks="0"))
+    assert "Enter a whole number from 1 to 100." in wrong.text and "Changed question?" in wrong.text
+    saved = post(client, f"{path}/{one.id}", edit_form())
+    assert saved.headers["HX-Redirect"] == f"{path}?status=draft&notice=saved"
+    page = client.get(f"{path}?status=draft&notice=saved").text
+    assert "Changed question?" in page and "5 marks" in page and "Changes saved." in page
+
+
+@pytest.mark.parametrize(("count", "said"), [("0", "from 1 to 50"), ("51", "from 1 to 50")])
+def test_a_bad_count_is_explained(client, world, count, said):
+    _, path = prepared(client, world)
+    assert said in post(client, f"{path}/generate", {"count": count}).text and world.queue.jobs == []
+
+
+def test_no_documents_and_a_failed_run_are_explained(client, world):
+    role = requirement(client)
+    path = f"{REQUIREMENTS}/{role}/questions"
+    assert "Link a vectorized document" in post(client, f"{path}/generate", {"count": "2"}).text
+    document = one_document(client)
+    post(client, f"{BASE}/vectorize", {"ids": document})
+    work(client, world)
+    post(client, f"{BASE}/{document}/requirements", {"shown": role, "ids": role})
+    post(client, f"{path}/generate", {"count": "2"})
+    world.model.failure = "model_unreachable"
+    work(client, world)
+    assert "The AI gateway cannot be reached" in client.get(path).text
+
+
+def test_question_text_is_escaped(client, world):
+    role, path = prepared(client, world)
+    writer = world.model.reply
+    writer.change = lambda q: q | {"question": "<script>x</script>?"}
+    post(client, f"{path}/generate", {"count": "1"})
+    work(client, world)
+    page = client.get(path).text
+    assert "<script>x" not in page and "&lt;script&gt;x" in page
+
+
+def test_a_removed_source_is_said(client, world):
+    role, path = generated(client, world, "1")
+    [one] = stored_questions(client, role)
+    post(client, f"{path}/{one.id}/approve", {"status": "draft", "page": "1"})
+    post(client, f"{BASE}/{documents(client)[0].id}/delete")
+    assert "source removed" in client.get(f"{path}?status=approved").text
+
+
+def test_questions_are_reached_from_the_interview_pages_and_counted(client, world):
+    role, path = generated(client, world, "1")
+    [one] = stored_questions(client, role)
+    post(client, f"{path}/{one.id}/approve", {"status": "draft", "page": "1"})
+    listed = client.get(REQUIREMENTS).text
+    assert f'href="{path}"' in listed and "Approved" in listed
+    assert f'href="{path}"' in client.get(f"{REQUIREMENTS}/{role}").text
+    assert "Approved questions" in client.get("/").text
+
+
+def test_an_unknown_requirement_or_status(client, world):
+    assert client.get(f"{REQUIREMENTS}/{'0' * 32}/questions").status_code == 404
+    _, path = generated(client, world, "1")
+    assert "Question 1?" in client.get(f"{path}?status=nonsense").text
+
+
+@pytest.mark.parametrize("path", ["questions", "questions/region", "questions/x/edit"])
+def test_question_pages_need_a_login(client, path):
+    client.cookies.clear()
+    assert client.get(f"{REQUIREMENTS}/x/{path}", follow_redirects=False).status_code == 303
+
+
+@pytest.mark.parametrize("path", ["generate", "x", "x/approve", "x/reject"])
+def test_question_posts_need_a_login_and_csrf(client, path):
+    address = f"{REQUIREMENTS}/x/questions/{path}"
+    assert client.post(address, headers=HTMX).status_code == 403
+    client.cookies.clear()
+    assert client.post(address, follow_redirects=False).status_code in (303, 403)
+
+
+def test_the_upload_area_states_both_limits(client):
+    for path in (BASE, "/people"):
+        assert "PDF files up to 100 MB each, 20 at a time and 200 MB in all." in client.get(path).text
+
+
+def test_an_upload_too_large_altogether_is_refused(client):
+    assert client.app.request_max_body_size == 201 * 1024 * 1024
+
+
+def test_a_shortfall_is_explained(client, world):
+    role, path = prepared(client, world)
+    world.model.reply = lambda schema, prompt: {"questions": []}
+    post(client, f"{path}/generate", {"count": "2"})
+    work(client, world)
+    page = client.get(path).text
+    assert "Added 0 of 2. 0 discarded." in page and "did not give enough usable questions" in page
+
+
+PEOPLE = "/interview/participants"
+SECRET = "open-sesame-42"
+
+
+def participants(client):
+    with client.portal() as portal:
+        return portal.call(client.app.state.interviews.participants.list)
+
+
+def add_participant(client, **values):
+    return post(client, PEOPLE, {"name": "Asha Rao", "username": "asha", "kind": "candidate",
+                                 "password": SECRET} | values)
+
+
+def test_adding_a_participant_shows_the_password_once(client):
+    assert "Add participant" in client.get(PEOPLE).text
+    form = client.get(f"{PEOPLE}/new").text
+    assert 'name="username"' in form and 'type="password"' in form and "Candidate" in form
+    made = add_participant(client).text
+    assert f'value="{SECRET}"' in made and "This password is shown only once." in made and "data-copy" in made
+    row = participants(client)[0]
+    page = client.get(PEOPLE).text
+    assert "Asha Rao" in page and "asha" in page and "Enabled" in page and SECRET not in page
+    for address in (f"{PEOPLE}/{row.id}/edit", f"{PEOPLE}/{row.id}/password", "/audit", "/"):
+        assert SECRET not in client.get(address).text
+    assert "Added participant" in client.get("/audit").text
+
+
+def test_a_refused_form_keeps_the_values_but_not_the_password(client):
+    refused = add_participant(client, username="x", password="topsecret-99").text
+    assert "Use 3 to 64 letters" in refused and 'value="Asha Rao"' in refused
+    assert "topsecret-99" not in refused and participants(client) == []
+
+
+def test_reset_disable_enable_and_delete(client):
+    add_participant(client)
+    row = participants(client)[0]
+    base = f"{PEOPLE}/{row.id}"
+    assert "Use at least 8 characters." in post(client, f"{base}/password", {"password": "abc"}).text
+    reset = post(client, f"{base}/password", {"password": ""}).text
+    assert "This password is shown only once." in reset
+    assert participants(client)[0].password_hash != row.password_hash
+    saved = post(client, base, {"name": "Asha R", "kind": "staff"})
+    assert saved.headers["hx-redirect"] == f"{PEOPLE}?notice=saved"
+    assert "Staff" in client.get(PEOPLE).text
+    assert post(client, f"{base}/disable").headers["hx-redirect"] == f"{PEOPLE}?notice=disabled"
+    page = client.get(f"{PEOPLE}?notice=disabled").text
+    assert "Participant disabled." in page and "Disabled" in page and f"{base}/enable" in page
+    post(client, f"{base}/enable")
+    assert participants(client)[0].enabled
+    assert "Delete this participant, their test assignments and results?" in client.get(PEOPLE).text
+    assert post(client, f"{base}/delete").headers["hx-redirect"] == f"{PEOPLE}?notice=deleted"
+    assert participants(client) == []
+    assert post(client, f"{base}/delete").status_code == 404
+
+
+def test_participant_names_are_shown_as_text_and_searched(client):
+    add_participant(client, name="<script>alert(1)</script>")
+    add_participant(client, name="Ben", username="ben@x.com")
+    page = client.get(PEOPLE).text
+    assert "<script>alert(1)" not in page and "&lt;script&gt;" in page
+    found = client.get(f"{PEOPLE}?q=BEN@").text
+    assert "ben@x.com" in found and "&lt;script&gt;" not in found
+    assert "No participants match your search." in client.get(f"{PEOPLE}?q=zzz").text
+    assert "Participants" in client.get("/").text
+
+
+def test_the_assignment_page_shows_each_link(client, world):
+    world.settings.portal_url = "https://tests.example/"
+    role = requirement(client)
+    base = f"{REQUIREMENTS}/{role}/participants"
+    assert "No participants yet. Add them on Participants." in client.get(base).text
+    add_participant(client)
+    one = participants(client)[0]
+    page = client.get(base).text
+    assert "Python developer" in page and "Save participants" in page and "Nobody is assigned yet." in page
+    saved = post(client, base, {"shown": one.id, "ids": one.id})
+    assert saved.headers["hx-redirect"] == f"{base}?notice=assigned"
+    with client.portal() as portal:
+        found = portal.call(client.app.state.interviews.assignments.for_requirement, role)
+    page = client.get(f"{base}?notice=assigned").text
+    assert f'value="https://tests.example/tests/{found[0][0].id}"' in page
+    assert "Participants saved." in page and "checked" in page and "Enabled" in page
+    listed = client.get(REQUIREMENTS).text
+    assert "Participants" in listed and f'href="{base}"' in listed
+    assert client.get(f"{REQUIREMENTS}/nothing/participants").status_code == 404
+
+
+def test_setting_up_and_opening_a_test(client, world):
+    role = requirement(client)
+    base = f"{REQUIREMENTS}/{role}/test"
+    page = client.get(base).text
+    assert "Closed" in page and 'name="question_count" type="number"' in page and 'value="10"' in page
+    assert "0 approved questions" in page and "Open test" in page
+    refused_open = post(client, f"{base}/open")
+    assert "Approve at least 10 questions first. 0 are approved." in refused_open.text
+    assert "Enter a whole number from 1 to 180." in post(client, base, {
+        "question_count": "1", "minutes": "999", "pass_rating": "5"}).text
+    saved = post(client, base, {"question_count": "1", "minutes": "15", "pass_rating": "5"})
+    assert saved.headers["hx-redirect"] == f"{base}?notice=saved"
+    with client.portal() as portal:
+        portal.call(client.app.state.interviews.repository.add, Question(
+            requirement_id=role, line="Python", text="What is it?", key="k", options=["a", "b", "c", "d"],
+            correct=0, status="approved", quote="q", passage="p", document_name="guide.pdf"))
+    assert post(client, f"{base}/open").headers["hx-redirect"] == f"{base}?notice=opened"
+    page = client.get(f"{base}?notice=opened").text
+    assert "Test opened." in page and "Close test" in page and "1 approved question<" in page
+    listed = client.get(REQUIREMENTS).text
+    assert f'href="{base}"' in listed and ">Open<" in listed.replace("</i>", "<")
+    with client.portal() as portal:
+        found = portal.call(client.app.state.interviews.repository.find, Question)
+        portal.call(client.app.state.interviews.questions.reject, "admin", role, found[0].id)
+    assert "This test cannot be started" in client.get(base).text
+    assert post(client, f"{base}/close").headers["hx-redirect"] == f"{base}?notice=closed"
+    assert client.get(f"{REQUIREMENTS}/nothing/test").status_code == 404

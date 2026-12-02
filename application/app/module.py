@@ -5,6 +5,8 @@ from dataclasses import dataclass, field
 from typing import Protocol
 
 from litestar import Request
+from service_kit.auth.service import Authenticator
+from service_kit.permissions import PermissionChecker
 from ui_kit import Table, Tile
 
 
@@ -60,3 +62,14 @@ class Module:
     templates: object  # folder
     jobs: dict[str, JobHandler] = field(default_factory=dict)  # by kind, unique across modules
     requirements: RequirementDirectory | None = None  # set by the module that owns requirements
+
+
+@dataclass(frozen=True)
+class PortalPart:
+    """What a module gives the test portal: its pages and who may sign in to them."""
+
+    handlers: list
+    authenticator: Authenticator
+    permissions: PermissionChecker
+    state: dict
+    templates: object  # folder

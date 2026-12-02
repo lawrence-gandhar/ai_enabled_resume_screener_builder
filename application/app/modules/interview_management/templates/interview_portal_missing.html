@@ -1,0 +1,11 @@
+{% extends "interview_portal.html" %}
+{% from "button/button.html" import button %}
+{% from "card/card.html" import card %}
+{% from "empty_state/empty_state.html" import empty_state %}
+{% block content %}
+{% call card() %}
+  {% call empty_state("This link doesn't open a test for this account.", "la-unlink", "Check that you are logged in with the username you were given.") %}
+    {{ button("My tests", "la-arrow-left", "light", href="/") }}
+  {% endcall %}
+{% endcall %}
+{% endblock %}

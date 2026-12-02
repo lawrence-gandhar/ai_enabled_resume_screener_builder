@@ -2,13 +2,14 @@
 
 from pathlib import Path
 
-from ai_kit.files import MAX_FILES
+from ai_kit.files import upload_limit_mb
 from ai_kit.jobs import CeleryQueue, JobQueue
 from ai_kit.llm.base import Embedder, LanguageModel, ModelStatus
 from ai_kit.vectors import VectorStore
 from litestar import Litestar
 from service_kit.app import build_resources, create_web_app
 from service_kit.auth.limiter import LoginLimiter
+from service_kit.auth.service import EnvAdminAuthenticator
 from service_kit.logs import configure_logging
 
 from app.celery_app import create_celery_app
@@ -47,11 +48,12 @@ def create_app(
         state |= module.state
     return create_web_app(
         settings, resources, product(installed),
+        authenticator=EnvAdminAuthenticator(settings.admin_username, settings.admin_password.get_secret_value()),
         template_dirs=[APP_DIR / "templates", *(module.templates for module in installed)],
         vendor_dir=APP_DIR / "vendor",
         handlers=[dashboard, *(handler for module in installed for handler in module.handlers)],
         state=state, stores=stores, limiter=limiter, health_checks=health_checks,
-        max_body_size=(settings.max_upload_mb * MAX_FILES + 1) * 1024 * 1024,
+        max_body_size=(upload_limit_mb(settings.max_upload_mb) + 1) * 1024 * 1024,
     )
 
 

@@ -1,0 +1,21 @@
+{% extends "interview_portal.html" %}
+{% from "page_header/page_header.html" import page_header %}
+{% from "button/button.html" import button %}
+{% from "card/card.html" import card %}
+{% from "form_actions/form_actions.html" import form_actions %}
+{% block content %}
+{% call page_header(title) %}{{ button("My tests", "la-arrow-left", "light", href="/") }}{% endcall %}
+{% call card("Before you start") %}
+  <div class="p-3">
+    <ul>
+      <li>{{ questions }}, to be finished in {{ minutes }}.</li>
+      <li>The clock keeps running if you close the page. You have one attempt.</li>
+      <li>Each answer is saved when you choose it. Your answers are submitted when the time runs out.</li>
+    </ul>
+    <form method="post" action="{{ start }}">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+      {% call form_actions() %}<button type="submit" class="btn btn-primary ui-button"><i class="las la-play"></i>Start</button>{% endcall %}
+    </form>
+  </div>
+{% endcall %}
+{% endblock %}

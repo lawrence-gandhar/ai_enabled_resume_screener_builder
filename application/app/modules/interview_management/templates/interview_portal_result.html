@@ -1,0 +1,17 @@
+{% extends "interview_portal.html" %}
+{% from "page_header/page_header.html" import page_header %}
+{% from "page_grid/page_grid.html" import page_stack %}
+{% from "button/button.html" import button %}
+{% from "tile/tile.html" import tile_grid %}
+{% block content %}
+{% call page_header(title, "Your result") %}{{ button("My tests", "la-arrow-left", "light", href="/") }}{% endcall %}
+{% call page_stack() %}
+  {% if timed_out %}<div class="alert alert-warning mb-0" role="alert">Time ran out. The answers saved in time were marked.</div>{% endif %}
+  {{ tile_grid(tiles) }}
+  {% if start %}<form method="post" action="{{ start }}">
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+    <p>Another attempt is open to you. The clock starts as soon as you press the button.</p>
+    <button type="submit" class="btn btn-primary ui-button"><i class="las la-redo"></i>Start again</button>
+  </form>{% endif %}
+{% endcall %}
+{% endblock %}

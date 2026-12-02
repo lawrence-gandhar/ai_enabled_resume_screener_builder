@@ -7,6 +7,7 @@
 {% block content %}
 {% call page_header(title, summary) %}
   {{ search(search_action, query, search_hint, search_hint) }}
+  {% if next_href %}<a class="btn btn-light ui-button" href="{{ next_href }}"><i class="las la-question-circle"></i>{{ next_label }}</a>{% endif %}
   <a class="btn btn-light ui-button" href="{{ back }}"><i class="las la-arrow-left"></i>{{ back_label }}</a>
 {% endcall %}
 {% call card(card_title) %}{{ pick_list(chooser) }}{{ pagination(pages) }}{% endcall %}

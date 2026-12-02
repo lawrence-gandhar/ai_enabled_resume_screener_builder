@@ -5,14 +5,14 @@ from jinja2 import Environment, FileSystemLoader
 
 from ui_kit import (
     COMPONENT_DIR, TEMPLATE_DIR, Action, Actions, Badge, Column, Field, NavItem, Page, Stacked, Step, Table, Tile,
-    Brand, Badge, Badges, PickList, PickRow, component_scripts, component_stylesheets,
+    Brand, Badge, Badges, AnswerReview, CopyText, Countdown, QuizQuestion, PickList, PickRow, QuestionCard, component_scripts, component_stylesheets,
 )
 
 NAMES = ["layout", "sidebar", "topbar", "table", "pagination", "offcanvas", "tile", "modal",
          "form_field", "toast", "empty_state", "auth_card",
          "button", "badge", "card", "page_header", "connection_route",
          "form_section", "form_actions", "search", "page_grid",
-         "cv_document", "file_upload", "match_row", "badge_list", "pick_list", "job_progress", "section", "profile_section"]
+         "cv_document", "file_upload", "match_row", "badge_list", "pick_list", "job_progress", "section", "profile_section", "question_review", "copy_field", "quiz_question", "countdown", "answer_review"]
 
 
 def render(source: str, **data) -> str:
@@ -177,3 +177,55 @@ def test_pick_list_rows_can_start_ticked_and_carry_hidden_values():
     assert re.search(r'name="ids" value="a"\s+checked', html)
     assert not re.search(r'name="ids" value="b"\s+checked', html)
     assert '<input type="hidden" name="shown" value="a">' in html and 'value="&lt;b&gt;"' in html
+
+
+def test_a_question_card_marks_only_the_correct_option_and_escapes_text():
+    card = QuestionCard("q1", "<b>What?</b>", ["first", "second", "third", "fourth"], 1, "Python · 1 mark",
+                        "a quote", "guide.pdf", "the whole passage", Badge("Draft", "warning"),
+                        Actions([Action("Approve", "la-check", post="/a", target="#r")]))
+    html = render(use("question_review") + "{{ question_review(card) }}", card=card)
+    assert "&lt;b&gt;What?" in html and html.count("Correct") == 1
+    assert re.search(r"ui-question__option--correct[^<]*(<[^>]+>[^<]*)*?second", html)
+    for shown in ("a quote", "guide.pdf", "<details", "the whole passage", "Draft", 'hx-post="/a"', "Python · 1 mark"):
+        assert shown in html
+
+
+def test_a_copy_field_shows_its_value_as_text_with_a_button():
+    html = render(use("copy_field") + "{{ copy_field(c) }}", c=CopyText('"><script>x</script>'))
+    assert "<script>" not in html and "&lt;script&gt;" in html
+    assert "readonly" in html and "data-copy" in html and ">Copy<" in html
+
+
+def test_a_table_cell_can_hold_a_value_to_copy():
+    table = Table("t1", [Column("link", "Link")], [{"link": CopyText("https://tests.example/t/1")}])
+    html = render(use("table") + "{{ table(data) }}", data=table)
+    assert 'value="https://tests.example/t/1"' in html and "data-copy" in html
+
+
+def test_a_quiz_question_shows_text_safely_and_marks_only_the_choice():
+    data = QuizQuestion("q1", 2, "<b>Which?</b>", "1 mark", ["<i>a</i>", "b", "c", "d"], 1, "/t/answers")
+    html = render(use("quiz_question") + "{{ quiz_question(q) }}", q=data)
+    assert "<b>Which" not in html and "&lt;i&gt;a" in html and "1 mark" in html
+    assert html.count('type="radio" class="form-check-input" name="q_q1"') == 4 and html.count(" checked") == 1
+    assert 'value="1" checked' in html and 'hx-post="/t/answers"' in html and 'hx-trigger="click"' in html
+    assert 'hx-params="question,option"' in html and 'role="status"' in html
+    assert html.count('hx-request=\'{"timeout": 8000}\'') == 4
+
+
+def test_a_countdown_shows_the_time_left_and_submits_its_form():
+    html = render(use("countdown") + "{{ countdown(c) }}", c=Countdown(605, "quiz"))
+    assert 'data-seconds="605"' in html and "10:05" in html and 'form="quiz"' in html and "data-confirm=" in html
+    assert "data-sync" not in html
+    synced = render(use("countdown") + "{{ countdown(c) }}", c=Countdown(5, "quiz", "/t/time"))
+    assert 'data-sync="/t/time"' in synced
+
+
+def test_an_answer_review_tags_the_chosen_and_correct_options():
+    html = render(use("answer_review") + "{{ answer_review(a) }}",
+                  a=AnswerReview(1, "<b>Which?</b>", ["<i>a</i>", "b", "c", "d"], 1, 2, "0 of 1 mark"))
+    assert "<b>Which" not in html and "&lt;i&gt;a" in html and "0 of 1 mark" in html
+    assert html.count("ui-answer__tag--chosen") == 1 and html.count("ui-answer__tag--correct") == 1
+    assert "Not answered" not in html
+    unanswered = render(use("answer_review") + "{{ answer_review(a) }}",
+                        a=AnswerReview(1, "Q", ["a", "b", "c", "d"], None, 0, "0 of 1 mark"))
+    assert "Not answered" in unanswered and "ui-answer__tag--chosen" not in unanswered

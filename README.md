@@ -6,15 +6,15 @@ One web application, running in Docker, made of modules:
 |---|---|
 | Data Management | Stores PostgreSQL connections, with encrypted passwords |
 | Resume Builder | Analyzes PDF CVs, rates the CVs you choose against requirements and generates tailored CVs |
-| Interview Management | Stores PDF documents, links them to requirements and prepares them for writing interview questions |
+| Interview Management | Stores PDF documents, writes interview questions from them, and manages the people invited to tests |
 
-The modules share one sign-in, menu, dashboard and audit log. In Data Management, choosing tables,
+The modules share one Admin sign-in, menu, dashboard and audit log. Test takers use a separate portal. In Data Management, choosing tables,
 building queries and pipelines are not built yet. In Resume Builder, editing a CV or a profile by
 hand and merging people are not built yet.
 
 ## Run
 
-Requires Docker with Docker Compose, and an [Ollama](https://ollama.com) server for Resume Builder.
+Requires Docker with Docker Compose, and access to an OpenAI-compatible AI gateway (chat and embeddings) for Resume Builder and Interview Management.
 
 ```bash
 python3 scripts/init_env.py      # once: creates .env (random secrets; PostgreSQL is postgres / 1234)
@@ -31,7 +31,8 @@ from `.env`.
 | Apply a change in `.env` | `docker compose up -d` |
 | Follow background jobs | `docker compose logs -f worker` |
 
-- The web port is reachable from this computer only, unless you change `WEB_BIND`.
+- Participants use the [test portal](#test-portal) at http://localhost:8001.
+- Both ports are reachable from this computer only, unless you change `WEB_BIND` or `PORTAL_BIND`.
 - Set a strong `POSTGRES_PASSWORD` outside local development. Changing it after the first start does
   not change the password stored in the database.
 - Back up `ENCRYPTION_KEY` separately from the database. Stored connection passwords cannot be
@@ -39,12 +40,15 @@ from `.env`.
 
 ## Resume Builder
 
-### Connect Ollama
+### Connect the AI gateway
 
-Set `OLLAMA_URL` in `.env`, for example `http://192.168.1.20:11434`, then run `docker compose up -d`.
-For Ollama on this computer use `http://host.docker.internal:11434`; `localhost` means the container
-itself. The server needs the chat model (`OLLAMA_CHAT_MODEL`) and the embedding model
-(`OLLAMA_EMBED_MODEL`). The **Dashboard** shows whether both are available.
+All model traffic goes to one OpenAI-compatible gateway (`/v1/chat/completions` and `/v1/embeddings`),
+so you can watch it there. In `.env` set `LLM_URL` (default `http://192.168.9.214:8000`), then run
+`docker compose up -d`. A portal API key covers one service, so you need two: `LLM_CHAT_KEY` for chat
+and `LLM_EMBED_KEY` for embeddings. Set `LLM_CHAT_MODEL` and `LLM_EMBED_MODEL` to the model ids shown
+in the portal. The models must be **started in the portal and granted to the key's user**, and the
+embedding model must return 768 dimensions. Rate limits and quotas apply. The **Dashboard** shows
+whether both models are available. `localhost` in `LLM_URL` means the container itself.
 
 ### Use it
 
@@ -79,14 +83,15 @@ the rest. A person's page shows which requirements each CV fits and every score.
   criterion appears again, ignoring case, spacing and punctuation. Similar wording is not treated as
   the same.
 - A score marked **provisional** has criteria not checked yet. **Rate again** appears for a CV that
-  failed or is not fully checked, for example after Ollama was unreachable or after the requirement
+  failed or is not fully checked, for example after the AI gateway was unreachable or after the requirement
   was edited. You find it on the requirement's **Matches** page and in the **Ratings** table on the
   person's page, which both show why a rating failed.
 - Scores support a person's decision, they do not make it.
 
 ### Limits
 
-- Text PDFs only; scanned pages do not work. Up to 10 MB and 20 pages per file, 20 files per upload.
+- Text PDFs only; scanned pages do not work. Up to 100 MB (`MAX_UPLOAD_MB`) and 20 pages per file,
+  20 files and 200 MB per upload.
   An identical file is rejected.
 - Background jobs run one at a time, in the order you started them, and cannot be cancelled. A large
   selection delays anything started after it.
@@ -97,24 +102,27 @@ the rest. A person's page shows which requirements each CV fits and every score.
 ### Privacy
 
 Uploaded files, profiles and vectors stay in this project's Docker volumes. CV text is sent to your
-Ollama address, so use a server you control, over HTTPS if it is on another computer. Names,
+AI gateway address, so use a gateway you control, over HTTPS if it is not on your own network. Names,
 email addresses, phone numbers and links are removed from the text before it is rated.
 
 ### If something fails
 
 | Message or symptom | What to do |
 |---|---|
-| No Ollama address is set | Set `OLLAMA_URL` in `.env`, then `docker compose up -d` |
-| Ollama cannot be reached | Check the address and that Ollama accepts connections from this computer's Docker |
-| Ollama does not have the configured model | Pull the model on the Ollama server |
-| Ollama took too long to answer | Raise `OLLAMA_TIMEOUT` (seconds) |
+| The AI gateway is not set up | Set `LLM_URL` and both keys in `.env`, then `docker compose up -d` |
+| The AI gateway cannot be reached | Check the address and that this computer's Docker can reach it |
+| The gateway does not offer the configured model | Start the model in the portal, grant it to the user, and check `LLM_CHAT_MODEL` / `LLM_EMBED_MODEL` |
+| The gateway refused the API key | Check the key belongs to the right service (chat vs embeddings) and its user has the model |
+| The gateway's rate limit or quota is used up | Wait, or ask for a higher quota |
+| The AI gateway took too long to answer | Raise `LLM_TIMEOUT` (seconds) |
 | No text found | The PDF is scanned; upload a text PDF |
 | A job stays **Queued** | Check `docker compose logs worker`. After an hour it can be started again |
 
 ## Interview Management
 
-Tests with timed multiple-choice questions are being built in stages. Today you can prepare the
-documents they will be written from.
+Timed multiple-choice tests for hiring candidates and assessing staff: prepare documents, generate and
+approve questions, add and assign participants, and open the test. They take it on the
+[test portal](#test-portal) and see their rating at once.
 
 1. **Upload** PDFs on **Documents**. Uploading only stores them.
 2. **Vectorize** them: tick files and press **Vectorize selected**, or press **Vectorize all**. Each
@@ -123,11 +131,127 @@ documents they will be written from.
    one. Press **Choose requirements** beside a document, or open **Interviews** and **Choose
    documents** beside a requirement. Tick, then **Save links**. A search or another page keeps the
    links it does not show. Requirements are added on **Requirements**.
-4. After changing `OLLAMA_EMBED_MODEL`, vectorize the documents again; they show **Not vectorized**.
+4. After changing `LLM_EMBED_MODEL`, vectorize the documents again; they show **Not vectorized**.
+5. **Generate questions:** open **Interviews**, press **Questions** beside a requirement, enter how
+   many (1 to 50) and press **Generate**. The questions are spread over the requirement's must-have and
+   nice-to-have lines and written from its linked, vectorized documents. Progress shows while it runs.
+6. **Review** each draft: check the answer marked **Correct** against the quote and passage, then
+   **Approve**, **Edit** or **Reject** it. Only approved questions will be used in tests. An approved
+   question stays approved when you edit it.
 
-- It needs the embedding model on your [Ollama server](#connect-ollama).
-- Text PDFs only, with the same size, page and upload limits as CVs. An identical file is rejected.
-- Document text is sent to your Ollama address. Files and vectors stay in this project's Docker volumes.
+7. **Add participants** on **Participants**: name, username, **Staff** or **Candidate**, and a password
+   you type (at least 8 characters) or leave empty to have one generated. The password is shown only
+   once. A username cannot be changed. Beside each participant you can edit, reset the password,
+   disable or delete. Deleting also deletes their results.
+8. **Assign** them: open **Interviews**, press **Participants** beside a requirement, tick the people and
+   **Save participants**. Copy each person's **test link** and send it yourself; no email is sent. The
+   links start with `PORTAL_URL`. Removing someone ends their link; assigning them again makes a new
+   one.
+9. **Set up the test:** open **Interviews**, press **Set up test** beside a requirement. Choose the
+   number of questions (1 to 50), the time limit for the whole test (1 to 180 minutes) and the pass
+   rating (1 to 10, starting at the requirement's pass score), **Save settings**, then **Open test**.
+   Opening needs at least that many approved questions. **Close test** stops new starts.
+10. **Participants** open their link, or the portal's address, and log in. They see **My tests**, press **Open**,
+   read the instructions and press **Start**. All questions are on one page with a countdown. Each
+   answer is saved when chosen, and the answers are submitted when the time runs out. Closing the page
+   does not stop the clock; opening it again resumes. Marks, a rating out of 10 and **Passed** or
+   **Not passed** show at once; correct answers are never shown to participants. One attempt, unless
+   you allow another. Resetting a password, disabling
+   or deleting an account signs the person out. A link only opens for the account it was made for.
+   After 5 failed logins for one username from one address, or 50 from one address, logins are blocked
+   for 15 minutes.
+
+11. **Results:** open **Results** for every attempt, with marks, rating, pass or not, and time taken.
+    **View** shows each question with the chosen and the correct option. **Allow another attempt** on a
+    participant's latest finished attempt gives them one more. An attempt nobody finished is marked
+    when its time has run out and someone looks at it. Results stay when a requirement is deleted;
+    deleting a participant deletes theirs.
+
+**How tests behave**
+
+- Each attempt takes random approved questions and shuffles them and their options. Options that
+  refer to each other, such as "All of the above" or "Both A and B", keep their written order.
+- An attempt keeps its own copy of its questions, so later edits or deletions never change a result.
+- Marks are the sum for correct answers, with none taken off. The rating is marks ÷ total × 10, to one
+  decimal, and **Passed** means at or above the pass rating.
+- The server holds the deadline and accepts answers up to 10 seconds after it. An attempt finished
+  after the deadline shows **Time ran out**. The countdown takes the time left from the server again
+  when the page comes back into view, such as after the computer slept.
+- Under each question the page says **Saving…**, **Saved** or **Not saved**; a save with no answer
+  after 8 seconds counts as not saved.
+- Deleting a requirement closes its test; a running attempt is marked on the answers already saved.
+- The test portal does not watch for other tabs or help from others.
+
+**Read every question before approving it.** A question is kept only if its quote really is in a
+document, but that does not prove the marked answer is right or the other options are wrong.
+
+- Drafts that are incomplete, unsupported or repeated are discarded and counted, and the model is
+  asked a few more times for what is missing. If you still get fewer than you asked for, the page says
+  so; press **Generate** again for more.
+- Deleting a document keeps its approved questions, marked **source removed**, and deletes its other
+  questions.
+
+- It needs both models on the [AI gateway](#connect-the-ai-gateway): embedding to vectorize, chat to
+  write questions.
+- Text PDFs only, with the same size and upload limits as CVs. A document may have up to 200 pages
+  (`INTERVIEW_MAX_PAGES`). An identical file is rejected.
+- After raising the limit, run `docker compose up -d`, then vectorize a failed document again.
+- Document text is sent to the AI gateway address. Files and vectors stay in this project's Docker volumes.
+
+### Test portal
+
+Participants log in at http://localhost:8001 (or your `PORTAL_PORT`), a separate web page that has
+none of the Admin's pages. It accepts participant accounts only, is given neither the Admin password
+nor `ENCRYPTION_KEY`, and runs on its own Docker network with only the database and Redis.
+
+**It uses the same database superuser and Redis password as the rest of the application.** Someone who
+broke into the portal could:
+
+- read and change everything in the database, including CVs (stored connection passwords stay
+  encrypted), and run commands inside the PostgreSQL container;
+- read and change everything in Redis, including Admin sessions and the queue of background jobs, so
+  they could make the worker run jobs.
+
+Separate, restricted database and Redis accounts for the portal are not set up yet. Open it only to
+people and networks where that risk is acceptable.
+
+### Use the portal on your local network
+
+For a network you trust, without an HTTPS server. In `.env`, using this computer's network address:
+
+```
+PORTAL_BIND=0.0.0.0
+PORTAL_URL=http://192.168.1.20:8001
+```
+
+Keep `COOKIE_SECURE=false` (or set `PORTAL_COOKIE_SECURE=false`), leave `PORTAL_PROXY_IPS` unset and run
+`docker compose up -d`. Others on the network open the `PORTAL_URL` address.
+
+- **Passwords and pages cross the network in the clear**, so anyone able to watch the traffic can read
+  them. Use HTTPS (below) on a shared or untrusted network.
+- Docker opens the port past firewalls such as `ufw`. Do not forward it from your router.
+- If this computer's address changes, update `PORTAL_URL` and send the new links. A fixed address in
+  your router avoids that.
+
+### Open the portal to other computers
+
+The portal listens on this computer only until you change `PORTAL_BIND`. **No HTTPS server is included**, and without HTTPS
+passwords cross the network in the clear. To open it:
+
+1. Put an HTTPS server (a reverse proxy) in front of port `PORTAL_PORT`.
+2. In `.env` set `PORTAL_URL` to the address participants use, such as `https://tests.example.com`, and
+   `PORTAL_COOKIE_SECURE=true`.
+3. If the HTTPS server runs on another computer, set `PORTAL_BIND` to the address of this computer
+   that it connects to. Do not use `0.0.0.0` unless a firewall limits who reaches the port.
+4. **Set `PORTAL_PROXY_IPS`** to the HTTPS server's address as the portal sees it:
+   `172.31.250.1` for a server on this computer (`PORTAL_SUBNET_PREFIX` followed by `.1`), otherwise
+   that computer's address. The server must send `X-Forwarded-For`. Without this every visitor looks
+   like the server, so 5 wrong passwords from anyone block that username for everyone, and 50 block
+   all logins, for 15 minutes. Set it only when such a server is in place, because the address it
+   names may say where a visitor comes from.
+5. Run `docker compose up -d`.
+
+Leave the Admin page (`WEB_BIND`) on this computer.
 
 ## Add a database connection
 
@@ -144,13 +268,20 @@ All settings are in `.env`; [.env.example](.env.example) lists them with their d
 
 | Setting | Purpose |
 |---|---|
-| `ADMIN_USERNAME`, `ADMIN_PASSWORD` | The one sign-in |
-| `WEB_BIND`, `WEB_PORT` | Where the web page listens |
+| `ADMIN_USERNAME`, `ADMIN_PASSWORD` | The Admin's sign-in |
+| `WEB_BIND`, `WEB_PORT` | Where the Admin's web page listens |
+| `PORTAL_BIND`, `PORTAL_PORT` | Where the test portal listens |
+| `PORTAL_URL` | The address test links start with |
+| `PORTAL_COOKIE_SECURE`, `PORTAL_PROXY_IPS` | For a portal behind HTTPS |
+| `PORTAL_SUBNET_PREFIX` | The portal's Docker network, if `172.31.250` is already in use |
 | `COOKIE_SECURE` | `false` for plain HTTP, `true` behind HTTPS |
 | `ALLOWED_DB_HOSTS` | Optional list of database hosts that may be connected to |
-| `OLLAMA_URL`, `OLLAMA_CHAT_MODEL`, `OLLAMA_EMBED_MODEL` | The Ollama server and its models |
-| `OLLAMA_TIMEOUT`, `OLLAMA_CONTEXT_SIZE` | Seconds to wait for a reply, and the model's context size |
-| `MAX_UPLOAD_MB`, `MAX_PAGES` | Upload limits |
+| `LLM_URL` | Address of the AI gateway |
+| `LLM_CHAT_KEY`, `LLM_EMBED_KEY` | API keys from the portal, one per service (secret) |
+| `LLM_CHAT_MODEL`, `LLM_EMBED_MODEL` | Model ids started in the portal and granted to the keys' user |
+| `LLM_TIMEOUT`, `LLM_CONTEXT_SIZE` | Seconds to wait for a reply, and the model's context size (used to size prompts) |
+| `MAX_UPLOAD_MB`, `MAX_PAGES` | Size of one PDF (1 to 100, default 100); pages in a CV |
+| `INTERVIEW_MAX_PAGES` | Pages in an interview document |
 
 ## Back up and upgrade
 
@@ -179,7 +310,7 @@ pip install -e shared/ui_kit -e shared/service_kit -e "shared/ai_kit[test]" -e "
 (cd shared/ui_kit && pytest) && (cd shared/ai_kit && pytest) && (cd application && pytest)
 ```
 
-The tests use SQLite and need no Ollama server. Browser script tests are skipped without Chrome or
+The tests use SQLite and need no AI gateway. An optional live test runs when `TEST_LLM_URL`, `TEST_LLM_CHAT_KEY`, `TEST_LLM_EMBED_KEY`, `TEST_LLM_CHAT_MODEL` and `TEST_LLM_EMBED_MODEL` are set. Browser script tests are skipped without Chrome or
 Chromium. PostgreSQL tests are skipped unless `TEST_PGVECTOR_URL` points to a **throwaway** database,
 because they empty its tables:
 

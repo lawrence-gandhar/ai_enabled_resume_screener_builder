@@ -3,9 +3,9 @@
 from typing import Literal
 
 from ai_kit.llm.base import LanguageModel
+from ai_kit.quotes import quote_found
 from pydantic import BaseModel, Field
 
-from app.modules.resume_builder.matching.evidence import quote_found
 from app.modules.resume_builder.matching.scoring import Verdict
 
 PROMPT = (

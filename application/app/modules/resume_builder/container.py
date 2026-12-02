@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from ai_kit.files import FileStore
 from ai_kit.jobs import JobQueue
 from ai_kit.llm.base import Embedder, LanguageModel
-from ai_kit.llm.ollama import ollama_client
+from ai_kit.llm.gateway import gateway_client
 from ai_kit.vectors import SqlVectorStore, VectorStore
 from service_kit.audit.service import AuditService
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -64,7 +64,7 @@ def build_services(
     model: LanguageModel | None = None,
     vectors: VectorStore | None = None,
 ) -> Services:
-    client = ollama_client(settings)
+    client = gateway_client(settings)
     embedder, model = embedder or client, model or client
     vectors = vectors or SqlVectorStore(sessions, ResumeChunk, "resume_id")
     repository, files = Repository(sessions), FileStore(settings.files_path)

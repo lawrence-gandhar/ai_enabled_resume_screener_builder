@@ -6,6 +6,6 @@
 {% call page_header("People", "Upload PDF CVs, then analyze them to add each one to a person's profile.") %}
   {% if total %}{{ search("/people", query, "Search by name, email or skill", "Search people") }}{% endif %}
 {% endcall %}
-{{ file_upload("/people", "#people-region", "PDF files up to " ~ max_mb ~ " MB each, 20 at a time.") }}
+{{ file_upload("/people", "#people-region", upload_hint) }}
 {% include "people_region.html" %}
 {% endblock %}

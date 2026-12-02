@@ -8,6 +8,8 @@ from ai_kit.settings import AISettings
 
 logger = logging.getLogger(__name__)
 BATCH = 16
+_FAILURES = {401: "model_unauthorized", 403: "model_unauthorized", 404: "model_missing",
+             429: "model_rate_limited"}
 
 
 def _require_everything(node):
@@ -22,19 +24,23 @@ def _require_everything(node):
     return strict
 
 
-class OllamaClient:
-    """Embeddings, structured generation and status from one Ollama server."""
+class GatewayClient:
+    """Embeddings, structured generation and status from one OpenAI-compatible gateway.
 
-    def __init__(self, url: str, chat_model: str, embed_model: str, timeout: int, context_size: int,
+    A gateway key covers one service, so chat and embeddings each have their own key."""
+
+    def __init__(self, url: str, chat_key: str, embed_key: str, chat_model: str, embed_model: str, timeout: int,
                  transport: httpx.AsyncBaseTransport | None = None) -> None:
-        self._url, self._chat, self.model = url.rstrip("/"), chat_model, embed_model
-        self._timeout, self._context, self._transport = timeout, context_size, transport
+        self._url, self._chat_key, self._embed_key = url.rstrip("/"), chat_key, embed_key
+        self._chat, self.model = chat_model, embed_model
+        self._timeout, self._transport = timeout, transport
 
-    async def _call(self, method: str, path: str, body: dict | None = None, timeout: int | None = None) -> dict:
-        if not self._url:
+    async def _call(self, method: str, path: str, key: str, body: dict | None = None, timeout: int | None = None) -> dict:
+        if not self._url or not key:
             raise ModelError("model_not_configured")
         try:
             async with httpx.AsyncClient(base_url=self._url, transport=self._transport,
+                                         headers={"Authorization": f"Bearer {key}"},
                                          timeout=httpx.Timeout(timeout or self._timeout, connect=10)) as client:
                 response = await client.request(method, path, json=body)
         except httpx.TimeoutException:
@@ -44,21 +50,22 @@ class OllamaClient:
         if response.status_code >= 400:
             # The status only: replies can repeat the prompt, which holds resume text.
             logger.warning("Model server error", extra={"context": {"path": path, "status": response.status_code}})
-            raise ModelError("model_missing" if response.status_code == 404 else "model_error")
+            raise ModelError(_FAILURES.get(response.status_code, "model_error"))
         try:
             return response.json()
         except ValueError:
             raise ModelError("model_bad_reply") from None
 
     async def generate(self, system: str, user: str, schema: type[Reply]) -> Reply:
-        data = await self._call("POST", "/api/chat", {
-            "model": self._chat, "stream": False, "think": False, "format": _require_everything(schema.model_json_schema()),
-            "options": {"num_ctx": self._context, "temperature": 0},
+        data = await self._call("POST", "/v1/chat/completions", self._chat_key, {
+            "model": self._chat, "temperature": 0,
+            "response_format": {"type": "json_schema", "json_schema": {
+                "name": schema.__name__, "strict": True, "schema": _require_everything(schema.model_json_schema())}},
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
         })
         try:
-            return schema.model_validate_json(data["message"]["content"])
-        except (KeyError, TypeError, ValidationError):
+            return schema.model_validate_json(data["choices"][0]["message"]["content"])
+        except (KeyError, IndexError, TypeError, ValidationError):
             raise ModelError("model_bad_reply") from None
 
     async def _embed(self, texts: list[str], task: str) -> list[list[float]]:
@@ -67,9 +74,12 @@ class OllamaClient:
         vectors: list[list[float]] = []
         for start in range(0, len(texts), BATCH):
             batch = [prefix + text for text in texts[start:start + BATCH]]
-            data = await self._call("POST", "/api/embed", {"model": self.model, "input": batch})
-            found = data.get("embeddings")
-            if not isinstance(found, list) or len(found) != len(batch):
+            data = await self._call("POST", "/v1/embeddings", self._embed_key, {"model": self.model, "input": batch})
+            try:
+                found = [item["embedding"] for item in sorted(data["data"], key=lambda item: item["index"])]
+            except (KeyError, TypeError):
+                raise ModelError("model_bad_reply") from None
+            if len(found) != len(batch) or not all(isinstance(vector, list) for vector in found):
                 raise ModelError("model_bad_reply")
             if any(len(vector) != EMBEDDING_SIZE for vector in found):
                 raise ModelError("embedding_size")
@@ -83,13 +93,18 @@ class OllamaClient:
         return await self._embed(texts, "search_query")
 
     async def check(self) -> None:
-        data = await self._call("GET", "/api/tags", timeout=5)
-        names = {item.get("name") for item in data.get("models", [])}
-        for wanted in (self._chat, self.model):
-            if wanted not in names and f"{wanted}:latest" not in names:
+        """Each key must see its own model: started in the portal and granted to the user."""
+        for key, wanted in ((self._chat_key, self._chat), (self._embed_key, self.model)):
+            data = await self._call("GET", "/v1/models", key, timeout=5)
+            try:
+                names = {item.get("id") for item in data["data"]}
+            except (KeyError, TypeError, AttributeError):
+                raise ModelError("model_bad_reply") from None
+            if wanted not in names:
                 raise ModelError("model_missing")
 
 
-def ollama_client(settings: AISettings) -> OllamaClient:
-    return OllamaClient(settings.ollama_url, settings.ollama_chat_model, settings.ollama_embed_model,
-                        settings.ollama_timeout, settings.ollama_context_size)
+def gateway_client(settings: AISettings) -> GatewayClient:
+    return GatewayClient(settings.llm_url, settings.llm_chat_key.get_secret_value(),
+                         settings.llm_embed_key.get_secret_value(), settings.llm_chat_model,
+                         settings.llm_embed_model, settings.llm_timeout)

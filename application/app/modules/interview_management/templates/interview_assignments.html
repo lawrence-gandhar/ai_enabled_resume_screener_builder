@@ -1,0 +1,18 @@
+{% extends "layout/layout.html" %}
+{% from "page_header/page_header.html" import page_header %}
+{% from "page_grid/page_grid.html" import page_stack %}
+{% from "card/card.html" import card %}
+{% from "search/search.html" import search %}
+{% from "table/table.html" import table %}
+{% from "pick_list/pick_list.html" import pick_list %}
+{% from "pagination/pagination.html" import pagination %}
+{% block content %}
+{% call page_header("Participants", summary) %}
+  {{ search(base, query, "Search by name or username", "Search participants") }}
+  <a class="btn btn-light ui-button" href="/interview/requirements"><i class="las la-arrow-left"></i>All interviews</a>
+{% endcall %}
+{% call page_stack() %}
+  {% call card("Assigned") %}{{ table(table_data) }}{{ pagination(assigned_pages) }}{% endcall %}
+  {% call card("Choose participants") %}{{ pick_list(chooser) }}{{ pagination(pages) }}{% endcall %}
+{% endcall %}
+{% endblock %}

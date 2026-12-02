@@ -4,15 +4,17 @@ from pathlib import Path
 
 from ai_kit.jobs import JobQueue
 from ai_kit.llm.base import Embedder, LanguageModel, ModelError, ModelStatus
-from ai_kit.llm.ollama import ollama_client
+from ai_kit.llm.gateway import gateway_client
 from ai_kit.vectors import VectorStore
 from litestar import Request
 from service_kit.app import Resources
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from ui_kit import Badge, Tile
 
-from app.module import DashboardSection, Module
+from app.module import DashboardSection, Module, RequirementDirectory
 from app.modules.resume_builder.container import build_services
 from app.modules.resume_builder.errors import message
+from app.modules.resume_builder.repository import Repository
 from app.modules.resume_builder.requirements.directory import Directory
 from app.modules.resume_builder.settings import ResumeBuilderSettings
 from app.modules.resume_builder.web.cvs import CVController
@@ -25,8 +27,8 @@ async def _model_row(status: ModelStatus) -> dict:
     try:
         await status.check()
     except ModelError as error:
-        return {"name": "Ollama", "status": Badge("Unavailable", "danger"), "detail": message(error.code)}
-    return {"name": "Ollama", "status": Badge("Available", "success"), "detail": ""}
+        return {"name": "AI gateway", "status": Badge("Unavailable", "danger"), "detail": message(error.code)}
+    return {"name": "AI gateway", "status": Badge("Available", "success"), "detail": ""}
 
 
 async def _dashboard(request: Request) -> DashboardSection:
@@ -40,6 +42,11 @@ async def _dashboard(request: Request) -> DashboardSection:
         Tile("Requirements", str(len(await state.resume_builder.requirements.list())), "la-clipboard-list"),
     ]
     return DashboardSection("Resume Builder", tiles, services=[await _model_row(state.model_status)])
+
+
+def directory(sessions: async_sessionmaker[AsyncSession]) -> RequirementDirectory:
+    """The requirements alone, for a service that runs nothing else of this module."""
+    return Directory(Repository(sessions))
 
 
 def build(
@@ -67,7 +74,7 @@ def build(
             "cv.view": "Viewed CV", "cv.download": "Downloaded CV",
         },
         handlers=[PeopleController, RequirementController, MatchController, CVController],
-        state={"resume_builder": services, "model_status": model_status or ollama_client(settings)},
+        state={"resume_builder": services, "model_status": model_status or gateway_client(settings)},
         dashboard=_dashboard,
         templates=Path(__file__).parent / "templates",
         jobs=services.jobs,

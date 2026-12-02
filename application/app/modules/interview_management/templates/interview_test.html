@@ -1,0 +1,23 @@
+{% extends "layout/layout.html" %}
+{% from "page_header/page_header.html" import page_header %}
+{% from "page_grid/page_grid.html" import page_stack %}
+{% from "card/card.html" import card %}
+{% from "badge/badge.html" import badge as show_badge %}
+{% block content %}
+{% call page_header("Test", summary) %}
+  <a class="btn btn-light ui-button" href="/interview/requirements"><i class="las la-arrow-left"></i>All interviews</a>
+{% endcall %}
+{% call page_stack() %}
+  {% call card("Availability") %}
+    <div class="p-3">
+      <p>{{ show_badge(badge) }} <span>{{ approved }}</span></p>
+      {% if short %}<div class="alert alert-warning" role="alert">This test cannot be started: it needs {{ short }} approved questions. Approve more, or ask for fewer.</div>{% endif %}
+      {% if is_open %}<button type="button" class="btn btn-light ui-button" hx-post="{{ path }}/close" hx-swap="none"><i class="las la-lock"></i>Close test</button>
+      <p class="mb-0 mt-2">Closing stops new starts. Anyone already taking the test can finish it.</p>
+      {% else %}<button type="button" class="btn btn-primary ui-button" hx-post="{{ path }}/open" hx-swap="none"><i class="las la-lock-open"></i>Open test</button>
+      <p class="mb-0 mt-2">Assigned participants can start the test while it is open.</p>{% endif %}
+    </div>
+  {% endcall %}
+  {% call card("Settings") %}<div class="p-3">{% include "interview_test_form.html" %}</div>{% endcall %}
+{% endcall %}
+{% endblock %}

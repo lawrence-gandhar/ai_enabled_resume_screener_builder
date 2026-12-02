@@ -1,0 +1,9 @@
+{# The portal's frame: who is signed in and Log out. No menu and no side panel. #}
+{% extends "layout/layout.html" %}
+{% from "topbar/topbar.html" import topbar %}
+{% block shell %}
+<div class="ui-layout__body">
+  {{ topbar(brand.name ~ " · " ~ brand.subtitle, actor_name, csrf_token) }}
+  <main class="ui-layout__content">{% block content %}{% endblock %}</main>
+</div>
+{% endblock %}

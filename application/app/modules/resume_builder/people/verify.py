@@ -1,8 +1,9 @@
 """Keeps only what the CV's own text supports. The model never adds a fact."""
 
+from ai_kit.quotes import quote_found
+
 from app.modules.resume_builder.cv.grounding import highlight_supported
 from app.modules.resume_builder.cv.schema import Education, Experience
-from app.modules.resume_builder.matching.evidence import quote_found
 from app.modules.resume_builder.people.schema import Certification, Extraction, Project, Section, Skill
 
 

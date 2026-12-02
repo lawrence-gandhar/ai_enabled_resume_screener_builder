@@ -1,3 +1,5 @@
+"""Whether words a model quotes are really in the text it was given."""
+
 import re
 import unicodedata
 

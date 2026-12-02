@@ -45,3 +45,27 @@ def test_pieces_are_replaced_and_go_with_their_document():
     stored, after_delete, left = asyncio.run(scenario())
     assert stored == ["nursing again", "python work", "sql"]
     assert after_delete == ["python work", "sql"] and left == ([], [])
+
+
+def test_the_nearest_pieces_come_only_from_the_documents_and_model_asked_for():
+    async def scenario():
+        engine, sessions = create_engine_and_sessions(URL)
+        repository, store = Repository(sessions), SqlVectorStore(sessions, DocumentChunk, "document_id")
+        await repository.remove(Document)
+        one, two, three = (Document(id=letter * 32, filename="f", sha256=letter * 64, size=1) for letter in "abc")
+        await repository.add(one, two, three)
+        await store.replace(one.id, "m", ["python services", "nursing wards"],
+                            [vector("python"), vector("nursing")])
+        await store.replace(two.id, "old", ["python from an old model"], [vector("python")])
+        await store.replace(three.id, "m", ["python elsewhere"], [vector("python")])
+        found = await store.search([one.id, two.id], "m", vector("python"), 5)
+        limited = await store.search([one.id], "m", vector("python"), 1)
+        nothing = await store.search([], "m", vector("python"), 5)
+        await repository.remove(Document)
+        await engine.dispose()
+        return found, limited, nothing
+
+    found, limited, nothing = asyncio.run(scenario())
+    assert [piece.content for piece in found] == ["python services", "nursing wards"]
+    assert found[0].owner_id == "a" * 32
+    assert [piece.content for piece in limited] == ["python services"] and nothing == []

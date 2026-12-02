@@ -1,0 +1,16 @@
+{% extends "layout/layout.html" %}
+{% from "page_header/page_header.html" import page_header %}
+{% from "button/button.html" import button %}
+{% from "card/card.html" import card %}
+{% from "search/search.html" import search %}
+{% from "table/table.html" import table %}
+{% from "pagination/pagination.html" import pagination %}
+{% from "empty_state/empty_state.html" import empty_state %}
+{% block content %}
+{% call page_header("Participants", "Staff and candidates who can log in to the test portal.") %}
+  {% if total %}{{ search("/interview/participants", query, "Search by name or username", "Search participants") }}{% endif %}
+  {{ button("Add participant", "la-plus", get="/interview/participants/new") }}
+{% endcall %}
+{% if total %}{% call card() %}{{ table(table_data) }}{{ pagination(pages) }}{% endcall %}
+{% else %}{% call card() %}{% call empty_state("No participants yet", "la-user-graduate", "Add the people who will take tests.") %}{{ button("Add participant", "la-plus", get="/interview/participants/new") }}{% endcall %}{% endcall %}{% endif %}
+{% endblock %}

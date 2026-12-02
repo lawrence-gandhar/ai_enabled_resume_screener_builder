@@ -1,0 +1,17 @@
+{% extends "layout/layout.html" %}
+{% from "page_header/page_header.html" import page_header %}
+{% from "card/card.html" import card %}
+{% from "form_field/form_field.html" import form_field %}
+{% from "form_actions/form_actions.html" import form_actions %}
+{% block content %}
+{% call page_header("Questions", summary_line) %}
+  <a class="btn btn-light ui-button" href="/interview/requirements"><i class="las la-arrow-left"></i>All interviews</a>
+{% endcall %}
+{% call card("Generate questions") %}
+<form class="p-3" novalidate hx-post="{{ path }}/generate" hx-target="#questions-region" hx-swap="outerHTML" hx-disabled-elt="find button">
+  {{ form_field(count) }}
+  {% call form_actions() %}<button type="submit" class="btn btn-primary ui-button"><i class="las la-magic"></i>Generate</button>{% endcall %}
+</form>
+{% endcall %}
+{% include "interview_questions_region.html" %}
+{% endblock %}
