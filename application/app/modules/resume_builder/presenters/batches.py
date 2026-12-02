@@ -46,6 +46,8 @@ def _doing(item: BatchItem) -> str:
         return f"{step} · attempt {item.attempt} of {TRANSIENT.max_attempts}"
     if item.state == "failed":
         return message(item.error_code) if item.error_code else "Gave up"
+    if item.state == "running" and item.detail:
+        return f"{step} · {item.detail}"
     return step if item.state in ("running", "paused") else ""
 
 

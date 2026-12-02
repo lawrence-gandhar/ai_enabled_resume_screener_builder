@@ -62,21 +62,25 @@ class BatchRepository:
         """Show what a CV's worker is doing: a step starting, a temporary failure being retried, or a pause."""
         values: dict = {"updated_at": now()}
         if event == "start":
-            values.update(step=step, state="running", attempt=1, started_at=now())
+            values.update(step=step, state="running", attempt=1, detail="", started_at=now())
         elif event == "retry":
             values.update(step=step, state="retrying", attempt=attempt)
         elif event == "paused":
             values.update(step=step, state="paused")
         await self._change_item(batch_id, resume_id, values)
 
+    async def detail(self, batch_id: str, resume_id: str, text: str) -> None:
+        """Say what the step of a CV is doing inside, until its next step starts."""
+        await self._change_item(batch_id, resume_id, {"detail": text, "updated_at": now()})
+
     async def finish_item(self, batch_id: str, resume_id: str, status: str, code: str = "") -> None:
-        await self._change_item(batch_id, resume_id, {"state": status, "error_code": code, "updated_at": now()})
+        await self._change_item(batch_id, resume_id, {"state": status, "error_code": code, "detail": "", "updated_at": now()})
 
     async def reset_failed_items(self, batch_id: str) -> None:
         """A retry gives every failed CV a fresh turn."""
         async with self._sessions.begin() as session:
             await session.execute(update(BatchItem).where(BatchItem.batch_id == batch_id, BatchItem.state == "failed")
-                                  .values(state="waiting", step="", error_code="", attempt=1, started_at=None,
+                                  .values(state="waiting", step="", error_code="", detail="", attempt=1, started_at=None,
                                           updated_at=now()))
 
     async def _change_item(self, batch_id: str, resume_id: str, values: dict) -> None:

@@ -46,5 +46,6 @@ class BatchItem(Base):
     state: Mapped[str] = mapped_column(Text, default="waiting")  # waiting, running, retrying, paused, done, failed, skipped
     attempt: Mapped[int] = mapped_column(Integer, default=1)
     error_code: Mapped[str] = mapped_column(Text, default="")
+    detail: Mapped[str] = mapped_column(Text, default="")  # what the step is doing inside, e.g. judging part 2 of 3
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)  # when this step began
     updated_at: Mapped[datetime] = updated()

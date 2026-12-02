@@ -130,3 +130,17 @@ def test_activity_for_a_missing_cv_changes_nothing(world):
         return [i.state for i in await batches.items(made.id, 10)]
 
     assert scenario(world, body) == ["waiting"]
+
+
+def test_detail_is_shown_then_cleared_when_the_next_step_starts(world):
+    async def body(batches):
+        made = await batches.create("rate", ["r1"], [])
+        await batches.activity(made.id, "r1", "rate", "start")
+        await batches.detail(made.id, "r1", "judging part 2 of 3")
+        [shown] = await batches.items(made.id, 10)
+        await batches.activity(made.id, "r1", "embed", "start")
+        [cleared] = await batches.items(made.id, 10)
+        await batches.detail(made.id, "nobody", "ignored")
+        return shown.detail, cleared.detail
+
+    assert scenario(world, body) == ("judging part 2 of 3", "")
