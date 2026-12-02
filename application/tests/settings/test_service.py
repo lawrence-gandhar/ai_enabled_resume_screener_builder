@@ -22,7 +22,7 @@ PLAIN_KEYS = (ENV_CHAT_KEY, ENV_EMBED_KEY, NEW_CHAT_KEY, NEW_EMBED_KEY)
 DEFAULTS = {
     "gateway_url": "http://gateway:4000", "chat_key": ENV_CHAT_KEY, "embed_key": ENV_EMBED_KEY,
     "chat_model": "chat-a", "embed_model": "embed-a", "timeout": "120", "context_size": "8192",
-    "max_upload_mb": "10", "max_pages": "20", "interview_max_pages": "100", "portal_url": "http://portal:8001",
+    "analysis_concurrency": "2", "max_upload_mb": "10", "max_pages": "20", "interview_max_pages": "100", "portal_url": "http://portal:8001",
 }
 ALL_FIELDS = frozenset(f.name for f in FIELDS)
 

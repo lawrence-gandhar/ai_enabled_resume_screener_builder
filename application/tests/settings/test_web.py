@@ -24,7 +24,7 @@ ENV = {"llm_url": "http://gateway:4000", "llm_chat_key": CHAT_KEY, "llm_embed_ke
        "llm_chat_model": "chat-a", "llm_embed_model": "embed-a", "llm_timeout": 600, "llm_context_size": 8192,
        "max_upload_mb": 50, "max_pages": 20, "interview_max_pages": 200, "portal_url": "http://portal:8001"}
 FORM = {"gateway_url": "http://gateway:4000", "chat_key": "", "embed_key": "", "chat_model": "chat-a",
-        "embed_model": "embed-a", "timeout": "600", "context_size": "8192", "max_upload_mb": "50",
+        "embed_model": "embed-a", "timeout": "600", "context_size": "8192", "analysis_concurrency": "2", "max_upload_mb": "50",
         "max_pages": "20", "interview_max_pages": "200", "portal_url": "http://portal:8001"}
 BANNER = "Saved changes are not applied yet."
 VECTORIZE = "Vectorize documents and CVs again"
@@ -319,3 +319,9 @@ def test_health_and_static_do_not_refresh(make_app, monkeypatch):
         assert calls == []
         anonymous.get("/login")
         assert calls == [1]
+
+
+def test_page_offers_the_number_of_cvs_analyzed_at_once_in_api_management(client):
+    page = client.get("/settings").text
+    api = page[page.index("API Management"):page.index("File Management")]
+    assert "CVs analyzed at the same time" in api and 'name="analysis_concurrency"' in api

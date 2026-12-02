@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 from alembic import command
 from alembic.config import Config
-from sqlalchemy import create_engine, text
+from sqlalchemy import create_engine, inspect, text
 
 APPLICATION = Path(__file__).parents[2]
 
@@ -127,3 +127,15 @@ def test_chosen_pairs_replace_old_ratings_and_keep_answers(database):
     migrate("0005", down=True)
     with database.connect() as connection:
         connection.execute(text("SELECT id, status FROM rating_state"))
+
+
+def test_the_batch_table_is_added_and_removed(database):
+    migrate("0012")
+    with database.connect() as connection:
+        assert "analysis_batch" not in inspect(database).get_table_names()
+    migrate("0013")
+    columns = {column["name"] for column in inspect(database).get_columns("analysis_batch")}
+    assert {"id", "kind", "requirement_ids", "resume_ids", "status", "paused", "done", "failed",
+            "created_at", "updated_at", "finished_at"} <= columns
+    migrate("0012", down=True)
+    assert "analysis_batch" not in inspect(database).get_table_names()

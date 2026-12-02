@@ -1,5 +1,7 @@
 """Resume Builder: build profiles from CVs, match them and tailor CVs. The application uses only `build`."""
 
+from collections.abc import Callable
+from contextlib import AbstractAsyncContextManager
 from pathlib import Path
 
 from ai_kit.jobs import JobQueue
@@ -16,6 +18,7 @@ from app.modules.resume_builder.errors import message
 from app.modules.resume_builder.repository import Repository
 from app.modules.resume_builder.requirements.directory import Directory
 from app.modules.resume_builder.settings import ResumeBuilderSettings
+from app.modules.resume_builder.web.batches import BatchController
 from app.modules.resume_builder.web.cvs import CVController
 from app.modules.resume_builder.web.matches import MatchController
 from app.modules.resume_builder.web.people import PeopleController
@@ -58,22 +61,24 @@ def build(
     vectors: VectorStore | None = None,
     model_status: ModelStatus | None = None,
     live: LiveSettings | None = None,
+    saver: Callable[[], AbstractAsyncContextManager] | None = None,
 ) -> Module:
     services = build_services(settings, resources.sessions, resources.audit, queue=queue, embedder=embedder,
-                              model=model, vectors=vectors, live=live)
+                              model=model, vectors=vectors, live=live, saver=saver)
     return Module(
         name="Resume Builder",
         navigation=(("People", "/people", "la-users"), ("Requirements", "/requirements", "la-clipboard-list")),
         audit_actions={
             "resume.upload": "Uploaded CV", "resume.retry": "Read CV again", "resume.delete": "Deleted CV",
-            "resume.analyze": "Analyzed CV",
+            "resume.analyze": "Analyzed CV", "batch.pause": "Paused batch", "batch.resume": "Resumed batch",
+            "batch.retry": "Retried failed CVs in batch",
             "resume.download": "Downloaded original CV", "person.view": "Viewed person",
             "person.delete": "Deleted person", "requirement.create": "Added requirement",
             "requirement.update": "Changed requirement", "requirement.delete": "Deleted requirement",
-            "match.start": "Started rating", "match.remove": "Removed from matches", "match.view": "Viewed matches", "cv.generate": "Requested CV",
+            "match.start": "Started rating", "match.remove": "Removed from matches", "match.view": "Viewed matches", "match.compare": "Compared candidates", "cv.generate": "Requested CV",
             "cv.view": "Viewed CV", "cv.download": "Downloaded CV",
         },
-        handlers=[PeopleController, RequirementController, MatchController, CVController],
+        handlers=[PeopleController, RequirementController, MatchController, CVController, BatchController],
         state={"resume_builder": services, "model_status": model_status or model_client(settings, live)},
         dashboard=_dashboard,
         templates=Path(__file__).parent / "templates",

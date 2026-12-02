@@ -1,11 +1,10 @@
 """Asks the model what the requirements chosen for one CV still need to know."""
 
-import logging
 from collections.abc import Callable
 
 from ai_kit.chunking import split
-from ai_kit.errors import Rejected
-from ai_kit.llm.base import ModelError
+from ai_kit.graph.failures import failure_code
+from ai_kit.graph.outcome import Skip
 
 from app.modules.resume_builder.matching.cv_text import render
 from app.modules.resume_builder.matching.database import best
@@ -21,7 +20,6 @@ from app.modules.resume_builder.repository import Repository
 
 PART_OVERLAP = 200
 PENDING = ("queued", "processing")
-logger = logging.getLogger(__name__)
 
 
 class RateJob:
@@ -30,17 +28,27 @@ class RateJob:
         self._repository, self._store, self._ratings = repository, store, ratings
         self._judge, self._text_limit = judge, text_limit
 
-    async def run(self, resume_id: str) -> None:
+    async def rate(self, resume_id: str) -> None:
+        """Rate what the CV's chosen requirements still need. Raises on failure; Skip if the CV is gone."""
         resume = await self._repository.get(Resume, resume_id)
-        if resume is None or not resume.is_read or not await self._pending(resume_id):
-            return
-        try:
+        if resume is None:
+            raise Skip
+        if resume.is_read and await self._pending(resume_id):
             await self._work(resume)
-        except (Rejected, ModelError) as error:
-            await self._fail(resume, error.code)
+
+    async def fail(self, resume_id: str, code: str) -> None:
+        """Record a failed rating on the pairs that were being worked on."""
+        resume = await self._repository.get(Resume, resume_id)
+        if resume is not None:
+            await self._fail(resume, code)
+
+    async def run(self, resume_id: str) -> None:
+        try:
+            await self.rate(resume_id)
+        except Skip:
+            return
         except Exception as error:
-            logger.error("Job failed", extra={"context": {"kind": "rate", "type": type(error).__name__}})
-            await self._fail(resume, "internal_error")
+            await self.fail(resume_id, failure_code(error, "rate"))
 
     async def _pending(self, resume_id: str) -> list[tuple[RatingState, Requirement]]:
         found = []

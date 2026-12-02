@@ -25,6 +25,7 @@ x-app-env: &app-env
   LLM_EMBED_MODEL: ${LLM_EMBED_MODEL:-}
   LLM_TIMEOUT: ${LLM_TIMEOUT:-600}
   LLM_CONTEXT_SIZE: ${LLM_CONTEXT_SIZE:-8192}
+  ANALYSIS_CONCURRENCY: ${ANALYSIS_CONCURRENCY:-2}
   MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-100}
   MAX_PAGES: ${MAX_PAGES:-20}
   # Interview Management
@@ -81,7 +82,7 @@ services:
 
   migrate:
     <<: *app
-    command: ["alembic", "upgrade", "head"]
+    command: ["sh", "-c", "alembic upgrade head && python -m app.checkpoints"]
     environment: *database-url
     depends_on:
       postgres:

@@ -29,6 +29,7 @@ FIELDS = (
     Field("embed_model", "Embedding model", "api", "text"),
     Field("timeout", "Timeout (seconds)", "api", "int", 5, 3600),
     Field("context_size", "Context size (tokens)", "api", "int", 2048, 131072),
+    Field("analysis_concurrency", "CVs analyzed at the same time", "api", "int", 1, 32),
     Field("max_upload_mb", "Largest upload (MB)", "files", "int", 1, MAX_UPLOAD_MB),
     Field("max_pages", "Most pages in a CV", "files", "int", 1, 200),
     Field("interview_max_pages", "Most pages in interview material", "files", "int", 1, 1000),

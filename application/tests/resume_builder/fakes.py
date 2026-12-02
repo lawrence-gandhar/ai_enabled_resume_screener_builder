@@ -23,8 +23,10 @@ class FakeEmbedder:
 
     def __init__(self) -> None:
         self.failure: str | None = None
+        self.calls = 0
 
     async def embed_documents(self, texts):
+        self.calls += 1
         if self.failure:
             raise ModelError(self.failure)
         return [vector(t) for t in texts]

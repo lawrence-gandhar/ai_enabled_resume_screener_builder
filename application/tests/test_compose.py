@@ -61,3 +61,8 @@ def test_the_portal_network_has_a_known_gateway_for_a_proxy(project):
 
 def test_no_visitor_may_name_their_own_address_unless_a_proxy_is_set(services):
     assert services["portal"]["environment"]["FORWARDED_ALLOW_IPS"] == "${PORTAL_PROXY_IPS:-127.0.0.1}"
+
+
+def test_the_checkpoint_tables_are_made_once_by_the_migrate_service(services):
+    command = " ".join(services["migrate"]["command"])
+    assert "alembic upgrade head" in command and "app.checkpoints" in command

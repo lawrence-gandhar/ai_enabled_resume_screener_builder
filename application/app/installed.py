@@ -1,6 +1,8 @@
 """The installed modules: built here for both the web application and the worker."""
 
 import logging
+from collections.abc import Callable
+from contextlib import AbstractAsyncContextManager
 
 from ai_kit.jobs import JobQueue
 from ai_kit.llm.base import Embedder, LanguageModel, ModelStatus
@@ -30,12 +32,13 @@ def build_modules(
     model_status: ModelStatus | None = None,
     document_vectors: VectorStore | None = None,
     gateway_tester: Tester | None = None,
+    saver: Callable[[], AbstractAsyncContextManager] | None = None,
 ) -> list[Module]:
     # Settings comes first: the others read its live values.
     settings_module = modules.settings.build(settings, resources, tester=gateway_tester)
     live = settings_module.live
     resume = modules.resume_builder.build(settings, resources, queue=queue, embedder=embedder, model=model,
-                                          vectors=vectors, model_status=model_status, live=live)
+                                          vectors=vectors, model_status=model_status, live=live, saver=saver)
     # A new module is added to this list; the menu, dashboard, audit names and jobs follow from it.
     return [
         settings_module,

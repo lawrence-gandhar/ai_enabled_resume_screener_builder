@@ -18,6 +18,7 @@ from app.modules.resume_builder.errors import message
 from app.modules.resume_builder.models import Resume
 from app.modules.resume_builder.people.models import Person
 from app.modules.resume_builder.permissions import Permission
+from app.modules.resume_builder.presenters import batches as batch_presenter
 from app.modules.resume_builder.presenters import matches as match_presenter
 from app.modules.resume_builder.presenters import people as presenter
 from app.modules.resume_builder.web import NOTICES, services
@@ -42,6 +43,7 @@ async def _list_context(request: Request, query: str = "") -> dict:
             shown, skills, {p.id: match_presenter.fit_badges(fits, p.id) for p in shown}, file_counts),
         "uploads": presenter.uploads_table(reading) if reading else None,
         "pending": presenter.pending_list(pending) if pending else None, "total": len(people), "query": query,
+        "batch": batch_presenter.batch_progress(await found.batches.current("analyze"), "/people"),
         "polling": any(is_busy(r) for r in resumes) or await found.matches.rating_busy([r.id for r in resumes]),
     }
 
@@ -131,7 +133,7 @@ class PeopleController(Controller):
             ids = form.getall("ids", [])
         if not ids:
             return await _region(request, [("Tick at least one CV.", "danger")])
-        queued = await resumes.analyze(actor(request), ids)
+        queued = await services(request).batches.start_analyze(actor(request), ids)
         person_id = form.get("back")
         if person_id and queued:
             await services(request).people.get(person_id)
@@ -158,7 +160,7 @@ class PeopleController(Controller):
         ids = (await request.form()).getall("ids", [])
         if not ids:
             return refused(request, "Tick at least one requirement.")
-        accepted, _ = await services(request).ratings.choose(
+        accepted, _ = await services(request).batches.start_rate(
             actor(request), [(requirement_id, resume_id) for requirement_id in ids])
         if not accepted:
             return refused(request, "Nothing to rate: those requirements are deleted.")

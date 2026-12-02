@@ -74,6 +74,33 @@ def _cv_results(found: PersonRating, stored: dict[str | None, Rating]) -> list[C
 
 
 @dataclass(frozen=True)
+class CompareCandidate:
+    person_id: str
+    name: str
+    score: int
+    met: int
+    unchecked: int
+    best_cv: str  # file name
+
+
+@dataclass(frozen=True)
+class CompareRow:
+    criterion: str
+    kind: str  # must or nice
+    cells: dict[str, Verdict]  # by person ID
+
+
+@dataclass(frozen=True)
+class Comparison:
+    requirement: Requirement
+    candidates: list[CompareCandidate]
+    rows: list[CompareRow]
+    only_this: dict[str, list[str]]  # criteria only this person meets, by person ID
+    nobody: list[str]  # criteria all of them were checked on and none meets
+    left_out: list[str]  # people asked for but not shown: unknown, or without a rating for the requirement
+
+
+@dataclass(frozen=True)
 class Fit:
     """A requirement whose pass score is reached."""
 
@@ -150,6 +177,28 @@ class MatchService:
             [c for c in candidates if c.score < requirement.pass_score],
             unfinished[:paging.PAGE_SIZE], requirement.pass_score, version, any(is_busy(p) for p in pairs),
             meets_total, len(ranked) - meets_total, len(unfinished), current, pages)
+
+    async def compare(self, requirement_id: str, person_ids: list[str]) -> Comparison:
+        """People side by side on one requirement, from what is stored. Never asks the model."""
+        requirement = await self._requirements.get(requirement_id)
+        shown, left_out = [], []
+        for person_id in dict.fromkeys(person_ids):
+            person = await self._repository.get(Person, person_id)
+            evaluation = await self._ratings.evaluate(requirement, person_id) if person else None
+            if evaluation is None:
+                left_out.append(person.name if person else person_id)
+            else:
+                shown.append((person, evaluation))
+        candidates = [CompareCandidate(
+            person.id, person.name, found.score, sum(v.verdict == "met" for v in found.verdicts), found.unchecked,
+            max(found.cvs, key=lambda cv: cv.score).resume.filename) for person, found in shown]
+        rows = [CompareRow(first.criterion, first.kind, {person.id: found.verdicts[index] for person, found in shown})
+                for index, first in enumerate(shown[0][1].verdicts)] if shown else []
+        only_this = {c.person_id: [row.criterion for row in rows if row.cells[c.person_id].verdict == "met"
+                                   and all(v.verdict != "met" for pid, v in row.cells.items() if pid != c.person_id)]
+                     for c in candidates}
+        nobody = [row.criterion for row in rows if all(v.verdict == "not_met" for v in row.cells.values())]
+        return Comparison(requirement, candidates, rows, only_this, nobody, left_out)
 
     async def choices(self, requirement_id: str, query: str = "") -> list[Suggestion]:
         """Analyzed CVs that could be chosen: all but those chosen and fully rated."""

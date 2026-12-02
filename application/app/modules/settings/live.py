@@ -24,7 +24,8 @@ class LiveView:
         values = self._live.current()
         mapping = {"max_upload_mb": values.max_upload_mb, "max_pages": values.max_pages,
                    "interview_max_pages": values.interview_max_pages, "portal_url": values.portal_url,
-                   "llm_context_size": values.context_size, "text_limit": values.context_size * 2}
+                   "llm_context_size": values.context_size, "text_limit": values.context_size * 2,
+                   "analysis_concurrency": values.analysis_concurrency}
         return mapping[name] if name in mapping else getattr(self._base, name)
 
 
@@ -58,7 +59,8 @@ class SnapshotLive:
             chat_key, embed_key, unreadable = "", "", True  # never fall back to the .env keys
         gateway = GatewayConfig(value("gateway_url"), chat_key, embed_key, value("chat_model"),
                                 value("embed_model"), int(value("timeout")), keys_unreadable=unreadable)
-        return LiveValues(revision, gateway, int(value("context_size")), int(value("max_upload_mb")),
+        return LiveValues(revision, gateway, int(value("context_size")),
+                          int(value("analysis_concurrency")), int(value("max_upload_mb")),
                           int(value("max_pages")), int(value("interview_max_pages")), value("portal_url"))
 
     def _key(self, stored: dict[str, dict], name: str) -> str:

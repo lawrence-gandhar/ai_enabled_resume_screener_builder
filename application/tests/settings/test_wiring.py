@@ -29,7 +29,7 @@ ENV = {"llm_url": OLD, "llm_chat_key": "sk-chat-env-1111", "llm_embed_key": "sk-
        "max_upload_mb": 5, "max_pages": 20, "interview_max_pages": 200, "portal_url": "http://portal:8001"}
 # The Settings page as submitted: the .env values, both key boxes left empty to keep the keys.
 FORM = {"gateway_url": OLD, "chat_key": "", "embed_key": "", "chat_model": "chat-a", "embed_model": "embed-a",
-        "timeout": "600", "context_size": "8192", "max_upload_mb": "5", "max_pages": "20",
+        "timeout": "600", "context_size": "8192", "analysis_concurrency": "2", "max_upload_mb": "5", "max_pages": "20",
         "interview_max_pages": "200", "portal_url": "http://portal:8001"}
 STUDY_TEXT = "Python is a programming language used for services and data work."
 TWO_MB = b"%PDF-" + b"0" * (2 * 1024 * 1024)

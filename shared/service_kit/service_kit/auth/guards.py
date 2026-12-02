@@ -13,16 +13,21 @@ class LoginRequired(Exception):
     pass
 
 
+async def ensure(connection, permission: str, target: str) -> None:
+    """Refuse the request unless the signed-in user may do this."""
+    state = connection.app.state
+    actor = await state.authenticator.actor_for(connection.session.get("user"))
+    if actor is None:
+        raise LoginRequired
+    if not state.permissions.allows(actor, permission, target):
+        raise AppError(ErrorCode.PERMISSION_DENIED, "Not allowed", 403)
+
+
 def require(permission: str, target: str):
     """Route guard: the single place web requests are permission checked."""
 
     async def guard(connection, _) -> None:
-        state = connection.app.state
-        actor = await state.authenticator.actor_for(connection.session.get("user"))
-        if actor is None:
-            raise LoginRequired
-        if not state.permissions.allows(actor, permission, target):
-            raise AppError(ErrorCode.PERMISSION_DENIED, "Not allowed", 403)
+        await ensure(connection, permission, target)
 
     return guard
 

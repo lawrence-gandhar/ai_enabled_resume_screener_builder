@@ -9,6 +9,7 @@ from service_kit.db import Base
 from sqlalchemy import JSON, ForeignKey, Integer, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
+from app.modules.resume_builder.batches import models as batch_models  # noqa: F401  registers tables
 from app.modules.resume_builder.matching import models as rating_models  # noqa: F401  registers tables
 from app.modules.resume_builder.people import models as people_models  # noqa: F401  registers tables
 

@@ -202,3 +202,54 @@ class Step:
     key: str
     label: str
     state: str = "waiting"  # waiting, passed, failed
+
+
+@dataclass(frozen=True)
+class BatchProgress:
+    """How far a batch of work has got, and what a person may do to it. Buttons post to `base`/<batch_id>/<action>."""
+
+    label: str
+    done: int
+    failed: int
+    total: int
+    batch_id: str
+    back: str  # the page to come back to after a button is pressed
+    running: bool = False
+    can_pause: bool = False
+    can_resume: bool = False
+    can_retry: bool = False
+    base: str = "/batches"
+
+    @property
+    def waiting(self) -> int:
+        return max(self.total - self.done - self.failed, 0)
+
+
+@dataclass(frozen=True)
+class CompareCell:
+    verdict: str  # met, partial, not_met or not_checked
+    quote: str = ""
+
+
+@dataclass(frozen=True)
+class CompareColumn:
+    name: str
+    href: str
+    facts: Sequence[str]  # short lines under the name
+
+
+@dataclass(frozen=True)
+class CompareLine:
+    criterion: str
+    kind: str  # must or nice
+    cells: Sequence[CompareCell]  # one per column, in column order
+
+
+@dataclass(frozen=True)
+class CompareMatrix:
+    """Several people side by side on the same criteria."""
+
+    columns: Sequence[CompareColumn]
+    lines: Sequence[CompareLine]
+    only_this: Sequence[Sequence[str]]  # per column: the criteria only that person meets
+    nobody: Sequence[str]  # criteria no one in the group meets

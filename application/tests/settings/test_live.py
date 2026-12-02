@@ -202,3 +202,16 @@ def test_a_snapshot_that_cannot_be_built_raises_and_keeps_the_last_good_values(s
 
     good, after = scenario_runner(settings_values, scenario)
     assert after is good
+
+
+def test_analysis_concurrency_is_live_and_falls_back_to_the_env_value(settings_values):
+    async def scenario(repo, service, live):
+        before = live.current().analysis_concurrency
+        await publish(service, analysis_concurrency="6")
+        await live.refresh()
+        view = live.view(SimpleNamespace(analysis_concurrency=1))
+        older = SnapshotLive(repo, CIPHER, {**DEFAULTS, "analysis_concurrency": "7"})._build(
+            1, {name: {"value": value} for name, value in DEFAULTS.items() if name != "analysis_concurrency"})
+        return before, live.current().analysis_concurrency, view.analysis_concurrency, older.analysis_concurrency
+
+    assert scenario_runner(settings_values, scenario) == (2, 6, 6, 7)

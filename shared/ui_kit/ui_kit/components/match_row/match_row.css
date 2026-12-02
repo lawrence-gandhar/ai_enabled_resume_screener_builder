@@ -1,4 +1,7 @@
-.ui-match + .ui-match { border-top: 1px solid var(--ui-border); }
+.ui-match-row { display: flex; align-items: flex-start; }
+.ui-match-row + .ui-match-row { border-top: 1px solid var(--ui-border); }
+.ui-match-row > .ui-match { flex: 1; min-width: 0; }
+.ui-match__pick { margin: 1.1rem 0 0 1.25rem; }
 .ui-match__summary { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem var(--ui-space); padding: 0.85rem 1.25rem; cursor: pointer; }
 .ui-match__rank { min-width: 1.5rem; color: var(--ui-muted); font-variant-numeric: tabular-nums; }
 .ui-match__name { font-weight: 600; overflow-wrap: anywhere; }
