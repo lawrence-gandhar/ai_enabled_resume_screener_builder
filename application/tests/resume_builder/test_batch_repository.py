@@ -73,3 +73,60 @@ def test_bump_counts_each_outcome_once_and_refreshes_the_heartbeat(world):
     found = scenario(world, body)
     assert (found.done, found.failed) == (2, 1)
     assert datetime.now(UTC) - found.updated_at.replace(tzinfo=UTC) < timedelta(minutes=1)
+
+
+def test_a_new_batch_has_a_waiting_item_per_cv(world):
+    async def body(batches):
+        made = await batches.create("rate", ["r1", "r2", "r2"], [])
+        return await batches.items(made.id, 10)
+
+    items = scenario(world, body)
+    assert sorted((i.resume_id, i.state) for i in items) == [("r1", "waiting"), ("r2", "waiting")]
+
+
+def test_activity_follows_a_cv_through_its_steps(world):
+    async def body(batches):
+        made = await batches.create("rate", ["r1"], [])
+        seen = []
+        for event, attempt in (("start", 1), ("retry", 2), ("paused", 1)):
+            await batches.activity(made.id, "r1", "extract", event, attempt)
+            [item] = await batches.items(made.id, 10)
+            seen.append((item.step, item.state, item.attempt, item.started_at is not None))
+        await batches.finish_item(made.id, "r1", "failed", "model_timeout")
+        [item] = await batches.items(made.id, 10)
+        return seen, (item.state, item.error_code)
+
+    seen, finished = scenario(world, body)
+    assert seen == [("extract", "running", 1, True), ("extract", "retrying", 2, True), ("extract", "paused", 2, True)]
+    assert finished == ("failed", "model_timeout")
+
+
+def test_items_list_the_cvs_at_work_first_and_respect_the_limit(world):
+    async def body(batches):
+        made = await batches.create("rate", ["a", "b", "c", "d"], [])
+        await batches.finish_item(made.id, "a", "done")
+        await batches.finish_item(made.id, "b", "failed", "x")
+        await batches.activity(made.id, "c", "rate", "start")
+        return [i.resume_id for i in await batches.items(made.id, 3)]
+
+    assert scenario(world, body) == ["c", "b", "d"]
+
+
+def test_retry_gives_failed_cvs_a_fresh_turn_and_keeps_the_rest(world):
+    async def body(batches):
+        made = await batches.create("rate", ["a", "b"], [])
+        await batches.finish_item(made.id, "a", "failed", "x")
+        await batches.finish_item(made.id, "b", "done")
+        await batches.reset_failed_items(made.id)
+        return {i.resume_id: (i.state, i.error_code) for i in await batches.items(made.id, 10)}
+
+    assert scenario(world, body) == {"a": ("waiting", ""), "b": ("done", "")}
+
+
+def test_activity_for_a_missing_cv_changes_nothing(world):
+    async def body(batches):
+        made = await batches.create("rate", ["a"], [])
+        await batches.activity(made.id, "nobody", "rate", "start")
+        return [i.state for i in await batches.items(made.id, 10)]
+
+    assert scenario(world, body) == ["waiting"]

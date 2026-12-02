@@ -145,6 +145,9 @@
         <mxCell id="e24" value="" edge="1" parent="1" source="write" target="ollama" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;labelBackgroundColor=#ffffff;dashed=1;startArrow=classic;">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
+        <mxCell id="activity" value="Live batch activity: each step of a CV's worker&lt;br&gt;(start, retry, pause, finish) is written to table batch_item&lt;br&gt;and listed under the batch counts, refreshed by polling" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;dashed=1;" vertex="1" parent="1">
+          <mxGeometry x="560" y="235" width="330" height="70" as="geometry" />
+        </mxCell>
       </root>
     </mxGraphModel>
   </diagram>

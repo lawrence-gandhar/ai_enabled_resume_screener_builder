@@ -277,6 +277,16 @@ Isolation: a step reads and writes only its own `resume_id`. Retrieval filters o
 ## Batch record
 New table `analysis_batch` (a migration after the Settings one): `id`, `kind` (`analyze` or `rate`), `requirement_ids`, `resume_ids`, `status` (`pending`, `processing`, `paused`, `completed`, `partial`, `failed`), counts of `done` and `failed`, `created_at`, `updated_at`, `finished_at`. It is the batch's source of truth for status; the checkpointer holds only graph position. Per-CV status stays on `Resume` and on the rating pairs. Starting a batch for a CV already busy skips it, as `is_busy` does now.
 
+## Live batch activity (revision 5)
+Problem: the panel only counts done, failed and waiting, so the Admin cannot tell what a running batch is doing and watches the screen.
+
+- **Table `batch_item`** (migration `0014`): one row per CV of a batch (`batch_id`, `resume_id`, unique pair; `step`, `state`, `attempt`, `error_code`, `started_at` of the current step, `updated_at`). States: `waiting`, `running`, `retrying`, `paused`, `done`, `failed`, `skipped`. Created with the batch; rows go with it. It is for display only: the batch row and LangGraph's checkpoints stay the source of truth.
+- **Hook:** `pipeline` takes `names` and an optional `on_activity(state, step, event, attempt)`, told `start` and `end` around each step, `retry` from `isolated` (with the next attempt number) and `paused` from `gate` just before `interrupt()`. An error in the hook is swallowed, so display can never fail the work. The kit stays generic: it knows nothing about tables.
+- **Wiring:** the container turns those events into `BatchRepository.activity` writes and extends `on_outcome` to `finish_item`. **Retry failed** sets failed rows back to `waiting`.
+- **Screen:** under the counts, a table of the CVs most worth watching, at most 8: at work first, then failed, waiting and finished (`BatchRepository.items`). Columns: CV, state, doing (plain step name, `attempt 2 of 3`, or the failure reason), time on this step. A CV at work with no change for an hour (`STALE_AFTER`) shows **Stalled**. The rest are only counted ("+N more not listed"). Rows of deleted CVs are hidden.
+- **Refresh:** the panel sits in regions that already poll while work runs, so the list moves without a new route or script.
+- Not included: alerts by email, webhook or browser, other modules' jobs, a history of past steps.
+
 ## Starting a batch
 **Analyze** and **Rate** call `BatchService.start`, which creates the batch row and queues one job of a new kind `batch`. The handler calls `BatchRunner`. The old kinds `ingest` and `rate` stay registered until the graph is proven, so jobs queued before the change still run.
 

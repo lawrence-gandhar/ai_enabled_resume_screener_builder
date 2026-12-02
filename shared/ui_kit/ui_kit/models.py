@@ -219,6 +219,8 @@ class BatchProgress:
     can_resume: bool = False
     can_retry: bool = False
     base: str = "/batches"
+    activity: Table | None = None  # what the CVs at work are doing, shown under the counts
+    more: int = 0  # CVs of the batch not listed in `activity`
 
     @property
     def waiting(self) -> int:
