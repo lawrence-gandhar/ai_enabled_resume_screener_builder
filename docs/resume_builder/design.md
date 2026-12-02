@@ -287,6 +287,9 @@ Problem: the panel only counts done, failed and waiting, so the Admin cannot tel
 - **Refresh:** the panel sits in regions that already poll while work runs, so the list moves without a new route or script.
 - Not included: alerts by email, webhook or browser, other modules' jobs, a history of past steps.
 
+## Rating replies: fixed-size answers (revision 6)
+Seen with phi4-mini: every reply was `{"verdicts": []}`, valid but empty, so every CV failed. `Judge` now sends a schema per request (`judgement_for(n)`) with `minItems` and `maxItems` equal to the number of criteria and each `criterion` an enum of their numbers, so constrained decoding cannot stop early. Only the schema is stricter; a reply that still comes back short is read as before. The criteria left unanswered are asked again once (`ASKS = 2`), then marked not checked and the CV fails with `model_bad_reply`. A bigger model for rating is a Settings choice, not code.
+
 ## Starting a batch
 **Analyze** and **Rate** call `BatchService.start`, which creates the batch row and queues one job of a new kind `batch`. The handler calls `BatchRunner`. The old kinds `ingest` and `rate` stay registered until the graph is proven, so jobs queued before the change still run.
 
