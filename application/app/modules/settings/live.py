@@ -49,7 +49,8 @@ class SnapshotLive:
 
     def _build(self, revision: int, stored: dict[str, dict]) -> LiveValues:
         def value(name: str) -> str:
-            return stored[name]["value"]
+            # A field added after this snapshot was taken has the .env default.
+            return stored[name]["value"] if name in stored else self._defaults[name]
 
         try:
             chat_key, embed_key, unreadable = self._key(stored, "chat_key"), self._key(stored, "embed_key"), False
@@ -61,6 +62,8 @@ class SnapshotLive:
                           int(value("max_pages")), int(value("interview_max_pages")), value("portal_url"))
 
     def _key(self, stored: dict[str, dict], name: str) -> str:
+        if name not in stored:  # a key field the snapshot lacks: no key
+            return ""
         entry = stored[name]
         if "value" in entry:  # the .env default, in plain text
             return entry["value"]

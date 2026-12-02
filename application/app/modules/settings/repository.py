@@ -2,6 +2,7 @@
 
 from service_kit.repository import Repository
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 
 from app.modules.settings.models import SettingDraft, SettingSnapshot
 
@@ -15,6 +16,14 @@ class SettingsRepository(Repository):
         async with self._sessions.begin() as session:
             for row in rows:
                 await session.merge(row)
+
+    async def seed_drafts(self, rows: list[SettingDraft]) -> None:
+        """Insert drafts that do not exist yet. Another tab seeding at the same moment is not an error."""
+        try:
+            async with self._sessions.begin() as session:
+                session.add_all(rows)
+        except IntegrityError:
+            pass  # the other writer's rows stay; the caller reads them back
 
     async def latest_revision(self) -> int:
         async with self._sessions() as session:

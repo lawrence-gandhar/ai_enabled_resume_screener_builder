@@ -137,13 +137,26 @@ class SettingsService:
         return Status(latest.revision if latest else 0, pending, draft_embed != live_embed)
 
     async def _rows(self) -> dict[str, SettingDraft]:
-        """The draft, seeded from .env the first time it is asked for."""
+        """The draft. Fields it lacks (first start, a lost table, a field added later) are seeded from the
+        latest snapshot when it has them, otherwise from .env."""
         rows = await self._repository.drafts()
-        if rows:
+        missing = [field.name for field in FIELDS if field.name not in rows]
+        if not missing:
             return rows
-        seeded = [self._seed(field.name, self._defaults.get(field.name, "")) for field in FIELDS]
-        await self._repository.put_drafts(seeded)
-        return {row.id: row for row in seeded}
+        latest = await self._repository.latest_snapshot()
+        stored = latest.values if latest is not None else {}
+        seeded = [self._from_snapshot(name, stored[name]) if name in stored else
+                  self._seed(name, self._defaults.get(name, "")) for name in missing]
+        await self._repository.seed_drafts(seeded)
+        return {row.id: row for row in seeded} | await self._repository.drafts()
+
+    def _from_snapshot(self, name: str, entry: dict) -> SettingDraft:
+        """A draft row holding what the snapshot holds, a key still as its token."""
+        if name in KEY_FIELDS:
+            return SettingDraft(id=name, value="", sealed_token=entry.get("token", ""),
+                                key_id=entry.get("key_id", ""), from_env=False, updated_by="")
+        return SettingDraft(id=name, value=entry.get("value", ""), sealed_token="", key_id="", from_env=False,
+                            updated_by="")
 
     def _seed(self, name: str, value: str) -> SettingDraft:
         if name in KEY_FIELDS:

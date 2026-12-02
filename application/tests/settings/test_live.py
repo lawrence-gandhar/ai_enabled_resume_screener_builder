@@ -185,3 +185,20 @@ def test_a_slow_refresh_never_puts_back_an_older_snapshot(settings_values):
 
     values = asyncio.run(main())
     assert (values.revision, values.max_pages) == (2, 40)
+
+
+def test_a_snapshot_that_cannot_be_built_raises_and_keeps_the_last_good_values(settings_values):
+    async def scenario(repo, service, live):
+        await publish(service)
+        await live.refresh()
+        good = live.current()
+        broken = {name: {"value": value} for name, value in DEFAULTS.items() if name not in ("chat_key", "embed_key")}
+        broken |= {"timeout": {"value": "not-a-number"}, "chat_key": {"token": "", "key_id": ""},
+                   "embed_key": {"token": "", "key_id": ""}}
+        await repo.add_snapshot(broken, "admin")
+        with pytest.raises(ValueError):
+            await live.refresh()
+        return good, live.current()
+
+    good, after = scenario_runner(settings_values, scenario)
+    assert after is good

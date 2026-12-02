@@ -12,6 +12,7 @@ from service_kit.db import Base, create_engine_and_sessions
 from sqlalchemy.exc import IntegrityError
 
 from app.modules.settings.fields import FIELDS
+from app.modules.settings.models import SettingDraft
 from app.modules.settings.repository import SettingsRepository
 from app.modules.settings.service import Draft, SettingsService, Status
 
@@ -368,3 +369,102 @@ def test_keys_are_sealed_with_their_setting_context():
     from app.modules.settings.service import setting_context
 
     assert setting_context("chat_key") == "setting:chat_key"
+
+
+def snapshot_values(**changes):
+    """A complete snapshot as Reload stores it, with keys as tokens, for tests that write one directly."""
+    cipher = AesGcmCipher({"k": b"k" * 32}, "k")
+    values = {name: {"value": value} for name, value in DEFAULTS.items() if name not in ("chat_key", "embed_key")}
+    for name, key in (("chat_key", "sk-chat-snap-5555"), ("embed_key", "sk-embed-snap-6666")):
+        sealed = cipher.encrypt(key, context=f"setting:{name}")
+        values[name] = {"token": sealed.token, "key_id": sealed.key_id}
+    return values | changes
+
+
+def test_empty_draft_table_is_seeded_from_the_latest_snapshot_not_env(run):
+    async def scenario(world):
+        values = snapshot_values(gateway_url={"value": "http://db-gateway:9000"})
+        await world.repo.add_snapshot(values, "admin")
+        service = world.service()
+        draft = await service.draft()
+        return world, draft, await world.repo.drafts(), await service.status()
+
+    world, draft, rows, status = run(scenario)
+    assert draft.values["gateway_url"] == "http://db-gateway:9000"
+    assert draft.values["chat_key"] == "•••• 5555" and draft.values["embed_key"] == "•••• 6666"
+    assert draft.from_env == frozenset()
+    assert world.plain(rows["chat_key"]) == "sk-chat-snap-5555" and rows["chat_key"].key_id == "k"
+    assert not status.pending
+
+
+def test_reload_after_a_lost_draft_table_keeps_the_database_settings(run):
+    async def scenario(world):
+        values = snapshot_values(gateway_url={"value": "http://db-gateway:9000"})
+        await world.repo.add_snapshot(values, "admin")
+        service = world.service()
+        revision = await service.reload("admin")
+        return revision, await world.repo.latest_snapshot()
+
+    revision, latest = run(scenario)
+    assert revision == 1 and latest.values["gateway_url"] == {"value": "http://db-gateway:9000"}
+
+
+def test_a_draft_missing_a_field_is_filled_from_env(run):
+    async def scenario(world):
+        service = world.service()
+        await service.draft()
+        async with world.sessions.begin() as session:
+            await session.delete(await session.get(SettingDraft, "interview_max_pages"))
+            await session.delete(await session.get(SettingDraft, "embed_key"))
+        draft = await service.draft()
+        return world, draft, await world.repo.drafts()
+
+    world, draft, rows = run(scenario)
+    assert draft.values["interview_max_pages"] == DEFAULTS["interview_max_pages"]
+    assert draft.values["embed_key"] == "•••• 2222"
+    assert set(rows) == ALL_FIELDS and world.plain(rows["embed_key"]) == ENV_EMBED_KEY
+
+
+def test_a_snapshot_missing_a_field_still_seeds_and_reloads(run):
+    async def scenario(world):
+        values = snapshot_values()
+        del values["interview_max_pages"], values["embed_key"]
+        await world.repo.add_snapshot(values, "admin")
+        service = world.service()
+        draft = await service.draft()
+        await service.reload("admin")
+        return draft, await world.repo.latest_snapshot()
+
+    draft, latest = run(scenario)
+    assert draft.values["interview_max_pages"] == DEFAULTS["interview_max_pages"]
+    assert draft.values["embed_key"] == "•••• 2222"
+    assert set(latest.values) == ALL_FIELDS
+
+
+def test_two_first_openings_at_once_do_not_conflict(run):
+    async def scenario(world):
+        results = await asyncio.gather(*(world.service().draft() for _ in range(4)))
+        return results, await world.repo.drafts()
+
+    results, rows = run(scenario)
+    assert all(r.values == results[0].values for r in results) and set(rows) == ALL_FIELDS
+
+
+def test_a_racing_seed_that_hits_a_conflict_is_ignored(run):
+    class RacingRepository(SettingsRepository):
+        """Another tab seeds between this tab's read and its insert."""
+
+        async def drafts(self):
+            rows = await super().drafts()
+            if not rows and not getattr(self, "raced", False):
+                self.raced = True
+                await SettingsRepository.seed_drafts(self, [SettingDraft(id="gateway_url", value="http://x:1",
+                                                                          from_env=True)])
+            return rows
+
+    async def scenario(world):
+        service = world.service(repo=RacingRepository(world.sessions))
+        return await service.draft()
+
+    draft = run(scenario)
+    assert draft.values["timeout"] == DEFAULTS["timeout"]

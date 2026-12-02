@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 
 from app.config import load_settings
 from app.main import create_app
+from app.modules.settings.models import SettingSnapshot
 from tests.resume_builder.fakes import FakeEmbedder, FakeModel, MemoryVectorStore, RecordingQueue
 
 HTMX = {"HX-Request": "true"}
@@ -222,6 +223,7 @@ def test_page_needs_admin(make_app):
         assert client.get("/settings").status_code == 403
         assert post(client, "/settings", FORM).status_code == 403
         assert post(client, "/settings/reload").status_code == 403
+        assert post(client, "/settings/test").status_code == 403
         assert client.get("/").status_code == 200
     finally:
         client.__exit__(None, None, None)
@@ -255,3 +257,65 @@ def test_dashboard_shows_the_live_revision_and_a_pending_draft(client):
     post(client, "/settings/reload")
     page = client.get("/").text
     assert "Revision 1" in page and "Changes waiting" not in page
+
+
+def broken_snapshot(settings_values, **changes):
+    values = {name: {"value": value} for name, value in FORM.items() if name not in ("chat_key", "embed_key")}
+    values |= {"chat_key": {"token": "", "key_id": ""}, "embed_key": {"token": "", "key_id": ""}} | changes
+    with Session(create_engine(settings_values["database_url"].replace("+aiosqlite", ""))) as session:
+        session.add(SettingSnapshot(revision=1, values=values, created_by="admin"))
+        session.commit()
+
+
+def test_a_database_failure_while_refreshing_does_not_break_pages(client, caplog):
+    async def down():
+        raise ConnectionError("password=hunter2 database is down")
+
+    client.app.state.settings_live._repository.latest_revision = down
+    assert client.get("/settings").status_code == 200
+    assert client.get("/").status_code == 200
+    assert TestClient(client.app).get("/login").status_code == 200
+    assert "hunter2" not in caplog.text
+
+
+def test_a_corrupted_snapshot_does_not_break_pages_and_keeps_last_good_values(client, settings_values, caplog):
+    broken_snapshot(settings_values, timeout={"value": "secret-bad-number"})
+    assert client.get("/settings").status_code == 200
+    assert client.get("/").status_code == 200
+    assert live(client).revision == 0 and live(client).gateway.timeout == 600
+    assert "secret-bad-number" not in caplog.text
+
+
+def test_a_snapshot_missing_a_field_still_applies(client, settings_values):
+    broken_snapshot(settings_values, gateway_url={"value": "http://db-gateway:9000"})
+    values = None
+    with Session(create_engine(settings_values["database_url"].replace("+aiosqlite", ""))) as session:
+        row = session.scalars(select(SettingSnapshot)).one()
+        values = dict(row.values)
+        del values["interview_max_pages"]
+        row.values = values
+        session.commit()
+    assert client.get("/settings").status_code == 200
+    assert live(client).gateway.url == "http://db-gateway:9000"
+    assert live(client).interview_max_pages == 200
+
+
+def test_health_path_is_matched_exactly():
+    from app.main import _reads_settings
+    assert not _reads_settings("/health") and not _reads_settings("/static/app.css")
+    assert _reads_settings("/healthx") and _reads_settings("/health/x") and _reads_settings("/staticx")
+    assert _reads_settings("/login")
+
+
+def test_health_and_static_do_not_refresh(make_app, monkeypatch):
+    calls = []
+
+    async def counting(installed):
+        calls.append(1)
+
+    monkeypatch.setattr("app.main.refresh_live", counting)
+    with TestClient(make_app()) as anonymous:
+        anonymous.get("/health")
+        assert calls == []
+        anonymous.get("/login")
+        assert calls == [1]

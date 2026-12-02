@@ -1,5 +1,6 @@
 """Application factory: one web application made of modules."""
 
+import logging
 from collections.abc import Awaitable, Callable
 from pathlib import Path
 
@@ -27,7 +28,12 @@ from app.product import product
 APP_DIR = Path(__file__).parent
 # Fixed at start-up, so sized for the largest file anyone may choose; the chosen limit is checked per upload.
 MAX_BODY = (upload_limit_mb(MAX_UPLOAD_MB) + 1) * 1024 * 1024
-NO_SETTINGS = ("/static/", "/health")  # requests that read no settings
+logger = logging.getLogger(__name__)
+NO_SETTINGS_PREFIX, NO_SETTINGS_PATH = "/static/", "/health"  # requests that read no settings
+
+
+def _reads_settings(path: str) -> bool:
+    return path != NO_SETTINGS_PATH and not path.startswith(NO_SETTINGS_PREFIX)
 
 
 def create_app(
@@ -69,8 +75,15 @@ def create_app(
 def _refreshing(installed: list[Module]) -> Callable[[Request], Awaitable[None]]:
     async def refresh(request: Request) -> None:
         """Each request sees the latest Reload: one small query when nothing changed."""
-        if not request.url.path.startswith(NO_SETTINGS):
+        if not _reads_settings(request.url.path):
+            return
+        try:
             await refresh_live(installed)
+        except Exception as error:
+            # Keep the last good values so pages and login still work. Log the kind only: the message
+            # of a bad stored value could carry the value itself.
+            logger.error("Could not refresh the settings; keeping the last good values",
+                         extra={"context": {"error": type(error).__name__}})
 
     return refresh
 
