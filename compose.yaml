@@ -17,11 +17,13 @@ x-app-env: &app-env
   ALLOWED_DB_HOSTS: ${ALLOWED_DB_HOSTS:-}
   DB_CONNECT_TIMEOUT: ${DB_CONNECT_TIMEOUT:-10}
   # Resume Builder
-  OLLAMA_URL: ${OLLAMA_URL:-}
-  OLLAMA_CHAT_MODEL: ${OLLAMA_CHAT_MODEL:-qwen3:4b}
-  OLLAMA_EMBED_MODEL: ${OLLAMA_EMBED_MODEL:-nomic-embed-text}
-  OLLAMA_TIMEOUT: ${OLLAMA_TIMEOUT:-600}
-  OLLAMA_CONTEXT_SIZE: ${OLLAMA_CONTEXT_SIZE:-8192}
+  LLM_URL: ${LLM_URL:-}
+  LLM_CHAT_KEY: ${LLM_CHAT_KEY:-}
+  LLM_EMBED_KEY: ${LLM_EMBED_KEY:-}
+  LLM_CHAT_MODEL: ${LLM_CHAT_MODEL:-}
+  LLM_EMBED_MODEL: ${LLM_EMBED_MODEL:-}
+  LLM_TIMEOUT: ${LLM_TIMEOUT:-600}
+  LLM_CONTEXT_SIZE: ${LLM_CONTEXT_SIZE:-8192}
   MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-100}
   MAX_PAGES: ${MAX_PAGES:-20}
   # Interview Management
@@ -37,7 +39,7 @@ x-web-healthcheck: &web-healthcheck
   interval: 10s
   retries: 6
 
-# Lets the app reach services running on this computer, such as a database or Ollama.
+# Lets the app reach services running on this computer, such as a database.
 x-hosts: &hosts
   - "host.docker.internal:host-gateway"
 

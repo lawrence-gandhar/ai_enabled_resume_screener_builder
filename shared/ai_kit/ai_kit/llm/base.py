@@ -1,4 +1,4 @@
-"""What the module needs from a model server. Nothing here is specific to Ollama."""
+"""What the module needs from a model server. Nothing here is specific to one server."""
 
 from typing import Protocol, TypeVar
 

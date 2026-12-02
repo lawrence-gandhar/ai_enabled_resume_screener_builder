@@ -5,7 +5,7 @@ Decided 2026-11-30: one system, one web application, divided into modules. This 
 ```
 Admin ───────→ web (one sign-in, menu, dashboard, audit)
              ├── module: Data Management
-             ├── module: Resume Builder ──jobs──→ worker ──→ Ollama
+             ├── module: Resume Builder ──jobs──→ worker ──→ AI gateway
              └── module: Interview Management ──jobs──→ worker
 Test takers ─→ portal (participant sign-in, their own tests only)
            PostgreSQL with pgvector, Redis, uploaded files

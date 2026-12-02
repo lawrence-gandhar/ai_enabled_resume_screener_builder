@@ -70,7 +70,7 @@
         <mxCell id="cvs" value="PostgreSQL&lt;br&gt;requirements, answers,&lt;br&gt;ratings, CVs, audit" style="shape=cylinder3;boundedLbl=1;size=10;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="1">
           <mxGeometry x="730" y="690" width="170" height="90" as="geometry" />
         </mxCell>
-        <mxCell id="ollama" value="Ollama server&lt;br&gt;(your address)" style="rounded=0;whiteSpace=wrap;html=1;fontStyle=1;" vertex="1" parent="1">
+        <mxCell id="ollama" value="AI gateway&lt;br&gt;(OpenAI-compatible, your address)" style="rounded=0;whiteSpace=wrap;html=1;fontStyle=1;" vertex="1" parent="1">
           <mxGeometry x="730" y="460" width="170" height="60" as="geometry" />
         </mxCell>
         <mxCell id="e1" value="PDF" edge="1" parent="1" source="ba1" target="up" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;labelBackgroundColor=#ffffff;">

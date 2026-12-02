@@ -25,7 +25,7 @@ The Admin loads PDFs, vectorizes them, links them to requirements and gets timed
 ```
 Admin       ─→ web    :8000 (this computer)  ─┐
 Test takers ─→ portal :8001 (opened by you)  ─┴─→ PostgreSQL + pgvector, Redis
-web ─jobs→ worker ─→ Ollama
+web ─jobs→ worker ─→ AI gateway
 ```
 
 ## Behaviour
@@ -84,7 +84,7 @@ BA role, emailing links, proctoring or tab-switch detection, question types othe
 
 ## How it is built
 - New module `application/app/modules/interview_management/`, added through `Module` ([application/app/module.py](../../application/app/module.py)) in `application/app/main.py`. It owns its tables; migration `0007`.
-- New shared package `shared/ai_kit/`, moved out of Resume Builder: `llm/` (Ollama client), `resumes/pdf.py`, `resumes/chunking.py`, `resumes/files.py`, and `jobs.py` (queue, `submit`, `guarded`, `is_busy`). The `Module` contract gains job handlers so [application/app/worker.py](../../application/app/worker.py) runs both modules' jobs.
+- New shared package `shared/ai_kit/`, moved out of Resume Builder: `llm/` (OpenAI-compatible gateway client), `resumes/pdf.py`, `resumes/chunking.py`, `resumes/files.py`, and `jobs.py` (queue, `submit`, `guarded`, `is_busy`). The `Module` contract gains job handlers so [application/app/worker.py](../../application/app/worker.py) runs both modules' jobs.
 - Requirements reach the module through a small read-only interface (list, get) declared beside the module contract, implemented by Resume Builder and passed in by `main.py`. Modules still never import each other, enforced by `application/tests/test_application.py`.
 - `create_web_app` ([shared/service_kit/service_kit/app.py](../../shared/service_kit/service_kit/app.py)) takes the authenticator, permission checker, session namespace and shared pages as inputs. The authenticator becomes async so participant accounts can be checked in the database.
 - New entry point `app/portal.py`; new `portal` service in `compose.yaml` from the same image; new volume `interview_files`; settings `PORTAL_BIND`, `PORTAL_PORT`, `PORTAL_URL` (used to build links).
@@ -111,4 +111,4 @@ Each gets its own detailed plan in `docs/interview_management/plans/`, is test-f
 ## Verification
 - `(cd shared/ui_kit && pytest) && (cd application && pytest)` after every stage; pgvector tests against a throwaway database.
 - New tests: many-to-many links, grounding and duplicate rejection, deadline and late answers, marking, answer keys absent from portal pages, participants refused by every Admin page, Admin pages missing on the portal.
-- End to end with `docker compose up -d --build`: upload, vectorize, generate, approve, create participant, take the test on port 8001, check the rating on both sides. Needs your Ollama server.
+- End to end with `docker compose up -d --build`: upload, vectorize, generate, approve, create participant, take the test on port 8001, check the rating on both sides. Needs the AI gateway and its two keys.

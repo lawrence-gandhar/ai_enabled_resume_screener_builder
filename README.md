@@ -14,7 +14,7 @@ hand and merging people are not built yet.
 
 ## Run
 
-Requires Docker with Docker Compose, and an [Ollama](https://ollama.com) server for Resume Builder.
+Requires Docker with Docker Compose, and access to an OpenAI-compatible AI gateway (chat and embeddings) for Resume Builder and Interview Management.
 
 ```bash
 python3 scripts/init_env.py      # once: creates .env (random secrets; PostgreSQL is postgres / 1234)
@@ -40,12 +40,15 @@ from `.env`.
 
 ## Resume Builder
 
-### Connect Ollama
+### Connect the AI gateway
 
-Set `OLLAMA_URL` in `.env`, for example `http://192.168.1.20:11434`, then run `docker compose up -d`.
-For Ollama on this computer use `http://host.docker.internal:11434`; `localhost` means the container
-itself. The server needs the chat model (`OLLAMA_CHAT_MODEL`) and the embedding model
-(`OLLAMA_EMBED_MODEL`). The **Dashboard** shows whether both are available.
+All model traffic goes to one OpenAI-compatible gateway (`/v1/chat/completions` and `/v1/embeddings`),
+so you can watch it there. In `.env` set `LLM_URL` (default `http://192.168.9.214:8000`), then run
+`docker compose up -d`. A portal API key covers one service, so you need two: `LLM_CHAT_KEY` for chat
+and `LLM_EMBED_KEY` for embeddings. Set `LLM_CHAT_MODEL` and `LLM_EMBED_MODEL` to the model ids shown
+in the portal. The models must be **started in the portal and granted to the key's user**, and the
+embedding model must return 768 dimensions. Rate limits and quotas apply. The **Dashboard** shows
+whether both models are available. `localhost` in `LLM_URL` means the container itself.
 
 ### Use it
 
@@ -80,7 +83,7 @@ the rest. A person's page shows which requirements each CV fits and every score.
   criterion appears again, ignoring case, spacing and punctuation. Similar wording is not treated as
   the same.
 - A score marked **provisional** has criteria not checked yet. **Rate again** appears for a CV that
-  failed or is not fully checked, for example after Ollama was unreachable or after the requirement
+  failed or is not fully checked, for example after the AI gateway was unreachable or after the requirement
   was edited. You find it on the requirement's **Matches** page and in the **Ratings** table on the
   person's page, which both show why a rating failed.
 - Scores support a person's decision, they do not make it.
@@ -99,17 +102,19 @@ the rest. A person's page shows which requirements each CV fits and every score.
 ### Privacy
 
 Uploaded files, profiles and vectors stay in this project's Docker volumes. CV text is sent to your
-Ollama address, so use a server you control, over HTTPS if it is on another computer. Names,
+AI gateway address, so use a gateway you control, over HTTPS if it is not on your own network. Names,
 email addresses, phone numbers and links are removed from the text before it is rated.
 
 ### If something fails
 
 | Message or symptom | What to do |
 |---|---|
-| No Ollama address is set | Set `OLLAMA_URL` in `.env`, then `docker compose up -d` |
-| Ollama cannot be reached | Check the address and that Ollama accepts connections from this computer's Docker |
-| Ollama does not have the configured model | Pull the model on the Ollama server |
-| Ollama took too long to answer | Raise `OLLAMA_TIMEOUT` (seconds) |
+| The AI gateway is not set up | Set `LLM_URL` and both keys in `.env`, then `docker compose up -d` |
+| The AI gateway cannot be reached | Check the address and that this computer's Docker can reach it |
+| The gateway does not offer the configured model | Start the model in the portal, grant it to the user, and check `LLM_CHAT_MODEL` / `LLM_EMBED_MODEL` |
+| The gateway refused the API key | Check the key belongs to the right service (chat vs embeddings) and its user has the model |
+| The gateway's rate limit or quota is used up | Wait, or ask for a higher quota |
+| The AI gateway took too long to answer | Raise `LLM_TIMEOUT` (seconds) |
 | No text found | The PDF is scanned; upload a text PDF |
 | A job stays **Queued** | Check `docker compose logs worker`. After an hour it can be started again |
 
@@ -126,7 +131,7 @@ approve questions, add and assign participants, and open the test. They take it 
    one. Press **Choose requirements** beside a document, or open **Interviews** and **Choose
    documents** beside a requirement. Tick, then **Save links**. A search or another page keeps the
    links it does not show. Requirements are added on **Requirements**.
-4. After changing `OLLAMA_EMBED_MODEL`, vectorize the documents again; they show **Not vectorized**.
+4. After changing `LLM_EMBED_MODEL`, vectorize the documents again; they show **Not vectorized**.
 5. **Generate questions:** open **Interviews**, press **Questions** beside a requirement, enter how
    many (1 to 50) and press **Generate**. The questions are spread over the requirement's must-have and
    nice-to-have lines and written from its linked, vectorized documents. Progress shows while it runs.
@@ -186,12 +191,12 @@ document, but that does not prove the marked answer is right or the other option
 - Deleting a document keeps its approved questions, marked **source removed**, and deletes its other
   questions.
 
-- It needs both models on your [Ollama server](#connect-ollama): embedding to vectorize, chat to
+- It needs both models on the [AI gateway](#connect-the-ai-gateway): embedding to vectorize, chat to
   write questions.
 - Text PDFs only, with the same size and upload limits as CVs. A document may have up to 200 pages
   (`INTERVIEW_MAX_PAGES`). An identical file is rejected.
 - After raising the limit, run `docker compose up -d`, then vectorize a failed document again.
-- Document text is sent to your Ollama address. Files and vectors stay in this project's Docker volumes.
+- Document text is sent to the AI gateway address. Files and vectors stay in this project's Docker volumes.
 
 ### Test portal
 
@@ -271,8 +276,10 @@ All settings are in `.env`; [.env.example](.env.example) lists them with their d
 | `PORTAL_SUBNET_PREFIX` | The portal's Docker network, if `172.31.250` is already in use |
 | `COOKIE_SECURE` | `false` for plain HTTP, `true` behind HTTPS |
 | `ALLOWED_DB_HOSTS` | Optional list of database hosts that may be connected to |
-| `OLLAMA_URL`, `OLLAMA_CHAT_MODEL`, `OLLAMA_EMBED_MODEL` | The Ollama server and its models |
-| `OLLAMA_TIMEOUT`, `OLLAMA_CONTEXT_SIZE` | Seconds to wait for a reply, and the model's context size |
+| `LLM_URL` | Address of the AI gateway |
+| `LLM_CHAT_KEY`, `LLM_EMBED_KEY` | API keys from the portal, one per service (secret) |
+| `LLM_CHAT_MODEL`, `LLM_EMBED_MODEL` | Model ids started in the portal and granted to the keys' user |
+| `LLM_TIMEOUT`, `LLM_CONTEXT_SIZE` | Seconds to wait for a reply, and the model's context size (used to size prompts) |
 | `MAX_UPLOAD_MB`, `MAX_PAGES` | Size of one PDF (1 to 100, default 100); pages in a CV |
 | `INTERVIEW_MAX_PAGES` | Pages in an interview document |
 
@@ -303,7 +310,7 @@ pip install -e shared/ui_kit -e shared/service_kit -e "shared/ai_kit[test]" -e "
 (cd shared/ui_kit && pytest) && (cd shared/ai_kit && pytest) && (cd application && pytest)
 ```
 
-The tests use SQLite and need no Ollama server. Browser script tests are skipped without Chrome or
+The tests use SQLite and need no AI gateway. An optional live test runs when `TEST_LLM_URL`, `TEST_LLM_CHAT_KEY`, `TEST_LLM_EMBED_KEY`, `TEST_LLM_CHAT_MODEL` and `TEST_LLM_EMBED_MODEL` are set. Browser script tests are skipped without Chrome or
 Chromium. PostgreSQL tests are skipped unless `TEST_PGVECTOR_URL` points to a **throwaway** database,
 because they empty its tables:
 

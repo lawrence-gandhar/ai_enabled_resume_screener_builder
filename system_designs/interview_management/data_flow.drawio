@@ -34,7 +34,7 @@
         <mxCell id="req" value="Requirements&lt;br&gt;(Resume Builder, read only)" style="shape=cylinder3;boundedLbl=1;size=10;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="1">
           <mxGeometry x="720" y="150" width="180" height="70" as="geometry" />
         </mxCell>
-        <mxCell id="llm" value="Ollama" style="rounded=0;whiteSpace=wrap;html=1;fontStyle=1;" vertex="1" parent="1">
+        <mxCell id="llm" value="AI gateway" style="rounded=0;whiteSpace=wrap;html=1;fontStyle=1;" vertex="1" parent="1">
           <mxGeometry x="960" y="150" width="180" height="70" as="geometry" />
         </mxCell>
         <mxCell id="bank" value="PostgreSQL&lt;br&gt;questions and test settings" style="shape=cylinder3;boundedLbl=1;size=10;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="1">

@@ -328,7 +328,7 @@ def test_a_very_long_requirement_still_leaves_room_for_the_resume(run, world):
 
     run(scenario)
     prompt = world.model.prompts[-1][1]
-    assert len(prompt) < world.settings.ollama_context_size * 3 and "Built Python services" in prompt
+    assert len(prompt) < world.settings.llm_context_size * 3 and "Built Python services" in prompt
     assert "Python" in prompt.split("RESUME")[0]  # skills come before the long description
 
 

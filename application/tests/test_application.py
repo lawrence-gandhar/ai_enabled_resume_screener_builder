@@ -52,7 +52,7 @@ def test_one_sign_in_and_one_menu_reach_every_module(client, path):
 
 def test_dashboard_shows_every_module_and_service(client):
     page = client.get("/").text
-    for text in ("Connections", "People", "Requirements", "Ollama", "Application database", "Job queue"):
+    for text in ("Connections", "People", "Requirements", "AI gateway", "Application database", "Job queue"):
         assert text in page
 
 

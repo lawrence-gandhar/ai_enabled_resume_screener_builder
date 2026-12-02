@@ -13,4 +13,4 @@ class ResumeBuilderSettings(AISettings):
     @property
     def text_limit(self) -> int:
         """Characters of resume text that fit beside the instructions and the reply."""
-        return self.ollama_context_size * 2
+        return self.llm_context_size * 2

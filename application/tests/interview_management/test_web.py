@@ -89,7 +89,7 @@ def test_a_failure_shows_its_reason(client, world):
     post(client, f"{BASE}/vectorize", {"all": "1"})
     work(client, world)
     page = client.get(BASE).text
-    assert "Failed" in page and "Ollama cannot be reached" in page and "Vectorize selected" in page
+    assert "Failed" in page and "The AI gateway cannot be reached" in page and "Vectorize selected" in page
 
 
 def test_upload_problems_are_explained(client):
@@ -296,7 +296,7 @@ def test_no_documents_and_a_failed_run_are_explained(client, world):
     post(client, f"{path}/generate", {"count": "2"})
     world.model.failure = "model_unreachable"
     work(client, world)
-    assert "Ollama cannot be reached" in client.get(path).text
+    assert "The AI gateway cannot be reached" in client.get(path).text
 
 
 def test_question_text_is_escaped(client, world):

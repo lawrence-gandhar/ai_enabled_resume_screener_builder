@@ -2,8 +2,8 @@
 
     python scripts/check_extraction.py cv.pdf [more.pdf ...]
 
-Uses OLLAMA_* from the environment, else from .env. Nothing is saved; the CV text goes only to
-the Ollama address.
+Uses LLM_* from the environment, else from .env. Nothing is saved; the CV text goes only to
+the gateway address.
 """
 
 import asyncio
@@ -14,7 +14,7 @@ from pathlib import Path
 
 from ai_kit.errors import Rejected
 from ai_kit.llm.base import ModelError
-from ai_kit.llm.ollama import OllamaClient
+from ai_kit.llm.gateway import GatewayClient
 from ai_kit.pdf import extract_text
 
 from app.modules.resume_builder.errors import message
@@ -25,19 +25,20 @@ ENV_FILE = Path(__file__).parent.parent / ".env"
 
 
 def option(name: str) -> str:
-    """One OLLAMA_ value; no other line of .env is used."""
+    """One LLM_ value; no other line of .env is used."""
     if name in os.environ:
         return os.environ[name]
     lines = ENV_FILE.read_text(encoding="utf-8").splitlines() if ENV_FILE.is_file() else []
     found = next((line.split("=", 1)[1] for line in lines if line.startswith(f"{name}=")), "")
     default = ResumeBuilderSettings.model_fields[name.lower()].default
+    default = default.get_secret_value() if hasattr(default, "get_secret_value") else default
     return found.strip().strip("\"'") or str(default)
 
 
 async def check(paths: list[str]) -> int:
-    context = int(option("OLLAMA_CONTEXT_SIZE"))
-    client = OllamaClient(option("OLLAMA_URL"), option("OLLAMA_CHAT_MODEL"), option("OLLAMA_EMBED_MODEL"),
-                          int(option("OLLAMA_TIMEOUT")), context)
+    context = int(option("LLM_CONTEXT_SIZE"))
+    client = GatewayClient(option("LLM_URL"), option("LLM_CHAT_KEY"), option("LLM_EMBED_KEY"),
+                           option("LLM_CHAT_MODEL"), option("LLM_EMBED_MODEL"), int(option("LLM_TIMEOUT")))
     try:
         await client.check()
     except ModelError as error:

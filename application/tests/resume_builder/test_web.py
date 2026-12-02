@@ -106,12 +106,12 @@ def test_menu_and_cookies_belong_to_this_service(app_client):
     page = app_client.get("/").text
     for label in ("Dashboard", "People", "Requirements", "Audit log", "Resume Builder"):
         assert label in page
-    assert "app_session" in app_client.cookies and "Ollama" in page
+    assert "app_session" in app_client.cookies and "AI gateway" in page
 
 
 def test_dashboard_reports_a_model_problem_but_health_stays_ok(app_client, world):
     world.model.failure = "model_not_configured"
-    assert "OLLAMA_URL" in app_client.get("/").text
+    assert "LLM_URL" in app_client.get("/").text
     assert app_client.get("/health").status_code == 200
 
 

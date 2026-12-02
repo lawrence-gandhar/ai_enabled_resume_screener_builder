@@ -4,7 +4,7 @@ from pathlib import Path
 
 from ai_kit.jobs import JobQueue
 from ai_kit.llm.base import Embedder, LanguageModel, ModelError, ModelStatus
-from ai_kit.llm.ollama import ollama_client
+from ai_kit.llm.gateway import gateway_client
 from ai_kit.vectors import VectorStore
 from litestar import Request
 from service_kit.app import Resources
@@ -27,8 +27,8 @@ async def _model_row(status: ModelStatus) -> dict:
     try:
         await status.check()
     except ModelError as error:
-        return {"name": "Ollama", "status": Badge("Unavailable", "danger"), "detail": message(error.code)}
-    return {"name": "Ollama", "status": Badge("Available", "success"), "detail": ""}
+        return {"name": "AI gateway", "status": Badge("Unavailable", "danger"), "detail": message(error.code)}
+    return {"name": "AI gateway", "status": Badge("Available", "success"), "detail": ""}
 
 
 async def _dashboard(request: Request) -> DashboardSection:
@@ -74,7 +74,7 @@ def build(
             "cv.view": "Viewed CV", "cv.download": "Downloaded CV",
         },
         handlers=[PeopleController, RequirementController, MatchController, CVController],
-        state={"resume_builder": services, "model_status": model_status or ollama_client(settings)},
+        state={"resume_builder": services, "model_status": model_status or gateway_client(settings)},
         dashboard=_dashboard,
         templates=Path(__file__).parent / "templates",
         jobs=services.jobs,
