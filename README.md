@@ -202,8 +202,9 @@ document, but that does not prove the marked answer is right or the other option
 - It needs both models on the [AI gateway](#connect-the-ai-gateway): embedding to vectorize, chat to
   write questions.
 - Text PDFs only, with the same size and upload limits as CVs. A document may have up to 200 pages
-  (`INTERVIEW_MAX_PAGES`). An identical file is rejected.
-- After raising the limit, run `docker compose up -d`, then vectorize a failed document again.
+  by default (**Settings**, File Management; `INTERVIEW_MAX_PAGES` in `.env` is only the first-start
+  default). An identical file is rejected.
+- After raising the limit, press **Reload settings**, then vectorize a failed document again.
 - Document text is sent to the AI gateway address. Files and vectors stay in this project's Docker volumes.
 
 ### Test portal
@@ -225,7 +226,8 @@ people and networks where that risk is acceptable.
 
 ### Use the portal on your local network
 
-For a network you trust, without an HTTPS server. In `.env`, using this computer's network address:
+For a network you trust, without an HTTPS server. In `.env`, using this computer's network address
+(`PORTAL_URL` is the first-start default; after the first Reload set the address in Settings instead):
 
 ```
 PORTAL_BIND=0.0.0.0
@@ -233,8 +235,8 @@ PORTAL_URL=http://192.168.1.20:8001
 ```
 
 Keep `COOKIE_SECURE=false` (or set `PORTAL_COOKIE_SECURE=false`), leave `PORTAL_PROXY_IPS` unset and run
-`docker compose up -d`. Others on the network open the portal address. `PORTAL_URL` is only the first-start
-default: once you have pressed **Reload settings**, change the portal address in [Settings](#settings-page).
+`docker compose up -d` (needed for `PORTAL_BIND`). Others on the network open the portal address. Once you
+have pressed **Reload settings**, change the portal address in [Settings](#settings-page), not in `.env`.
 
 - **Passwords and pages cross the network in the clear**, so anyone able to watch the traffic can read
   them. Use HTTPS (below) on a shared or untrusted network.
@@ -330,10 +332,10 @@ changed afterwards in Settings.
 | `ALLOWED_DB_HOSTS` | Optional list of database hosts that may be connected to |
 | `LLM_URL` | Address of the AI gateway (first-start default; then in Settings) |
 | `LLM_CHAT_KEY`, `LLM_EMBED_KEY` | API keys from the portal, one per service (secret; first-start defaults) |
-| `LLM_CHAT_MODEL`, `LLM_EMBED_MODEL` | Model ids started in the portal and granted to the keys' user |
-| `LLM_TIMEOUT`, `LLM_CONTEXT_SIZE` | Seconds to wait for a reply, and the model's context size (used to size prompts) |
-| `MAX_UPLOAD_MB`, `MAX_PAGES` | Size of one PDF (1 to 100, default 100); pages in a CV |
-| `INTERVIEW_MAX_PAGES` | Pages in an interview document |
+| `LLM_CHAT_MODEL`, `LLM_EMBED_MODEL` | Model ids started in the portal and granted to the keys' user (first-start defaults) |
+| `LLM_TIMEOUT`, `LLM_CONTEXT_SIZE` | Seconds to wait for a reply, and the model's context size (used to size prompts) (first-start defaults) |
+| `MAX_UPLOAD_MB`, `MAX_PAGES` | Size of one PDF (1 to 100, default 100); pages in a CV (first-start defaults) |
+| `INTERVIEW_MAX_PAGES` | Pages in an interview document (first-start default) |
 
 ## Back up and upgrade
 
