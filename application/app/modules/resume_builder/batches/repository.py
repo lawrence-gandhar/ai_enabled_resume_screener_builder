@@ -28,6 +28,15 @@ class BatchRepository:
             result = await session.execute(update(AnalysisBatch).where(AnalysisBatch.id == batch_id).values(**values))
         return result.rowcount > 0
 
+    async def bump(self, batch_id: str, status: str) -> None:
+        """Count one finished item (done or failed) as it happens; any outcome also shows the batch is alive."""
+        values: dict = {"updated_at": now()}
+        column = {"done": AnalysisBatch.done, "failed": AnalysisBatch.failed}.get(status)
+        if column is not None:
+            values[column.key] = column + 1
+        async with self._sessions.begin() as session:
+            await session.execute(update(AnalysisBatch).where(AnalysisBatch.id == batch_id).values(**values))
+
     async def busy_resume_ids(self, resume_ids: list[str]) -> set[str]:
         """Those of these CVs that sit in a batch which is waiting, running or paused."""
         async with self._sessions() as session:

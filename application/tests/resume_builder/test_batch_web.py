@@ -36,8 +36,10 @@ def test_pause_then_resume_through_the_buttons(app_client, world):
     start(app_client)
     paused = post(app_client, f"/batches/{latest(app_client).id}/pause", {"back": "/people"})
     assert paused.status_code == 204 and paused.headers["hx-redirect"] == "/people"
-    assert latest(app_client).status == "paused"
+    assert latest(app_client).paused and latest(app_client).status == "pending"
+    assert "Pausing" in app_client.get("/people").text and "/resume" not in app_client.get("/people").text
     drain_next(app_client, world)  # the queued job stops at the gate
+    assert latest(app_client).status == "paused"
     page = app_client.get("/people").text
     assert "Paused" in page and "/resume" in page and "/pause" not in page
     assert not found(app_client, "a.pdf").is_read
@@ -108,3 +110,12 @@ def test_the_requirement_page_shows_the_rating_batch(app_client, world):
     page = app_client.get(f"/requirements/{requirement}/matches").text
     assert "Rating 1 CV" in page and f'hx-post="/batches/{latest(app_client, "rate").id}/pause"' in page
     assert f"/requirements/{requirement}/matches" in page.replace("&#34;", '"').split("hx-vals=")[1]
+
+
+def test_the_back_address_rejects_backslashes_and_control_characters(app_client, world):
+    start(app_client)
+    for back in ("/\\evil.example", "/\t/evil.example", "/\n/evil.example", "/ok\r\nSet-Cookie: x=1"):
+        sent = post(app_client, f"/batches/{latest(app_client).id}/pause", {"back": back})
+        assert sent.headers["hx-redirect"] == "/people", back
+    kept = post(app_client, f"/batches/{latest(app_client).id}/pause", {"back": "/people?notice=reading"})
+    assert kept.headers["hx-redirect"] == "/people?notice=reading"

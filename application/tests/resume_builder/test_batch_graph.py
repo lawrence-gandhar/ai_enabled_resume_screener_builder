@@ -199,3 +199,80 @@ def test_pause_stops_the_batch_and_resume_finishes_it(run, world):
     assert (stopped.status, read_while_paused) == ("paused", 0)
     assert (finished.status, finished.done, finished.paused) == ("completed", 3, False)
     assert {"batch.pause", "batch.resume"} <= {e.action for e in events}
+
+
+def test_counts_move_while_the_batch_runs(run, world):
+    world.model.reply = reply
+    seen = []
+
+    async def scenario(s):
+        ids = await upload_all(s, 4)
+        await s.batches.start_analyze("admin", ids)
+        [(kind, batch_id)] = world.queue.jobs[-1:]
+        real = world.embedder.embed_documents
+
+        async def watching(texts):
+            seen.append((await s.batches.get(batch_id)).done)  # read while the batch is still running
+            return await real(texts)
+
+        world.embedder.embed_documents = watching
+        await s.run_job(kind, batch_id)
+        return await s.batches.get(batch_id)
+
+    batch = run(scenario)
+    assert (batch.done, batch.failed) == (4, 0)
+    assert len(seen) == 4 and max(seen) >= 1 and seen[0] == 0
+
+
+def test_a_second_retry_request_queues_no_second_job(run, world):
+    broken = {"on": True}
+
+    def brain(schema, prompt):
+        if broken["on"]:
+            raise ModelError("model_unauthorized")
+        return reply(schema, prompt)
+
+    world.model.reply = brain
+
+    async def scenario(s):
+        ids = await upload_all(s, 2)
+        batch = await run_batch(s, world, ids)
+        world.queue.jobs.clear()
+        broken["on"] = False
+        await s.batches.retry_failed("admin", batch.id)
+        await s.batches.retry_failed("admin", batch.id)
+        return list(world.queue.jobs), (await s.batches.get(batch.id)).status
+
+    jobs, status = run(scenario)
+    assert jobs == [("batch_retry", jobs[0][1])] and status == "pending"
+
+
+def test_retry_failed_on_a_rating_batch_rates_the_failed_pairs_again(run, world):
+    from tests.resume_builder.test_ratings import Brain, require
+    brain = Brain()
+    world.model.reply = brain
+
+    async def scenario(s):
+        brain.cvs["alpha"] = {"name": "Asha Rao", "email": "asha@example.com", "skills": [],
+                              "experience": [{"title": "Engineer", "employer": "Acme",
+                                              "highlights": ["Built payment APIs"]}]}
+        resume = await s.resumes.upload("admin", "alpha.pdf", pdf("Asha Rao", "asha@example.com", "Engineer", "Acme",
+                                                                   "Built payment APIs", "alpha"))
+        await s.batches.start_analyze("admin", [resume.id])
+        await s.run_job(*world.queue.jobs[-1])
+        requirement = await require(s, "Builds APIs")
+        world.model.failure = "model_unauthorized"
+        await s.batches.start_rate("admin", [(requirement.id, resume.id)])
+        await s.run_job(*world.queue.jobs[-1])
+        failed = [(p.status, p.error_code) for p in await s.rating_store.pairs()]
+        world.model.failure = None
+        batch = await s.batches.current("rate")
+        await s.batches.retry_failed("admin", batch.id)
+        await s.run_job(*world.queue.jobs[-1])
+        return failed, [(p.status, p.error_code) for p in await s.rating_store.pairs()], await s.batches.get(batch.id), {
+            r.resume_id: r.score for r in await s.rating_store.ratings(requirement.id)}
+
+    failed, after, batch, scores = run(scenario)
+    assert failed == [("failed", "model_unauthorized")]
+    assert after == [("ready", "")] and (batch.status, batch.done, batch.failed) == ("completed", 1, 0)
+    assert scores and all(score >= 1 for score in scores.values())

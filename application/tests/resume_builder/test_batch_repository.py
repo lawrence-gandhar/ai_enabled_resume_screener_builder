@@ -58,3 +58,18 @@ def test_latest_returns_the_newest_batch_of_a_kind(world):
 
     newest, latest, none = scenario(world, body)
     assert latest == newest and none is None
+
+
+def test_bump_counts_each_outcome_once_and_refreshes_the_heartbeat(world):
+    from datetime import UTC, datetime, timedelta
+
+    async def body(batches):
+        made = await batches.create("analyze", ["r1", "r2", "r3"], [])
+        await batches.change(made.id, updated_at=datetime.now(UTC) - timedelta(hours=3))
+        for status in ("done", "done", "failed", "skipped"):
+            await batches.bump(made.id, status)
+        return await batches.get(made.id)
+
+    found = scenario(world, body)
+    assert (found.done, found.failed) == (2, 1)
+    assert datetime.now(UTC) - found.updated_at.replace(tzinfo=UTC) < timedelta(minutes=1)

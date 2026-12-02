@@ -59,6 +59,7 @@ class Worker(TypedDict):
 class World:
     def __init__(self, store, fail=(), limit=2):
         self.store, self.fail, self.limit = store, set(fail), limit
+        self.crash, self.during = False, None
         self.saver, self.ran, self.running, self.peak, self.limit_reads = InMemorySaver(), [], 0, 0, 0
 
         async def paused(batch_id):
@@ -74,7 +75,17 @@ class World:
                 raise ModelError("model_unauthorized")
             return {"outcomes": [{"item_id": state["item"], "status": "done", "code": ""}]}
 
-        self.step = gate(paused)(isolated(work, item_key="item"))
+        guarded = gate(paused)(isolated(work, item_key="item"))
+
+        async def node(state):
+            if self.crash:
+                raise RuntimeError("database went away")  # outside isolated, as a lost connection would be
+            if self.during:
+                act, self.during = self.during, None
+                await act()
+            return await guarded(state)
+
+        self.step = node
         self.runner = BatchRunner(store, self.build, self.initial, self.concurrency, self.saving)
 
     def build(self, saver):
@@ -181,3 +192,46 @@ def test_concurrency_is_read_at_start_and_not_during_the_run():
     w, row = world("a", "b", "c", "d", "e", "f")
     asyncio.run(w.runner.start("b1"))
     assert w.limit_reads == 1 and w.peak == 2
+
+
+def test_pause_leaves_the_status_alone_until_the_run_stops():
+    w, row = world("a", status="processing")
+    asyncio.run(w.runner.pause("b1"))
+    assert (row.status, row.paused) == ("processing", True)
+
+
+def test_pausing_mid_run_ends_paused_and_a_resume_click_during_the_drain_does_nothing():
+    w, row = world("a", "b", "c", "d", "e", "f")
+    seen = {}
+
+    async def act():
+        await w.runner.pause("b1")
+        await w.runner.resume("b1")  # the run is still draining: nothing to resume yet
+        seen["during"] = (row.status, row.paused)
+
+    w.during = act
+    asyncio.run(w.runner.start("b1"))
+    assert seen["during"] == ("processing", True)
+    assert (row.status, row.paused) == ("paused", True) and row.done < 6
+
+    asyncio.run(w.runner.resume("b1"))
+    assert (row.status, row.done, row.paused) == ("completed", 6, False)
+
+
+def test_a_crash_inside_the_run_fails_the_batch_and_retry_runs_everything_not_done():
+    w, row = world("a", "b", "c")
+    w.crash = True
+    asyncio.run(w.runner.start("b1"))
+    assert (row.status, row.failed) == ("failed", 3)
+    w.crash = False
+    asyncio.run(w.runner.retry_failed("b1"))
+    assert (row.status, row.done, row.failed) == ("completed", 3, 0)
+
+
+def test_retry_failed_may_start_from_the_status_a_retry_request_leaves():
+    w, row = world("a", "b", fail={"b"})
+    asyncio.run(w.runner.start("b1"))
+    w.fail.clear()
+    row.status = "pending"  # what BatchService.retry_failed sets when it queues the job
+    asyncio.run(w.runner.retry_failed("b1"))
+    assert (row.status, row.done, row.failed) == ("completed", 2, 0)

@@ -14,8 +14,11 @@ DEFAULT_BACK = "/people"
 
 
 def safe_back(address: str) -> str:
-    """Only a page of this site: starts with one slash, and is not a link to another host."""
-    return address if address.startswith("/") and not address.startswith("//") else DEFAULT_BACK
+    """Only a page of this site: starts with one slash, and is not a link to another host.
+
+    Browsers read a backslash as a slash and drop tabs and line breaks, so those are refused too."""
+    plain = all(32 <= ord(char) < 127 for char in address) and "\\" not in address
+    return address if plain and address.startswith("/") and not address.startswith("//") else DEFAULT_BACK
 
 
 async def _batch(request: Request, batch_id: str):

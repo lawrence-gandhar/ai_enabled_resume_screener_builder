@@ -57,7 +57,9 @@ class BatchRunner:
         """Stop at the next step. A step already talking to the model finishes first."""
         batch = await self._store.get(batch_id)
         if batch is not None and batch.status in ("pending", "processing"):
-            await self._store.change(batch_id, paused=True, status="paused")
+            # Only the flag: the status becomes paused when the run has really stopped, so a Resume pressed
+            # while steps are still finishing cannot be lost or start a second run on the same thread.
+            await self._store.change(batch_id, paused=True)
 
     async def resume(self, batch_id: str) -> None:
         batch = await self._store.get(batch_id)
@@ -67,7 +69,7 @@ class BatchRunner:
 
     async def retry_failed(self, batch_id: str) -> None:
         batch = await self._store.get(batch_id)
-        if batch is not None and batch.status in FINISHED:
+        if batch is not None and batch.status in (*FINISHED, "pending"):  # pending: a retry was requested
             await self._drive(batch, retry=True)
 
     async def _drive(self, batch, retry: bool = False) -> None:
@@ -77,17 +79,23 @@ class BatchRunner:
                 config = run_config(batch.id, self._concurrency())
                 state = await graph.aget_state(config)
                 if retry:
-                    failed = [o["item_id"] for o in state.values.get("outcomes", []) if o["status"] == "failed"]
-                    if not failed:
+                    outcomes = state.values.get("outcomes", [])
+                    settled = {o["item_id"] for o in outcomes if o["status"] in ("done", "skipped")}
+                    again = [item for item in batch.resume_ids if item not in settled]
+                    if not again:
+                        await self._record(batch.id, {"outcomes": outcomes})
                         return
-                    await self._store.change(batch.id, status="processing", finished_at=None)
-                    result = await graph.ainvoke(self._initial(batch, failed), config)
+                    await self._store.change(batch.id, status="processing", failed=0, finished_at=None)
+                    result = await graph.ainvoke(self._initial(batch, again), config)
                 else:
                     await self._store.change(batch.id, status="processing", finished_at=None)
                     result = await graph.ainvoke(self._input(batch, state), config)
         except Exception as error:
             failure_code(error, "batch")  # logged by type only
-            await self._store.change(batch.id, status="failed", finished_at=datetime.now(UTC))
+            # Whatever did not finish counts as failed, so Retry failed offers to run it again.
+            current = await self._store.get(batch.id) or batch
+            await self._store.change(batch.id, status="failed", finished_at=datetime.now(UTC),
+                                     failed=max(len(current.resume_ids) - current.done, 1))
             return
         await self._record(batch.id, result)
 

@@ -26,6 +26,20 @@ def steps_that_record(log, fail_at=None, error=None):
     return [make(name) for name in ("one", "two", "three")]
 
 
+def test_every_outcome_is_reported_as_it_happens():
+    seen = []
+
+    async def on_outcome(state, outcome):
+        seen.append((state["resume_id"], outcome["status"]))
+
+    run(pipeline(steps_that_record([]), item_key="resume_id", is_paused=never_paused, on_outcome=on_outcome)(STATE))
+    run(pipeline(steps_that_record([], "one", ModelError("model_unauthorized")), item_key="resume_id",
+                 is_paused=never_paused, on_outcome=on_outcome)(STATE))
+    run(pipeline(steps_that_record([], "one", Skip()), item_key="resume_id", is_paused=never_paused,
+                 on_outcome=on_outcome)(STATE))
+    assert seen == [("r1", "done"), ("r1", "failed"), ("r1", "skipped")]
+
+
 STATE = {"batch_id": "b", "resume_id": "r1"}
 
 

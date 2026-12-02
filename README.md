@@ -94,9 +94,11 @@ may allow more. The number is read when a batch starts.
   growing pauses. A CV that still fails is marked failed with the reason; the others carry on, and
   the batch ends **Finished with failures**.
 - The batch status above the lists shows done, failed and waiting counts, with **Pause**,
-  **Resume** and **Retry failed**. **Pause** stops at the next step; a call to the model that is
-  already running finishes first. **Resume** also continues a batch cut off by a restart (after an
-  hour the batch is treated as lost). **Retry failed** runs only the CVs that failed.
+  **Resume** and **Retry failed**. The counts move as each CV finishes. **Pause** shows
+  *Pausing after the current steps* while a call to the model that is already running finishes;
+  **Resume** appears once the batch has really stopped. **Resume** also continues a batch cut off by a restart (after an
+  hour without any CV finishing, the batch is treated as lost). **Retry failed** runs only the CVs that failed, or
+  that never finished if the run itself broke; for a rating batch the failed ratings are queued again first.
 - Steps that are already done are not repeated: a CV that was read is not read again.
 - Nothing restarts by itself. Only a click starts the model.
 - The progress of a batch is saved in PostgreSQL by the `migrate` service's `python -m app.checkpoints`

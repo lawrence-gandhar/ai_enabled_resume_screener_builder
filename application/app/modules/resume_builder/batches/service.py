@@ -60,7 +60,15 @@ class BatchService:
     async def retry_failed(self, actor: str, batch_id: str) -> None:
         batch = await self._batches.get(batch_id)
         if batch is not None and batch.status in FINISHED and batch.failed:
-            await self._enqueue(RETRY, batch_id)
+            if batch.kind == "rate":  # a failed pair is not waiting for the model until it is queued again
+                failed = [p.id for p in await self._rating_store.pairs(resume_ids=batch.resume_ids)
+                          if p.status == "failed"]
+                await self._rating_store.mark(failed, "queued")
+            # Leaving the finished status first means a second click cannot queue a second retry.
+            await self._batches.change(batch_id, status="pending", finished_at=None)
+            if not await self._enqueue(RETRY, batch_id):
+                await self._batches.change(batch_id, status=batch.status, finished_at=batch.finished_at)
+                return
             await self._record(actor, "batch.retry", batch)
 
     async def run(self, batch_id: str) -> None:

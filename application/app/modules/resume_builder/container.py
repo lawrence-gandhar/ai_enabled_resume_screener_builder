@@ -104,7 +104,8 @@ def build_services(
         return bool(batch and batch.paused)
 
     worker = pipeline(cv_steps(ingest, rate), item_key="resume_id", is_paused=is_paused,
-                      on_failure=FailureRecorder(repository, rate))
+                      on_failure=FailureRecorder(repository, rate),
+                      on_outcome=lambda state, outcome: batch_repository.bump(state["batch_id"], outcome["status"]))
     runner = BatchRunner(
         batch_repository, lambda checkpointer: build_graph(worker, checkpointer), initial,
         lambda: settings.analysis_concurrency,

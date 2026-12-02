@@ -17,7 +17,9 @@ def batch_progress(batch: AnalysisBatch | None, back: str) -> BatchProgress | No
     if not (running or batch.status == "paused" or can_retry):
         return None
     cvs = f"{batch.total} CV{'s' if batch.total != 1 else ''}"
-    label = (f"{VERB[batch.kind]} {cvs}" if running else "Paused" if batch.status == "paused"
+    pausing = running and batch.paused
+    label = ("Pausing after the current steps" if pausing else f"{VERB[batch.kind]} {cvs}" if running
+             else "Paused" if batch.status == "paused"
              else "Finished with failures" if batch.status == "partial" else "Failed")
     return BatchProgress(label, batch.done, batch.failed, batch.total, batch.id, back, running=running,
-                         can_pause=running, can_resume=BatchRunner.can_resume(batch), can_retry=can_retry)
+                         can_pause=running and not pausing, can_resume=BatchRunner.can_resume(batch), can_retry=can_retry)
