@@ -57,7 +57,7 @@ class DocumentController(Controller):
                     number: int = Parameter(query="page", default=1), notice: str = "") -> Template:
         return app_page(request, "interview_documents.html", PATH, title="Documents", messages=(),
                         notice=NOTICES.get(notice),
-                        upload_hint=upload_hint(request.app.state.settings.max_upload_mb), **await _context(request, q, number))
+                        upload_hint=upload_hint(request.app.state.live.current().max_upload_mb), **await _context(request, q, number))
 
     @get("/table")
     async def table(self, request: Request, q: str = "",

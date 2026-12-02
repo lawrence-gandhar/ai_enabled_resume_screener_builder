@@ -131,6 +131,7 @@ def create_web_app(
     limiter: LoginLimiter | None = None,
     health_checks: dict[str, Callable[[], Awaitable[None]]] | None = None,
     max_body_size: int = DEFAULT_MAX_BODY,
+    before_request: Callable | None = None,  # runs before every route handler
 ) -> Litestar:
     session_config = RotatingSessionConfig(
         key=f"{product.cookie_prefix}_session", max_age=SESSION_SECONDS, secure=settings.cookie_secure,
@@ -169,6 +170,7 @@ def create_web_app(
         exception_handlers={**exception_handlers, LoginRequired: redirect_to_login},
         on_shutdown=[resources.close],
         request_max_body_size=max_body_size,
+        before_request=before_request,
         logging_config=None,
         openapi_config=None,
     )

@@ -9,31 +9,31 @@ from service_kit.app import build_resources
 
 from app.celery_app import create_celery_app
 from app.config import load_settings
-from app.installed import build_modules, job_handlers, run_job
-from app.module import JobHandler
+from app.installed import build_modules, job_handlers, run_pinned
+from app.module import Module
 
 settings = load_settings()
 celery_app = create_celery_app(settings)
 
 
 @asynccontextmanager
-async def _handlers() -> AsyncIterator[dict[str, JobHandler]]:
+async def _installed() -> AsyncIterator[list[Module]]:
     # Fresh connections each time: every job has its own event loop.
     resources = build_resources(settings)
     try:
-        yield job_handlers(build_modules(settings, resources, queue=CeleryQueue(celery_app)))
+        yield build_modules(settings, resources, queue=CeleryQueue(celery_app))
     finally:
         await resources.close()
 
 
 async def _check() -> None:
-    async with _handlers():
-        pass
+    async with _installed() as installed:
+        job_handlers(installed)
 
 
 async def _run(kind: str, item_id: str) -> None:
-    async with _handlers() as handlers:
-        await run_job(handlers, kind, item_id)
+    async with _installed() as installed:
+        await run_pinned(installed, kind, item_id)  # reads the settings once: a Reload reaches the next job
 
 
 asyncio.run(_check())  # a job kind claimed twice stops start-up, before any job is taken

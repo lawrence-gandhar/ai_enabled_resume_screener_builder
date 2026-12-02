@@ -9,7 +9,7 @@ from service_kit.app import Resources
 
 from app import modules
 from app.config import Settings
-from app.module import JobHandler, Module
+from app.module import JobHandler, LiveSettings, Module
 from app.modules.data_management.connections.adapters.base import DatabaseAdapter
 from app.modules.data_management.connections.target import Resolver, system_resolver
 from app.modules.settings.service import Tester
@@ -31,10 +31,11 @@ def build_modules(
     document_vectors: VectorStore | None = None,
     gateway_tester: Tester | None = None,
 ) -> list[Module]:
-    # Settings comes first: the others will read its live values.
+    # Settings comes first: the others read its live values.
     settings_module = modules.settings.build(settings, resources, tester=gateway_tester)
+    live = settings_module.live
     resume = modules.resume_builder.build(settings, resources, queue=queue, embedder=embedder, model=model,
-                                          vectors=vectors, model_status=model_status)
+                                          vectors=vectors, model_status=model_status, live=live)
     # A new module is added to this list; the menu, dashboard, audit names and jobs follow from it.
     return [
         settings_module,
@@ -42,7 +43,7 @@ def build_modules(
         resume,
         modules.interview_management.build(
             settings, resources, requirements=resume.requirements, queue=queue, embedder=embedder, model=model,
-            vectors=document_vectors),
+            vectors=document_vectors, live=live),
     ]
 
 
@@ -62,3 +63,22 @@ async def run_job(handlers: dict[str, JobHandler], kind: str, item_id: str) -> N
         logger.error("Unknown job kind", extra={"context": {"kind": kind}})
         return
     await handler(item_id)
+
+
+def live_settings(installed: list[Module]) -> LiveSettings:
+    """The settings read live, from the one module that owns them."""
+    (live,) = [module.live for module in installed if module.live is not None]
+    return live
+
+
+async def refresh_live(installed: list[Module]) -> None:
+    await live_settings(installed).refresh()
+
+
+async def run_pinned(installed: list[Module], kind: str, item_id: str) -> None:
+    """Run one job with the settings in force when it starts.
+
+    The live settings are refreshed here, once, and nothing refreshes them while the job runs: a Reload
+    made meanwhile reaches the next job, never the middle of this one."""
+    await refresh_live(installed)
+    await run_job(job_handlers(installed), kind, item_id)

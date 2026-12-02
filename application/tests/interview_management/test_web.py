@@ -432,8 +432,23 @@ def test_participant_names_are_shown_as_text_and_searched(client):
     assert "Participants" in client.get("/").text
 
 
+def reload_settings(client, **changes):
+    """Save and Reload, as the Admin does on the Settings page; the next request reads the new values."""
+    service = client.app.state.settings_service
+
+    async def change():
+        draft = await service.draft()
+        # The tests run with no gateway set up; the page asks for an address and both models to save.
+        gateway = {"gateway_url": "http://gateway:4000", "chat_model": "chat-a", "embed_model": "embed-a"}
+        await service.save("admin", draft.values | gateway | {"chat_key": "", "embed_key": ""} | changes)
+        await service.reload("admin", anyway=True)  # no gateway here to test against
+
+    with client.portal() as portal:
+        portal.call(change)
+
+
 def test_the_assignment_page_shows_each_link(client, world):
-    world.settings.portal_url = "https://tests.example/"
+    reload_settings(client, portal_url="https://tests.example/")  # the link address is read live
     role = requirement(client)
     base = f"{REQUIREMENTS}/{role}/participants"
     assert "No participants yet. Add them on Participants." in client.get(base).text

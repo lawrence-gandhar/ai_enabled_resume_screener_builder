@@ -59,14 +59,37 @@ def test_dashboard_shows_every_module_and_service(client):
         assert text in page
 
 
-def _imports(path: Path) -> set[str]:
+def _package(path: Path) -> str:
+    """The dotted package a file's relative imports start from."""
+    parts = path.relative_to(MODULES.parent.parent).with_suffix("").parts
+    return ".".join(parts[:-1])
+
+
+def _imports(source: str, package: str) -> set[str]:
+    """Every module a source imports, relative imports resolved against its package."""
     found = set()
-    for node in ast.walk(ast.parse(path.read_text())):
-        if isinstance(node, ast.ImportFrom) and node.module:
-            found.add(node.module)
-        elif isinstance(node, ast.Import):
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.Import):
             found.update(alias.name for alias in node.names)
+        elif isinstance(node, ast.ImportFrom):
+            anchor = package.split(".")[:len(package.split(".")) - node.level + 1] if node.level else []
+            if node.module:
+                found.add(".".join([*anchor, node.module]))
+            else:  # "from .. import other": the module is among the imported names
+                found.update(".".join([*anchor, alias.name]) for alias in node.names)
     return found
+
+
+def _breaches(module: str, other: str, names: set[str]) -> list[str]:
+    """Imports that reach another module, or the application beyond the module contract."""
+    breaches = []
+    for name in sorted(names):
+        parts = name.split(".")
+        # By package, not by text: "settings" is also the name of each module's own settings file.
+        if parts[:3] == ["app", "modules", other] or (
+                parts[0] == "app" and name != "app.module" and parts[:3] != ["app", "modules", module]):
+            breaches.append(name)
+    return breaches
 
 
 NAMES = ("settings", "data_management", "resume_builder", "interview_management")
@@ -75,9 +98,21 @@ NAMES = ("settings", "data_management", "resume_builder", "interview_management"
 @pytest.mark.parametrize(("module", "other"), [(one, two) for one in NAMES for two in NAMES if one != two])
 def test_modules_do_not_import_each_other_or_the_application(module, other):
     for path in (MODULES / module).rglob("*.py"):
-        for name in _imports(path):
-            parts = name.split(".")
-            # By package, not by text: "settings" is also the name of each module's own settings file.
-            assert parts[:3] != ["app", "modules", other], (path, name)
-            if parts[0] == "app":
-                assert name == "app.module" or parts[:3] == ["app", "modules", module], (path, name)
+        assert not _breaches(module, other, _imports(path.read_text(), _package(path))), path
+
+
+@pytest.mark.parametrize(("source", "package", "caught"), [
+    ("from ..data_management.service import X", "app.modules.settings", "app.modules.data_management.service"),
+    ("from ...data_management import service", "app.modules.settings.web", "app.modules.data_management"),
+    ("from .. import data_management", "app.modules.settings", "app.modules.data_management"),
+    ("from .... import installed", "app.modules.settings.web", "app.installed"),
+    ("import app.modules.data_management.service", "app.modules.settings", "app.modules.data_management.service"),
+])
+def test_a_cross_module_import_is_caught_however_it_is_written(source, package, caught):
+    assert _breaches("settings", "data_management", _imports(source, package)) == [caught]
+
+
+@pytest.mark.parametrize("source", ["from .service import X", "from ..live import SnapshotLive",
+                                    "from . import service", "from app.module import Module"])
+def test_imports_within_the_module_or_of_the_contract_are_allowed(source):
+    assert _breaches("settings", "data_management", _imports(source, "app.modules.settings.web")) == []

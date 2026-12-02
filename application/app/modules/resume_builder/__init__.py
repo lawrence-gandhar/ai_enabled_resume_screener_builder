@@ -4,15 +4,14 @@ from pathlib import Path
 
 from ai_kit.jobs import JobQueue
 from ai_kit.llm.base import Embedder, LanguageModel, ModelError, ModelStatus
-from ai_kit.llm.gateway import gateway_client
 from ai_kit.vectors import VectorStore
 from litestar import Request
 from service_kit.app import Resources
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from ui_kit import Badge, Tile
 
-from app.module import DashboardSection, Module, RequirementDirectory
-from app.modules.resume_builder.container import build_services
+from app.module import DashboardSection, LiveSettings, Module, RequirementDirectory
+from app.modules.resume_builder.container import build_services, model_client
 from app.modules.resume_builder.errors import message
 from app.modules.resume_builder.repository import Repository
 from app.modules.resume_builder.requirements.directory import Directory
@@ -58,9 +57,10 @@ def build(
     model: LanguageModel | None = None,
     vectors: VectorStore | None = None,
     model_status: ModelStatus | None = None,
+    live: LiveSettings | None = None,
 ) -> Module:
     services = build_services(settings, resources.sessions, resources.audit, queue=queue, embedder=embedder,
-                              model=model, vectors=vectors)
+                              model=model, vectors=vectors, live=live)
     return Module(
         name="Resume Builder",
         navigation=(("People", "/people", "la-users"), ("Requirements", "/requirements", "la-clipboard-list")),
@@ -74,7 +74,7 @@ def build(
             "cv.view": "Viewed CV", "cv.download": "Downloaded CV",
         },
         handlers=[PeopleController, RequirementController, MatchController, CVController],
-        state={"resume_builder": services, "model_status": model_status or gateway_client(settings)},
+        state={"resume_builder": services, "model_status": model_status or model_client(settings, live)},
         dashboard=_dashboard,
         templates=Path(__file__).parent / "templates",
         jobs=services.jobs,

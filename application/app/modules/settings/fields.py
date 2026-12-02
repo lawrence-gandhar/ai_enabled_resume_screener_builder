@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from urllib.parse import urlsplit
 
 from ai_kit.errors import Rejected
+from ai_kit.settings import MAX_UPLOAD_MB
 
 KEY_FIELDS = ("chat_key", "embed_key")
 
@@ -27,7 +28,7 @@ FIELDS = (
     Field("embed_model", "Embedding model", "api", "text"),
     Field("timeout", "Timeout (seconds)", "api", "int", 5, 3600),
     Field("context_size", "Context size (tokens)", "api", "int", 2048, 131072),
-    Field("max_upload_mb", "Largest upload (MB)", "files", "int", 1, 100),
+    Field("max_upload_mb", "Largest upload (MB)", "files", "int", 1, MAX_UPLOAD_MB),
     Field("max_pages", "Most pages in a CV", "files", "int", 1, 200),
     Field("interview_max_pages", "Most pages in interview material", "files", "int", 1, 1000),
     Field("portal_url", "Portal address", "portal", "url"),
