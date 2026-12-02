@@ -99,7 +99,7 @@ services:
       - resume_files:/data/resumes
       - interview_files:/data/interview
     ports:
-      - "${WEB_BIND:-127.0.0.1}:${WEB_PORT:-8000}:8000"
+      - "${WEB_BIND:-0.0.0.0}:${WEB_PORT:-8000}:8000"
     depends_on:
       seeder:
         condition: service_completed_successfully
