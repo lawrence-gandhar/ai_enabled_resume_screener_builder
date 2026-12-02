@@ -125,7 +125,7 @@ def test_empty_key_box_keeps_the_stored_key(run):
     assert world.plain(after["chat_key"]) == ENV_CHAT_KEY
     assert draft.values["chat_key"] == "•••• 1111" and draft.values["chat_model"] == "chat-b"
     assert draft.from_env == ALL_FIELDS - {"chat_model"}
-    assert world.audit.of("settings.save") == [("admin", "settings.save", "settings", "ok",
+    assert world.audit.of("settings.save") == [("admin", "settings.save", "settings", "success",
                                                 {"fields": ["chat_model"]})]
 
 
@@ -231,8 +231,8 @@ def test_test_checks_the_draft_values_and_is_audited(run):
     assert world.tester.configs[0] == GatewayConfig("http://gateway:4000", NEW_CHAT_KEY, ENV_EMBED_KEY,
                                                     "chat-a", "embed-a", 300)
     assert world.audit.of("settings.test") == [
-        ("admin", "settings.test", "settings", "ok", None),
-        ("admin", "settings.test", "settings", "failed", {"code": "model_unreachable"}),
+        ("admin", "settings.test", "settings", "success", None),
+        ("admin", "settings.test", "settings", "failure", {"code": "model_unreachable"}),
     ]
 
 
@@ -248,7 +248,7 @@ def test_failed_test_blocks_reload(run):
     assert refused.code == "test_failed" and refused.errors == {"reload": "model_unauthorized"}
     assert revision == 0
     assert world.audit.of("settings.reload") == [
-        ("admin", "settings.reload", "settings", "refused", {"anyway": False, "code": "model_unauthorized"})]
+        ("admin", "settings.reload", "settings", "blocked", {"anyway": False, "code": "model_unauthorized"})]
 
 
 def test_reload_anyway_applies_and_is_audited(run):
@@ -261,7 +261,7 @@ def test_reload_anyway_applies_and_is_audited(run):
     world, revision, latest = run(scenario, tester=FakeTester("model_missing"))
     assert revision == latest == 1
     assert world.audit.of("settings.reload") == [
-        ("admin", "settings.reload", "settings", "ok", {"revision": 1, "anyway": True, "code": "model_missing"})]
+        ("admin", "settings.reload", "settings", "success", {"revision": 1, "anyway": True, "code": "model_missing"})]
 
 
 def test_reload_without_changes_makes_no_new_revision(run):
@@ -277,6 +277,7 @@ def test_reload_without_changes_makes_no_new_revision(run):
 
     world, revisions, latest = run(scenario)
     assert revisions == (1, 1, 1, 2) and latest == 2
+    assert {event[3] for event in world.audit.of("settings.reload")} == {"success"}
     assert [event[4] for event in world.audit.of("settings.reload")] == [
         {"revision": 1, "anyway": False}, {"revision": 1, "anyway": False, "unchanged": True},
         {"revision": 1, "anyway": False, "unchanged": True}, {"revision": 2, "anyway": False}]
@@ -322,7 +323,7 @@ def test_colliding_reload_is_refused_as_busy(run):
     assert refused.code == "busy" and refused.errors == {"reload": "reload_busy"}
     assert refused.__cause__ is None and refused.__suppress_context__
     assert rows["chat_key"].sealed_token not in str(refused) + str(refused.errors)
-    assert world.audit.of("settings.reload")[-1][3:] == ("busy", {"anyway": False})
+    assert world.audit.of("settings.reload")[-1][3:] == ("failure", {"anyway": False, "reason": "collision"})
 
 
 def test_keys_never_appear_in_audit_detail_or_draft_values(run):
@@ -342,3 +343,11 @@ def test_keys_never_appear_in_audit_detail_or_draft_values(run):
     shown = repr(world.audit.events) + repr(seeded) + repr(saved) + repr(refused.errors) + str(refused)
     assert not any(plain in shown for plain in PLAIN_KEYS)
     assert not any(plain[-5:] in shown for plain in PLAIN_KEYS)  # never more than the last four
+
+
+def test_short_key_is_never_shown_whole(run):
+    async def scenario(world):
+        return await world.service().save("admin", form(chat_key="abcd", embed_key="abcde"))
+
+    draft = run(scenario)
+    assert draft.values["chat_key"] == "•••• " and draft.values["embed_key"] == "•••• bcde"

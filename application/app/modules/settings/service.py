@@ -42,6 +42,13 @@ def _context(name: str) -> str:
     return f"setting:{name}"
 
 
+def _mask(key: str) -> str:
+    """The mask and the last four characters; a key that short shows the mask alone."""
+    if not key:
+        return ""
+    return MASK + key[-4:] if len(key) > 4 else MASK
+
+
 def _stored(row: SettingDraft) -> dict[str, str]:
     """One field as a snapshot holds it. Comparing tokens is enough: an unchanged key keeps its token."""
     if row.id in KEY_FIELDS:
@@ -84,12 +91,12 @@ class SettingsService:
         if changed:
             await self._repository.put_drafts(changed)
             rows |= {row.id: row for row in changed}
-        await self._audit.record(actor, "settings.save", TARGET, "ok", {"fields": [row.id for row in changed]})
+        await self._audit.record(actor, "settings.save", TARGET, "success", {"fields": [row.id for row in changed]})
         return self._view(rows)
 
     async def test(self, actor: str) -> str | None:
         code = await self._check(await self._rows())
-        await self._audit.record(actor, "settings.test", TARGET, "failed" if code else "ok",
+        await self._audit.record(actor, "settings.test", TARGET, "failure" if code else "success",
                                  {"code": code} if code else None)
         return code
 
@@ -98,21 +105,21 @@ class SettingsService:
         code = await self._check(rows)
         detail = {"anyway": anyway} | ({"code": code} if code else {})
         if code and not anyway:
-            await self._audit.record(actor, "settings.reload", TARGET, "refused", detail)
+            await self._audit.record(actor, "settings.reload", TARGET, "blocked", detail)
             raise Rejected("test_failed", errors={"reload": code})
         values = {name: _stored(row) for name, row in rows.items()}
         latest = await self._repository.latest_snapshot()
         if latest is not None and latest.values == values:
-            await self._audit.record(actor, "settings.reload", TARGET, "ok",
+            await self._audit.record(actor, "settings.reload", TARGET, "success",
                                      {"revision": latest.revision, **detail, "unchanged": True})
             return latest.revision
         try:
             revision = await self._repository.add_snapshot(values, actor)
         except IntegrityError:
             # Two Reloads chose the same revision number; the statement holds sealed tokens, so drop it.
-            await self._audit.record(actor, "settings.reload", TARGET, "busy", detail)
+            await self._audit.record(actor, "settings.reload", TARGET, "failure", detail | {"reason": "collision"})
             raise Rejected("busy", errors={"reload": "reload_busy"}) from None
-        await self._audit.record(actor, "settings.reload", TARGET, "ok", {"revision": revision, **detail})
+        await self._audit.record(actor, "settings.reload", TARGET, "success", {"revision": revision, **detail})
         return revision
 
     async def status(self) -> Status:
@@ -158,7 +165,7 @@ class SettingsService:
                     key = self._key(row)
                 except DecryptionError:
                     key = ""  # never fall back to .env; the admin enters the key again
-                values[field.name] = MASK + key[-4:] if key else ""
+                values[field.name] = _mask(key)
             else:
                 values[field.name] = row.value
         return Draft(values, frozenset(name for name, row in rows.items() if row.from_env))
