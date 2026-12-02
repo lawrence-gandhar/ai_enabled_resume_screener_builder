@@ -5,14 +5,14 @@ from jinja2 import Environment, FileSystemLoader
 
 from ui_kit import (
     COMPONENT_DIR, TEMPLATE_DIR, Action, Actions, Badge, Column, Field, NavItem, Page, Stacked, Step, Table, Tile,
-    Brand, Badge, Badges, AnswerReview, CopyText, Countdown, QuizQuestion, PickList, PickRow, QuestionCard, component_scripts, component_stylesheets,
+    Brand, Badge, Badges, AnswerReview, CopyText, Countdown, QuizQuestion, PickList, PickRow, QuestionCard, BatchProgress, component_scripts, component_stylesheets,
 )
 
 NAMES = ["layout", "sidebar", "topbar", "table", "pagination", "offcanvas", "tile", "modal",
          "form_field", "toast", "empty_state", "auth_card",
          "button", "badge", "card", "page_header", "connection_route",
          "form_section", "form_actions", "search", "page_grid",
-         "cv_document", "file_upload", "match_row", "badge_list", "pick_list", "job_progress", "section", "profile_section", "question_review", "copy_field", "quiz_question", "countdown", "answer_review"]
+         "cv_document", "file_upload", "match_row", "badge_list", "pick_list", "job_progress", "section", "profile_section", "question_review", "copy_field", "quiz_question", "countdown", "answer_review", "batch_status"]
 
 
 def render(source: str, **data) -> str:
@@ -229,3 +229,34 @@ def test_an_answer_review_tags_the_chosen_and_correct_options():
     unanswered = render(use("answer_review") + "{{ answer_review(a) }}",
                         a=AnswerReview(1, "Q", ["a", "b", "c", "d"], None, 0, "0 of 1 mark"))
     assert "Not answered" in unanswered and "ui-answer__tag--chosen" not in unanswered
+
+
+def batch(**changes) -> BatchProgress:
+    data = dict(label="Analyzing 4 CVs", done=2, failed=1, total=4, batch_id="b1", back="/people", running=True,
+                can_pause=True, can_resume=False, can_retry=False)
+    return BatchProgress(**{**data, **changes})
+
+
+def test_a_running_batch_shows_counts_and_only_the_pause_button():
+    html = render(use("batch_status") + "{{ batch_status(b) }}", b=batch())
+    assert "Analyzing 4 CVs" in html and "2 done" in html and "1 failed" in html and "1 waiting" in html
+    assert 'hx-post="/batches/b1/pause"' in html and "/resume" not in html and "/retry" not in html
+    assert "hx-vals" in html and "/people" in html and "<progress" in html
+
+
+def test_a_paused_batch_offers_resume_and_no_spinner():
+    html = render(use("batch_status") + "{{ batch_status(b) }}",
+                  b=batch(label="Paused", running=False, can_pause=False, can_resume=True))
+    assert 'hx-post="/batches/b1/resume"' in html and "/pause" not in html and "spinner" not in html
+
+
+def test_a_finished_batch_with_failures_offers_retry_failed():
+    html = render(use("batch_status") + "{{ batch_status(b) }}",
+                  b=batch(label="Finished with failures", done=3, failed=1, running=False, can_pause=False,
+                          can_retry=True))
+    assert 'hx-post="/batches/b1/retry"' in html and "0 waiting" in html and "Retry failed" in html
+
+
+def test_a_batch_label_is_escaped():
+    html = render(use("batch_status") + "{{ batch_status(b) }}", b=batch(label="<b>x</b>"))
+    assert "&lt;b&gt;x" in html

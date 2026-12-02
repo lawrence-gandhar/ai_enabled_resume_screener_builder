@@ -4,6 +4,7 @@
 {% from "table/table.html" import table %}
 {% from "pagination/pagination.html" import pagination %}
 {% from "page_grid/page_grid.html" import page_stack %}
+{% from "batch_status/batch_status.html" import batch_status %}
 {% macro candidates(title, found, total, first, hint) %}
 {% call card(title ~ " (" ~ total ~ ")") %}
   {% for candidate in found %}
@@ -20,7 +21,8 @@
 {% endmacro %}
 <div id="results-region"{% if view.polling %} hx-get="/requirements/{{ requirement_id }}/results?seen={{ view.version }}&amp;page={{ view.page }}&amp;choose={{ choose }}" hx-trigger="every 5s" hx-swap="outerHTML"{% endif %}>
   {% call page_stack() %}
-    {% if view.polling %}<div class="alert alert-info mb-0" role="status">Rating CVs. Scores fill in as each one finishes.</div>{% endif %}
+    {% if batch %}{{ batch_status(batch) }}
+    {% elif view.polling %}<div class="alert alert-info mb-0" role="status">Rating CVs. Scores fill in as each one finishes.</div>{% endif %}
     {% if view.unfinished %}{% call card("Chosen CVs not fully rated (" ~ view.unfinished_total ~ ")") %}{{ table(unfinished) }}
       {% if view.unfinished_total > view.unfinished | length %}<p class="text-secondary px-3 py-2 mb-0">Showing {{ view.unfinished | length }}, failed ones first.</p>{% endif %}
     {% endcall %}{% endif %}

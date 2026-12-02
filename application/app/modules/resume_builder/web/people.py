@@ -18,6 +18,7 @@ from app.modules.resume_builder.errors import message
 from app.modules.resume_builder.models import Resume
 from app.modules.resume_builder.people.models import Person
 from app.modules.resume_builder.permissions import Permission
+from app.modules.resume_builder.presenters import batches as batch_presenter
 from app.modules.resume_builder.presenters import matches as match_presenter
 from app.modules.resume_builder.presenters import people as presenter
 from app.modules.resume_builder.web import NOTICES, services
@@ -42,6 +43,7 @@ async def _list_context(request: Request, query: str = "") -> dict:
             shown, skills, {p.id: match_presenter.fit_badges(fits, p.id) for p in shown}, file_counts),
         "uploads": presenter.uploads_table(reading) if reading else None,
         "pending": presenter.pending_list(pending) if pending else None, "total": len(people), "query": query,
+        "batch": batch_presenter.batch_progress(await found.batches.current("analyze"), "/people"),
         "polling": any(is_busy(r) for r in resumes) or await found.matches.rating_busy([r.id for r in resumes]),
     }
 

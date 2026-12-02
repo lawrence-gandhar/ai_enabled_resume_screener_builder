@@ -202,3 +202,24 @@ class Step:
     key: str
     label: str
     state: str = "waiting"  # waiting, passed, failed
+
+
+@dataclass(frozen=True)
+class BatchProgress:
+    """How far a batch of work has got, and what a person may do to it. Buttons post to `base`/<batch_id>/<action>."""
+
+    label: str
+    done: int
+    failed: int
+    total: int
+    batch_id: str
+    back: str  # the page to come back to after a button is pressed
+    running: bool = False
+    can_pause: bool = False
+    can_resume: bool = False
+    can_retry: bool = False
+    base: str = "/batches"
+
+    @property
+    def waiting(self) -> int:
+        return max(self.total - self.done - self.failed, 0)

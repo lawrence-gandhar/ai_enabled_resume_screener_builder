@@ -10,6 +10,7 @@ from service_kit.web import actor, app_page, page, redirect, refused
 from ui_kit import Page
 
 from app.modules.resume_builder.permissions import Permission
+from app.modules.resume_builder.presenters import batches as batch_presenter
 from app.modules.resume_builder.presenters import matches as presenter
 from app.modules.resume_builder.web import NOTICES, services
 
@@ -21,7 +22,9 @@ async def _results_context(request: Request, requirement_id: str, number: int = 
     base = link(f"/requirements/{requirement_id}/matches", q=q, choose=choose)
     return {"requirement_id": requirement_id, "view": view, "cvs": await found.cvs.existing(requirement_id),
             "unfinished": presenter.unfinished_table(requirement_id, view.unfinished),
-            "pages": Page(view.page, view.pages, base), "choose": choose, "page_size": paging.PAGE_SIZE}
+            "pages": Page(view.page, view.pages, base), "choose": choose, "page_size": paging.PAGE_SIZE,
+            "batch": batch_presenter.batch_progress(await found.batches.current("rate"),
+                                                    f"/requirements/{requirement_id}/matches")}
 
 
 class MatchController(Controller):

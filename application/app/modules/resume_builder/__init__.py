@@ -18,6 +18,7 @@ from app.modules.resume_builder.errors import message
 from app.modules.resume_builder.repository import Repository
 from app.modules.resume_builder.requirements.directory import Directory
 from app.modules.resume_builder.settings import ResumeBuilderSettings
+from app.modules.resume_builder.web.batches import BatchController
 from app.modules.resume_builder.web.cvs import CVController
 from app.modules.resume_builder.web.matches import MatchController
 from app.modules.resume_builder.web.people import PeopleController
@@ -77,7 +78,7 @@ def build(
             "match.start": "Started rating", "match.remove": "Removed from matches", "match.view": "Viewed matches", "cv.generate": "Requested CV",
             "cv.view": "Viewed CV", "cv.download": "Downloaded CV",
         },
-        handlers=[PeopleController, RequirementController, MatchController, CVController],
+        handlers=[PeopleController, RequirementController, MatchController, CVController, BatchController],
         state={"resume_builder": services, "model_status": model_status or model_client(settings, live)},
         dashboard=_dashboard,
         templates=Path(__file__).parent / "templates",
