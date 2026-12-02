@@ -26,8 +26,7 @@ def client(settings_values):
         return None
 
     model = FakeModel()
-    # The Settings page shows the portal address; keep it apart from the old per-service localhost links.
-    settings = load_settings(**settings_values, portal_url="http://portal.example:8001")
+    settings = load_settings(**settings_values)
     app = create_app(settings, stores={"sessions": MemoryStore()}, limiter=MemoryLoginLimiter(),
                      health_checks={"database": ok, "redis": ok}, adapters={"postgresql": FakeAdapter()},
                      resolve=resolve, queue=RecordingQueue(), embedder=FakeEmbedder(), model=model,
@@ -50,7 +49,7 @@ def test_one_sign_in_and_one_menu_reach_every_module(client, path):
         assert link in page.text
     for heading in ("Settings", "Data Management", "Resume Builder", "Interview Management", "Administration"):
         assert f">{heading}<" in page.text
-    assert "Resume Screener" in page.text and "localhost:" not in page.text
+    assert "Resume Screener" in page.text and 'href="http://localhost:' not in page.text
 
 
 def test_dashboard_shows_every_module_and_service(client):

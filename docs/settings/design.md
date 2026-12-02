@@ -2,7 +2,9 @@
 
 Dataflow: [system_designs/settings/data_flow.drawio](../../system_designs/settings/data_flow.drawio)
 
-Status: written 2026-12-02, awaiting approval. No product code is written until the detailed plan is written from it.
+Status: Approved 2026-12-02 (implemented)
+
+The differences between this design and what was built are listed at the end.
 
 ## Context
 
@@ -140,3 +142,13 @@ Table and column names and the migration; the form layout and wording within the
 10. "Reload anyway" overrides any test failure and is audited.
 11. A changed embedding model only warns; Reload marks nothing stale in other modules.
 12. The Settings module is built first in `installed.py` and passes `LiveSettings` to the others as a build argument.
+
+## Built differently from this design
+
+- Test connection and Reload use the saved draft, not unsaved edits in the form; the buttons sit in a separate "Apply" card under the form, not beside Save.
+- Field labels differ from the sketch: "Largest upload (MB)", "Most pages in a CV", "Most pages in interview material", "Portal address", "Timeout (seconds)", "Context size (tokens)". The "from .env" mark is the help text "Starting value from .env".
+- A key box shows the mask as its placeholder and the help text "Stored key •••• last4"; it is not a Replace button.
+- The Reload anyway tick box appears only after a test failure, not before, and not for a "Reload was busy" refusal.
+- A Reload whose values equal the latest snapshot adds no new revision and reports that one.
+- The page shows "In force: revision N" (or the `.env` values before the first Reload) and the pending warning. The Dashboard's Settings section shows tiles "Live settings" (the revision, or "From .env") and, when a draft is waiting, "Changes waiting".
+- The shared "gateway not set up" message now points to Settings, so the Settings page uses it as it is.

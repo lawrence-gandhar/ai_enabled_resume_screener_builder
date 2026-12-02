@@ -4,6 +4,7 @@ Decided 2026-11-30: one system, one web application, divided into modules. This 
 
 ```
 Admin ───────→ web (one sign-in, menu, dashboard, audit)
+             ├── module: Settings (gateway, limits, portal address) ──→ database
              ├── module: Data Management
              ├── module: Resume Builder ──jobs──→ worker ──→ AI gateway
              └── module: Interview Management ──jobs──→ worker
@@ -21,6 +22,7 @@ Test takers ─→ portal (participant sign-in, their own tests only)
 - A module owns its tables. If one module needs another's data, it goes through an interface defined for that purpose.
 - Interview Management reads Resume Builder's requirements through `RequirementDirectory` in `application/app/module.py`. Its tables refer to a requirement by ID only, without a foreign key.
 - Shared behaviour lives in `shared/service_kit`; shared screens and components in `shared/ui_kit`.
+- The Settings module owns the gateway address, API keys, models, limits and portal link address, in a draft and numbered snapshots. It is built first and gives the other modules a read-only `LiveSettings` (in `application/app/module.py`). The web app reads the latest snapshot revision on each request and the worker once per job, so a Reload reaches both without a restart; with no snapshot, the `.env` values apply. API keys are sealed with the cipher, which now lives in `shared/service_kit` (`service_kit.crypto`) and is shared with Data Management. The portal reads no settings.
 - Model client, PDF reading, text vectors, file storage and background jobs live in `shared/ai_kit`, which never imports the application.
 
 ## Trade-off
