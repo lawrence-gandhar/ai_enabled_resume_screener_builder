@@ -2,12 +2,11 @@
 
 from datetime import datetime
 
+from ai_kit.graph.runner import UNFINISHED
 from service_kit.columns import created, primary_id, updated
 from service_kit.db import Base
 from sqlalchemy import JSON, Boolean, DateTime, Integer, Text
 from sqlalchemy.orm import Mapped, mapped_column
-
-UNFINISHED = ("pending", "processing", "paused")
 
 
 class AnalysisBatch(Base):
