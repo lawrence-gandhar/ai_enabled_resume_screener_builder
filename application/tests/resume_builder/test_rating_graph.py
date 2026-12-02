@@ -150,3 +150,36 @@ def test_pause_inside_the_subgraph_stops_and_resume_asks_nothing_saved(run, worl
     assert "__interrupt__" in first and asked == 1 and mid == [("processing", "")]
     assert final["failed"] is False and asked_after == 1  # nothing was asked a second time
     assert end == [("ready", "")] and answers == {"Builds APIs": "met"}
+
+
+def test_a_cv_with_several_parts_deleted_mid_run_is_skipped_not_failed(run, world, brain):
+    filler = [f"Maintained internal reporting tool number {n}" for n in range(30)]
+
+    class DeletesAfterPlanning:
+        """The CV goes right after `plan` read what is missing, so every judge worker finds it gone."""
+
+        def __init__(self, inner, after):
+            self._inner, self._after = inner, after
+
+        async def missing(self, *args):
+            found = await self._inner.missing(*args)
+            await self._after()
+            return found
+
+        def __getattr__(self, name):
+            return getattr(self._inner, name)
+
+    async def scenario(s):
+        resume = await upload(s, world, brain, "alpha", "Built payment APIs", *filler, "Led a team")
+        requirement = await require(s, "Builds APIs\nLeads people")
+        await choose(s, world, requirement, resume, run_jobs=False)
+
+        async def delete():
+            await s.resumes.delete("admin", resume.id)
+
+        graph = graph_for(s, limit=500)
+        graph._ratings = DeletesAfterPlanning(s.ratings, delete)
+        with pytest.raises(Skip):
+            await graph.run(resume.id)
+
+    run(scenario)

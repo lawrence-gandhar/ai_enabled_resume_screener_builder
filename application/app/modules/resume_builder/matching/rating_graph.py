@@ -1,5 +1,6 @@
 """Rating one CV as a graph of steps that share one state: plan, judge each part, save, score, until done."""
 
+import operator
 from collections.abc import Awaitable, Callable
 from dataclasses import asdict
 from typing import Annotated, TypedDict
@@ -45,7 +46,7 @@ class RatingGraphState(TypedDict, total=False):
     tried: list[str]  # keys of criteria already asked
     seen: list[str]  # ids of the pairs being rated
     failed: bool
-    gone: bool  # the CV was deleted meanwhile
+    gone: Annotated[bool, operator.or_]  # the CV was deleted meanwhile; several judge workers may say so at once
 
 
 class RatingGraph:
