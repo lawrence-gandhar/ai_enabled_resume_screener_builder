@@ -215,3 +215,42 @@ def test_request_size_cap_is_the_ceiling_not_the_chosen_limit(settings_values):
     # The chosen limit can rise after a Reload; the web server's cap is fixed at start-up.
     assert app.request_max_body_size == (upload_limit_mb(MAX_UPLOAD_MB) + 1) * 1024 * 1024
     assert MAX_UPLOAD_MB == 100
+
+
+CRITERIA = [{"text": "Python", "kind": "must"}]
+
+
+def answers(schema: str, prompt: str) -> dict:
+    return {}  # an empty reading and no verdicts: only the number of parts sent matters here
+
+
+def test_a_reloaded_context_size_reaches_cv_reading_and_rating(run):
+    # 12,600 characters: one part at the .env size (8192 tokens, 16,384 characters), two at 4096 tokens.
+    text, model, parts = "Python developer. " * 700, FakeModel(answers), []
+
+    async def sent(read) -> int:
+        before = len(model.prompts)
+        await read
+        return len(model.prompts) - before
+
+    async def scenario(build):
+        for item_id in ("first", "second"):
+            installed = build()  # the worker builds the modules afresh for each job
+            services = state(installed)["resume_builder"]
+
+            async def probe(job: str) -> None:
+                # The parts CV reading (ingest) and rating would send for this text.
+                reading = [sent(services.ingest._extractor.read(text)),
+                           sent(services.rate._assess(CRITERIA, text))]
+                parts.append((job, [await count for count in reading]))
+                if job == "first":
+                    await publish(installed, context_size="4096")  # a Reload in the middle
+                    reading = [sent(services.ingest._extractor.read(text)),
+                               sent(services.rate._assess(CRITERIA, text))]
+                    parts.append((job, [await count for count in reading]))
+
+            await run_pinned([*installed, probe_module({"probe": probe})], "probe", item_id)
+
+    run(scenario, embedder=FakeEmbedder(), model=model, vectors=MemoryVectorStore(),
+        document_vectors=MemoryVectorStore())
+    assert parts == [("first", [1, 1]), ("first", [1, 1]), ("second", [2, 2])]

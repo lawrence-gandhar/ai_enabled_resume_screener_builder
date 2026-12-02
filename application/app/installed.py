@@ -78,7 +78,8 @@ async def refresh_live(installed: list[Module]) -> None:
 async def run_pinned(installed: list[Module], kind: str, item_id: str) -> None:
     """Run one job with the settings in force when it starts.
 
-    The live settings are refreshed here, once, and nothing refreshes them while the job runs: a Reload
-    made meanwhile reaches the next job, never the middle of this one."""
+    The live settings are refreshed here, once, before the job runs, and nothing refreshes them while it
+    runs. The modules read the live values when they use them (limits, page counts, prompt sizes, the
+    gateway), so every read in the job sees this refresh: a Reload made meanwhile reaches the next job."""
     await refresh_live(installed)
     await run_job(job_handlers(installed), kind, item_id)

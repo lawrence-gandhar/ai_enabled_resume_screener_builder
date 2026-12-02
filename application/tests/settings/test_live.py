@@ -144,3 +144,44 @@ def test_view_never_looks_up_private_names():
         getattr(half_built, "_live")
     with pytest.raises(AttributeError):
         getattr(half_built, "_anything")
+
+
+class HeldRepository(CountingRepository):
+    """Once held, the next snapshot read waits, as a slow request does, until it is let go."""
+
+    def __init__(self, sessions) -> None:
+        super().__init__(sessions)
+        self.read, self.release, self.hold = asyncio.Event(), asyncio.Event(), False
+
+    async def latest_snapshot(self):
+        snapshot = await super().latest_snapshot()
+        if self.hold:
+            self.hold = False
+            self.read.set()
+            await self.release.wait()
+        return snapshot
+
+
+def test_a_slow_refresh_never_puts_back_an_older_snapshot(settings_values):
+    async def main():
+        engine, sessions = create_engine_and_sessions(settings_values["database_url"])
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        try:
+            repo = HeldRepository(sessions)
+            service = SettingsService(repo, CIPHER, RecordingAudit(), dict(DEFAULTS), FakeTester())
+            live = SnapshotLive(repo, CIPHER, dict(DEFAULTS))
+            await publish(service, max_pages="30")
+            repo.hold = True
+            slow = asyncio.create_task(live.refresh())  # reads revision 1, then waits
+            await repo.read.wait()
+            await publish(service, max_pages="40")
+            await live.refresh()  # a faster request applies revision 2
+            repo.release.set()
+            await slow  # the slow one finishes with revision 1 in hand
+            return live.current()
+        finally:
+            await engine.dispose()
+
+    values = asyncio.run(main())
+    assert (values.revision, values.max_pages) == (2, 40)

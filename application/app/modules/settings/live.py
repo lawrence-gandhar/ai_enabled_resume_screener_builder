@@ -40,7 +40,8 @@ class SnapshotLive:
         if await self._repository.latest_revision() == self._values.revision:
             return
         snapshot = await self._repository.latest_snapshot()
-        if snapshot is not None:
+        # A slower request may arrive with an older snapshot after a newer one was applied: never go back.
+        if snapshot is not None and snapshot.revision > self._values.revision:
             self._values = self._build(snapshot.revision, snapshot.values)
 
     def view(self, base: T) -> T:

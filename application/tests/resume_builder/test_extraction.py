@@ -11,7 +11,7 @@ TEXT = ("Asha Rao\nASHA@Example.com\nBackend developer\n\nDeveloper at Acme Ltd,
 
 def read(answer, text=TEXT, part_size=10_000):
     model = FakeModel(lambda schema, prompt: answer(prompt) if callable(answer) else answer)
-    found, unverified = asyncio.run(Extractor(model, part_size).read(text))
+    found, unverified = asyncio.run(Extractor(model, lambda: part_size).read(text))
     return found, unverified, model
 
 

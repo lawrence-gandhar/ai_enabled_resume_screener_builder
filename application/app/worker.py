@@ -33,7 +33,7 @@ async def _check() -> None:
 
 async def _run(kind: str, item_id: str) -> None:
     async with _installed() as installed:
-        await run_pinned(installed, kind, item_id)  # reads the settings once: a Reload reaches the next job
+        await run_pinned(installed, kind, item_id)  # settings refreshed once, at the start of the job
 
 
 asyncio.run(_check())  # a job kind claimed twice stops start-up, before any job is taken
