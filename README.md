@@ -63,6 +63,7 @@ The model runs only when you press **Analyze selected**, **Analyze all**, **Anal
 1. **Upload** CVs on **People**. Uploading only stores them, listed under **CVs not analyzed**.
 2. **Analyze** them: tick files and press **Analyze selected**, or press **Analyze all**. Each CV is
    analyzed once. CVs with the same email belong to one person, who appears after the analysis.
+   The CVs you chose run as one [batch](#batches-side-by-side-pause-and-retry).
 3. **Add a requirement** on **Requirements**: must-have and nice-to-have lines, optional years of
    experience and a pass score from 1 to 10 (7 unless changed).
 4. **Choose what to rate**, from either side, then press **Rate selected**:
@@ -74,9 +75,32 @@ The model runs only when you press **Analyze selected**, **Analyze all**, **Anal
    **Below pass score**. Expand one to see each criterion with the quote behind it. The best CV is
    marked **Recommended**. **Download** it, **Create CV** for a tailored PDF, or **Remove** it from
    the requirement.
+6. **Compare** candidates: tick 2 to 5 people on the **Matches** page and press **Compare selected**.
+   The page puts them side by side, one row per criterion with the verdict and the quote behind it,
+   then lists what only one of them meets and what none of them meets. It reads the stored ratings
+   and never asks the model. A criterion not checked is shown as **Not checked**, not as failed.
 
 **People** shows each person's skills and the five best requirements they fit, with **+N more** for
 the rest. A person's page shows which requirements each CV fits and every score.
+
+### Batches: side by side, pause and retry
+
+Pressing **Analyze** or **Rate** starts one batch for the CVs you chose. The batch runs on LangGraph:
+each CV is its own worker, and up to **CVs analyzed at the same time** of them (Settings, API
+Management, 1 to 32, default 2) run together. A local Ollama gains little above 2 or 3; a hosted gateway
+may allow more. The number is read when a batch starts.
+
+- A temporary model failure (timeout, unreachable, rate limited) is tried again up to 3 times with
+  growing pauses. A CV that still fails is marked failed with the reason; the others carry on, and
+  the batch ends **Finished with failures**.
+- The batch status above the lists shows done, failed and waiting counts, with **Pause**,
+  **Resume** and **Retry failed**. **Pause** stops at the next step; a call to the model that is
+  already running finishes first. **Resume** also continues a batch cut off by a restart (after an
+  hour the batch is treated as lost). **Retry failed** runs only the CVs that failed.
+- Steps that are already done are not repeated: a CV that was read is not read again.
+- Nothing restarts by itself. Only a click starts the model.
+- The progress of a batch is saved in PostgreSQL by the `migrate` service's `python -m app.checkpoints`
+  step, which runs after the database upgrade.
 
 ### How scores work
 
@@ -98,8 +122,9 @@ the rest. A person's page shows which requirements each CV fits and every score.
 - Text PDFs only; scanned pages do not work. Up to 100 MB and 20 pages per file (both set in **Settings**),
   20 files and 200 MB per upload.
   An identical file is rejected.
-- Background jobs run one at a time, in the order you started them, and cannot be cancelled. A large
-  selection delays anything started after it.
+- The worker runs one batch (or other job) at a time, in the order you started them. Inside a batch,
+  CVs run side by side. A queued batch cannot be cancelled, only paused once it has started. A large
+  batch delays anything started after it, including interview questions.
 - To analyze a CV again, delete it and upload the file.
 - Deleting a requirement also deletes its results and generated CVs. Deleting a person deletes their
   files, profile, results and CVs.
@@ -125,6 +150,8 @@ email addresses, phone numbers and links are removed from the text before it is 
 | Reload settings says nothing was applied | Read the reason shown; fix it in **Settings**. Tick **Reload anyway** only if you know the gateway is just restarting |
 | No text found | The PDF is scanned; upload a text PDF |
 | A job stays **Queued** | Check `docker compose logs worker`. After an hour it can be started again |
+| A batch says **Paused** or stays on one count | Press **Resume**. A batch the worker lost shows **Resume** an hour after it last moved |
+| A batch **Finished with failures** | Read the reason on each failed CV, fix it (for example the gateway), then press **Retry failed** |
 
 ## Interview Management
 
@@ -282,7 +309,7 @@ link address in the browser. Nothing here needs a Docker restart. It has three s
 
 | Section | Values |
 |---|---|
-| API Management | Gateway address, chat API key, embedding API key, chat model, embedding model, timeout (5 to 3600 seconds), context size (2048 to 131072 tokens) |
+| API Management | Gateway address, chat API key, embedding API key, chat model, embedding model, timeout (5 to 3600 seconds), context size (2048 to 131072 tokens), CVs analyzed at the same time (1 to 32) |
 | File Management | Largest upload (1 to 100 MB), most pages in a CV (1 to 200), most pages in interview material (1 to 1000) |
 | Portal Management | Portal address (where test links start), and where the portal listens (shown only) |
 
@@ -337,6 +364,7 @@ changed afterwards in Settings.
 | `LLM_CHAT_KEY`, `LLM_EMBED_KEY` | API keys from the portal, one per service (secret; first-start defaults) |
 | `LLM_CHAT_MODEL`, `LLM_EMBED_MODEL` | Model ids started in the portal and granted to the keys' user (first-start defaults) |
 | `LLM_TIMEOUT`, `LLM_CONTEXT_SIZE` | Seconds to wait for a reply, and the model's context size (used to size prompts) (first-start defaults) |
+| `ANALYSIS_CONCURRENCY` | CVs analyzed or rated at the same time, 1 to 32 (first-start default 2; then in Settings) |
 | `MAX_UPLOAD_MB`, `MAX_PAGES` | Size of one PDF (1 to 100, default 100); pages in a CV (first-start defaults) |
 | `INTERVIEW_MAX_PAGES` | Pages in an interview document (first-start default) |
 
@@ -354,7 +382,7 @@ The copies contain personal data. Keep them out of the repository and delete the
 needed.
 
 Then, with the new code checked out, run `docker compose up -d --build`. The database is upgraded
-automatically; text columns become `TEXT` and keep their data. Upgrading from a version that rated CVs automatically **clears earlier scores**;
+automatically; text columns become `TEXT` and keep their data. The same step creates the tables LangGraph saves batch progress in. Upgrading from a version that rated CVs automatically **clears earlier scores**;
 analyzed CVs and saved answers are kept, so choose the CVs again and press **Rate selected**.
 
 ## Test
@@ -368,7 +396,7 @@ pip install -e shared/ui_kit -e shared/service_kit -e "shared/ai_kit[test]" -e "
 ```
 
 The tests use SQLite and need no AI gateway. An optional live test runs when `TEST_LLM_URL`, `TEST_LLM_CHAT_KEY`, `TEST_LLM_EMBED_KEY`, `TEST_LLM_CHAT_MODEL` and `TEST_LLM_EMBED_MODEL` are set. Browser script tests are skipped without Chrome or
-Chromium. PostgreSQL tests are skipped unless `TEST_PGVECTOR_URL` points to a **throwaway** database,
+Chromium. PostgreSQL tests (including the checkpoint tables) are skipped unless `TEST_PGVECTOR_URL` points to a **throwaway** database,
 because they empty its tables:
 
 ```bash
@@ -386,7 +414,7 @@ docker stop rs-throwaway
 | `application/app/modules/<module>/` | One module each; modules never import each other |
 | `shared/ui_kit/` | Reusable components, one folder each with its template and CSS |
 | `shared/service_kit/` | Settings, logging, audit, login, web setup, data access and paging |
-| `shared/ai_kit/` | Model client, PDF reading, text vectors, file storage and background jobs |
+| `shared/ai_kit/` | Model client, PDF reading, text vectors, file storage, background jobs, and `graph/`: the batch kit (retry, pause, per-item workers, checkpoints, runner) |
 | `docs/` | [Architecture](docs/architecture.md), and each module's design and plans |
 | `system_designs/` | System and data flow diagrams |
 | `.claude/skills/git-workflow/` | Rules for commits, commit messages, branches and merges |

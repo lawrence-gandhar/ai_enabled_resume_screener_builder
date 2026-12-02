@@ -10,7 +10,7 @@ Items marked *(call)* were decided while writing the design and can be changed.
 Revised 2026-12-01: CVs are read once and answers are reused.
 Revision 3, 2026-12-01: nothing is analyzed or rated until the BA or admin clicks. The model never starts on its own.
 The admin also chooses which CVs are rated against which requirements; a CV sent for one kind of role is not matched to another unless chosen.
-Revision 4, 2026-12-02: **approved 2026-12-02, not built.** Parallel, pausable, retrying and resumable analysis with LangGraph on a shared kit, and a Compare page. See "Revision 4" at the end.
+Revision 4, 2026-12-02: **approved and built 2026-12-02** (`plans/2026-12-02-parallel-analysis.md`). Parallel, pausable, retrying and resumable analysis with LangGraph on a shared kit, and a Compare page. See "Revision 4" at the end.
 
 ## Intent
 
@@ -196,7 +196,7 @@ Extraction now carries the whole design, and the module has never run against a 
 
 # Revision 4: parallel, pausable analysis and Compare (approved 2026-12-02)
 
-Items marked *(call)* were decided while writing and can be changed. Nothing here is built. Revised the same day: LangGraph owns state, pause, resume and retry, and the generic parts live in a shared kit.
+Items marked *(call)* were decided while writing and can be changed. Built; the differences are listed at the end. Revised the same day: LangGraph owns state, pause, resume and retry, and the generic parts live in a shared kit.
 
 ## Intent
 Clicking **Analyze** (People) or **Rate** (Requirements) on several CVs should run them side by side, survive a slow or briefly unavailable model server without losing finished work, let the admin pause and resume a batch, and let a BA put several candidates next to each other for one requirement.
@@ -316,3 +316,15 @@ If one does not hold, the design changes (for example, a semaphore inside the wo
 9. Pause stops a batch before its next step; it cannot cancel a model call already running.
 10. Nothing restarts a paused or interrupted batch by itself; only a click on Resume does (revision 3).
 11. The shared kit lives in `ai_kit` because it already holds jobs, errors and the model protocols; the batch status partial lives in `ui_kit`.
+
+## Built differently from this design (revision 4)
+- **One node per CV, not one node per step.** A `Send` worker's later edges deliver the parent's state, so a per-CV chain of nodes would need a subgraph. A CV's worker is one node that runs its steps in order through `ai_kit.graph.pipeline`, each step wrapped with the pause gate and `isolated`. Each step does nothing when its result is already stored, so a restart skips finished steps; the checkpoint is per CV.
+- **Retries are made by `isolated`, not by LangGraph's `RetryPolicy`.** The spike showed an exhausted policy aborts the run and cancels the other workers. `TRANSIENT` still defines the tries and pauses once, and `isolated` follows it (2 s, then 6 s; no jitter).
+- **No `validate` or `close` nodes.** A worker skips a CV that was deleted, and `BatchRunner` closes the batch after the graph returns, which happens only when every worker has returned.
+- **Ingest order** is begin, read the PDF, extract details, embed, resolve the person. Extraction runs before embedding so that a CV that reads nothing leaves no vectors, as before.
+- **Resume** clears the paused flag and queues the batch job (it does not run the graph inside the request). After a restart, with several pauses pending, the runner resumes each pending pause by its own id (a single `resume=True` is refused by LangGraph). Resume also continues a batch left running for over an hour.
+- `start_analyze` returns how many CVs it started and `start_rate` returns pairs and CVs, the shapes of the methods they wrap. `ResumeService.analyze` and `RatingService.choose` take an optional `start` hook; by default they queue the old per-CV `ingest` and `rate` jobs, which stay registered.
+- The Requirements screen shows the newest rating batch, whichever requirement it was for, because a rating batch does not record its requirements.
+- A shared `verdict_badge` component was extracted from `match_row`, and the compare picker is its own `compare_bar` component; quotes open with `<details>`, so `compare_matrix` has no script.
+- `BatchService`, `AnalysisBatch` and its repository live in `resume_builder/batches/`; `BatchRepository` stands alone instead of extending the shared repository, because its `get` and `change` take a batch id only.
+- The analysis concurrency setting is read through `settings.analysis_concurrency` when a batch starts or continues.

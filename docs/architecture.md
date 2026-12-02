@@ -24,6 +24,7 @@ Test takers ─→ portal (participant sign-in, their own tests only)
 - Shared behaviour lives in `shared/service_kit`; shared screens and components in `shared/ui_kit`.
 - The Settings module owns the gateway address, API keys, models, limits and portal link address, in a draft and numbered snapshots. It is built first and gives the other modules a read-only `LiveSettings` (in `application/app/module.py`). The web app reads the latest snapshot revision on each request and the worker once per job, so a Reload reaches both without a restart; with no snapshot, the `.env` values apply. API keys are sealed with the cipher, which now lives in `shared/service_kit` (`service_kit.crypto`) and is shared with Data Management. The portal reads no settings.
 - Model client, PDF reading, text vectors, file storage and background jobs live in `shared/ai_kit`, which never imports the application.
+- `shared/ai_kit/ai_kit/graph/` is the batch kit: failure codes, the retry policy, per-item outcomes, a failure-proof step wrapper, fan-out, the pause gate, the Postgres checkpointer and `BatchRunner`. It knows nothing about resumes; a module supplies its graph and its steps. Resume Builder uses it to analyze and rate CVs in parallel.
 
 ## Trade-off
 
