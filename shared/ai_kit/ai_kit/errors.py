@@ -11,6 +11,7 @@ MESSAGES = {
     "no_text": "No text found. Scanned pages are not supported.",
     "unreadable_pdf": "The PDF is damaged or password protected.",
     "queue_unavailable": "The job queue is unavailable. Try again.",
+    "model_keys_unreadable": "The stored API keys cannot be read. Enter them again in Settings.",
     "model_not_configured": "The AI gateway is not set up. Add LLM_URL and both keys to .env and restart.",
     "model_unreachable": "The AI gateway cannot be reached. Check the address and that it is running.",
     "model_missing": "The gateway does not offer the configured model. Start it in the portal and grant it to this user.",

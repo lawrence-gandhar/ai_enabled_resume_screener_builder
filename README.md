@@ -109,6 +109,7 @@ email addresses, phone numbers and links are removed from the text before it is 
 
 | Message or symptom | What to do |
 |---|---|
+| The stored API keys cannot be read | Enter the keys again in Settings (the secret key they were stored with has changed) |
 | The AI gateway is not set up | Set `LLM_URL` and both keys in `.env`, then `docker compose up -d` |
 | The AI gateway cannot be reached | Check the address and that this computer's Docker can reach it |
 | The gateway does not offer the configured model | Start the model in the portal, grant it to the user, and check `LLM_CHAT_MODEL` / `LLM_EMBED_MODEL` |
