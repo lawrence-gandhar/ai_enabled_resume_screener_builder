@@ -1,0 +1,36 @@
+"""A step wrapper that keeps one item's failure from reaching the others."""
+
+import asyncio
+from collections.abc import Awaitable, Callable
+
+from ai_kit.graph.failures import failure_code
+from ai_kit.graph.retry import TRANSIENT
+from langgraph.types import RetryPolicy
+
+Step = Callable[[dict], Awaitable[dict]]
+
+
+def isolated(step: Step, *, item_key: str, policy: RetryPolicy = TRANSIENT,
+             sleep: Callable[[float], Awaitable[None]] = asyncio.sleep) -> Step:
+    """Run `step`; try again as `policy` says after a temporary failure; turn a final failure into a failed outcome.
+
+    LangGraph's own retry cannot be used here: when its tries run out the whole run stops and the other
+    items' work is lost. The wrapper marks the state `failed`, so later steps for the item do nothing."""
+
+    async def run(state: dict) -> dict:
+        if state.get("failed"):
+            return {}
+        pause = policy.initial_interval
+        for attempt in range(1, policy.max_attempts + 1):
+            try:
+                return await step(state)
+            except Exception as error:
+                if attempt < policy.max_attempts and policy.retry_on(error):
+                    await sleep(pause)
+                    pause = min(pause * policy.backoff_factor, policy.max_interval)
+                    continue
+                code = failure_code(error, "step")
+                return {"outcomes": [{"item_id": state[item_key], "status": "failed", "code": code}], "failed": True}
+        raise AssertionError("policy allows no attempt")  # max_attempts is at least 1
+
+    return run
