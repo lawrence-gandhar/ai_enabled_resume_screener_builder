@@ -92,7 +92,8 @@ may allow more. The number is read when a batch starts.
 
 - A temporary model failure (timeout, unreachable, rate limited) is tried again up to 3 times with
   growing pauses. A CV that still fails is marked failed with the reason; the others carry on, and
-  the batch ends **Finished with failures**.
+  the batch ends **Finished with failures**. A CV whose rating the model left incomplete (criteria
+  missing from its reply) also counts as failed, so **Retry failed** can run it again.
 - The batch status above the lists shows done, failed and waiting counts, with **Pause**,
   **Resume** and **Retry failed**. The counts move as each CV finishes. **Pause** shows
   *Pausing after the current steps* while a call to the model that is already running finishes;

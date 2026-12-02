@@ -311,6 +311,25 @@ def test_a_criterion_the_model_skips_is_not_saved(run, world, brain):
     assert after == [("ready", "")] and found[None] == 10
 
 
+def test_a_batch_step_fails_when_the_model_leaves_criteria_out(run, world, brain):
+    from ai_kit.llm.base import ModelError
+
+    brain.omit = {"Leads people"}
+
+    async def scenario(s):
+        resume = await upload(s, world, brain, "alpha", "Built payment APIs", "Led a team")
+        requirement = await require(s, "Builds APIs\nLeads people")
+        await choose(s, world, requirement, resume, run_jobs=False)
+        try:
+            await s.rate.rate(resume.id)
+        except ModelError as error:
+            return error.code, await states(s)
+        return "", await states(s)
+
+    code, found = run(scenario)
+    assert code == "model_bad_reply" and found == [("failed", "model_bad_reply")]
+
+
 @pytest.mark.parametrize("target", ["cv", "person", "requirement"])
 def test_nothing_is_written_back_for_something_deleted_during_a_job(run, world, brain, target):
     async def scenario(s):
