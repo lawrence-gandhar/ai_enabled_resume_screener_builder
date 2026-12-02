@@ -11,6 +11,7 @@ GOOD = {
     "embed_model": "embed",
     "timeout": "60",
     "context_size": "8192",
+    "analysis_concurrency": "2",
     "max_upload_mb": "10",
     "max_pages": "20",
     "interview_max_pages": "300",
@@ -106,3 +107,9 @@ def test_url_length_is_capped(name):
     with pytest.raises(Rejected) as err:
         validate({**GOOD, name: prefix + "x" * (2049 - len(prefix))})
     assert list(err.value.errors) == [name]
+
+
+def test_cvs_analyzed_at_the_same_time_is_an_api_setting_from_1_to_32():
+    [field] = [f for f in FIELDS if f.name == "analysis_concurrency"]
+    assert (field.label, field.section, field.kind, field.low, field.high) == (
+        "CVs analyzed at the same time", "api", "int", 1, 32)

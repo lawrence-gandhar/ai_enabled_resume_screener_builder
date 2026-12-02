@@ -32,6 +32,7 @@ class AppSettings(Protocol):
     llm_embed_model: str
     llm_timeout: int
     llm_context_size: int
+    analysis_concurrency: int
     max_upload_mb: int
     max_pages: int
     interview_max_pages: int
@@ -46,7 +47,8 @@ def env_defaults(settings: AppSettings) -> dict[str, str]:
         "gateway_url": settings.llm_url, "chat_key": settings.llm_chat_key.get_secret_value(),
         "embed_key": settings.llm_embed_key.get_secret_value(), "chat_model": settings.llm_chat_model,
         "embed_model": settings.llm_embed_model, "timeout": str(settings.llm_timeout),
-        "context_size": str(settings.llm_context_size), "max_upload_mb": str(settings.max_upload_mb),
+        "context_size": str(settings.llm_context_size),
+        "analysis_concurrency": str(settings.analysis_concurrency), "max_upload_mb": str(settings.max_upload_mb),
         "max_pages": str(settings.max_pages), "interview_max_pages": str(settings.interview_max_pages),
         "portal_url": settings.portal_url,
     }

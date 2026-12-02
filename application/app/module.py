@@ -44,6 +44,7 @@ class LiveValues:
     revision: int
     gateway: GatewayConfig
     context_size: int
+    analysis_concurrency: int
     max_upload_mb: int
     max_pages: int
     interview_max_pages: int
