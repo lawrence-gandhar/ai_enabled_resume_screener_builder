@@ -16,7 +16,7 @@ from app.modules.data_management.connections.presenter import attention_table
 from app.modules.data_management.connections.repository import SqlConnectionRepository
 from app.modules.data_management.connections.service import ConnectionService
 from app.modules.data_management.connections.target import Resolver, TargetGuard, system_resolver
-from app.modules.data_management.security.crypto import AesGcmCipher
+from service_kit.crypto import AesGcmCipher
 from app.modules.data_management.settings import DataManagementSettings
 
 

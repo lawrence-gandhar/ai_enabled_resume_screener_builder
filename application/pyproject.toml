@@ -9,7 +9,6 @@ requires-python = ">=3.12"
 dependencies = [
   "ai-kit",
   "service-kit",
-  "cryptography>=43",
   "pgvector>=0.3,<1",
   "weasyprint>=62",
 ]

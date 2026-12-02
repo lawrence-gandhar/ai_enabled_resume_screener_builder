@@ -15,7 +15,7 @@ from app.modules.data_management.connections.models import DatabaseConnection
 from app.modules.data_management.connections.repository import ConnectionRepository
 from app.modules.data_management.connections.results import TestOutcome, failure, success
 from app.modules.data_management.connections.target import TargetGuard
-from app.modules.data_management.security.crypto import DecryptionError, Sealed, SecretCipher
+from service_kit.crypto import DecryptionError, Sealed, SecretCipher
 
 __all__ = ["ConnectionService", "ConnectionView", "InvalidConnection"]
 
