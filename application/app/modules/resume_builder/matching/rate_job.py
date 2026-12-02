@@ -1,11 +1,9 @@
 """Asks the model what the requirements chosen for one CV still need to know."""
 
-import logging
 from collections.abc import Callable
 
 from ai_kit.chunking import split
-from ai_kit.errors import Rejected
-from ai_kit.llm.base import ModelError
+from ai_kit.graph.failures import failure_code
 
 from app.modules.resume_builder.matching.cv_text import render
 from app.modules.resume_builder.matching.database import best
@@ -21,7 +19,6 @@ from app.modules.resume_builder.repository import Repository
 
 PART_OVERLAP = 200
 PENDING = ("queued", "processing")
-logger = logging.getLogger(__name__)
 
 
 class RateJob:
@@ -36,11 +33,8 @@ class RateJob:
             return
         try:
             await self._work(resume)
-        except (Rejected, ModelError) as error:
-            await self._fail(resume, error.code)
         except Exception as error:
-            logger.error("Job failed", extra={"context": {"kind": "rate", "type": type(error).__name__}})
-            await self._fail(resume, "internal_error")
+            await self._fail(resume, failure_code(error, "rate"))
 
     async def _pending(self, resume_id: str) -> list[tuple[RatingState, Requirement]]:
         found = []

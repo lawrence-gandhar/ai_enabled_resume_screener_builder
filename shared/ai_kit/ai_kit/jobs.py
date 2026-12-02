@@ -5,8 +5,7 @@ import logging
 from datetime import UTC, datetime, timedelta
 from typing import Protocol
 
-from ai_kit.errors import Rejected
-from ai_kit.llm.base import ModelError
+from ai_kit.graph.failures import failure_code
 
 TASK_NAME = "jobs.run"
 ACTIVE = ("queued", "processing")
@@ -47,8 +46,5 @@ async def guarded(repository, model, row_id: str, kind: str, work) -> None:
         return
     try:
         await work()
-    except (Rejected, ModelError) as error:
-        await repository.change(model, row_id, status="failed", error_code=error.code)
     except Exception as error:
-        logger.error("Job failed", extra={"context": {"kind": kind, "type": type(error).__name__}})
-        await repository.change(model, row_id, status="failed", error_code="internal_error")
+        await repository.change(model, row_id, status="failed", error_code=failure_code(error, kind))
