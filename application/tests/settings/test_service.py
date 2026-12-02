@@ -351,3 +351,20 @@ def test_short_key_is_never_shown_whole(run):
 
     draft = run(scenario)
     assert draft.values["chat_key"] == "•••• " and draft.values["embed_key"] == "•••• bcde"
+
+
+def test_draft_says_when_stored_keys_cannot_be_read(run):
+    async def scenario(world):
+        readable = await world.service().draft()
+        other = world.service(cipher=AesGcmCipher({"k": b"j" * 32}, "k"))
+        return readable, await other.draft()
+
+    readable, unreadable = run(scenario)
+    assert readable.keys_unreadable is False
+    assert unreadable.keys_unreadable is True
+
+
+def test_keys_are_sealed_with_their_setting_context():
+    from app.modules.settings.service import setting_context
+
+    assert setting_context("chat_key") == "setting:chat_key"

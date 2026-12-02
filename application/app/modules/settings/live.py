@@ -1,11 +1,15 @@
 """The settings in force while the application runs: the latest snapshot, or .env until one exists."""
 
+from typing import TypeVar
+
 from ai_kit.llm.live import GatewayConfig
 from service_kit.crypto import DecryptionError, Sealed, SecretCipher
 
-from app.module import LiveValues, T
+from app.module import LiveValues
 from app.modules.settings.repository import SettingsRepository
-from app.modules.settings.service import _context
+from app.modules.settings.service import setting_context
+
+T = TypeVar("T")
 
 
 class LiveView:
@@ -15,6 +19,8 @@ class LiveView:
         self._live, self._base = live, base
 
     def __getattr__(self, name: str):
+        if name.startswith("_"):  # not set up yet, as during copy or pickle: never look it up live
+            raise AttributeError(name)
         values = self._live.current()
         mapping = {"max_upload_mb": values.max_upload_mb, "max_pages": values.max_pages,
                    "interview_max_pages": values.interview_max_pages, "portal_url": values.portal_url,
@@ -59,4 +65,4 @@ class SnapshotLive:
             return entry["value"]
         if not entry["token"]:
             return ""
-        return self._cipher.decrypt(Sealed(entry["token"], entry["key_id"]), context=_context(name))
+        return self._cipher.decrypt(Sealed(entry["token"], entry["key_id"]), context=setting_context(name))

@@ -1,6 +1,8 @@
 """Settings read live: cached values, reloaded only when the latest revision changes."""
 
 import asyncio
+
+import pytest
 from types import SimpleNamespace
 
 from service_kit.crypto import AesGcmCipher
@@ -132,3 +134,13 @@ def test_view_text_limit_follows_context_size(settings_values):
 
     before, after = scenario_runner(settings_values, scenario)
     assert (before, after) == (16384, 8192)
+
+
+def test_view_never_looks_up_private_names():
+    from app.modules.settings.live import LiveView
+
+    half_built = LiveView.__new__(LiveView)  # as copy and pickle make it, before __init__
+    with pytest.raises(AttributeError):
+        getattr(half_built, "_live")
+    with pytest.raises(AttributeError):
+        getattr(half_built, "_anything")

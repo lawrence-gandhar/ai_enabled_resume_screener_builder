@@ -29,6 +29,7 @@ class Draft:
 
     values: dict[str, str]
     from_env: frozenset[str]
+    keys_unreadable: bool = False  # a stored key cannot be decrypted; the admin enters it again
 
 
 @dataclass(frozen=True)
@@ -38,7 +39,8 @@ class Status:
     embed_model_changed: bool  # applying the draft changes the embedding model
 
 
-def _context(name: str) -> str:
+def setting_context(name: str) -> str:
+    """What a key is sealed with, so a token cannot be moved to another setting."""
     return f"setting:{name}"
 
 
@@ -81,7 +83,7 @@ class SettingsService:
             if field.name in KEY_FIELDS:
                 if not new:
                     continue  # an empty key box keeps the stored key
-                sealed = self._cipher.encrypt(new, context=_context(field.name))
+                sealed = self._cipher.encrypt(new, context=setting_context(field.name))
                 update = {"sealed_token": sealed.token, "key_id": sealed.key_id}
             elif new != row.value:
                 update = {"value": new}
@@ -145,7 +147,7 @@ class SettingsService:
 
     def _seed(self, name: str, value: str) -> SettingDraft:
         if name in KEY_FIELDS:
-            sealed = self._cipher.encrypt(value, context=_context(name)) if value else Sealed("", "")
+            sealed = self._cipher.encrypt(value, context=setting_context(name)) if value else Sealed("", "")
             return SettingDraft(id=name, value="", sealed_token=sealed.token, key_id=sealed.key_id,
                                 from_env=True, updated_by="")
         return SettingDraft(id=name, value=value, sealed_token="", key_id="", from_env=True, updated_by="")
@@ -154,21 +156,21 @@ class SettingsService:
         """The plain key; empty when none is stored. Raises DecryptionError when it cannot be opened."""
         if not row.sealed_token:
             return ""
-        return self._cipher.decrypt(Sealed(row.sealed_token, row.key_id), context=_context(row.id))
+        return self._cipher.decrypt(Sealed(row.sealed_token, row.key_id), context=setting_context(row.id))
 
     def _view(self, rows: dict[str, SettingDraft]) -> Draft:
-        values = {}
+        values, unreadable = {}, False
         for field in FIELDS:
             row = rows[field.name]
             if field.name in KEY_FIELDS:
                 try:
                     key = self._key(row)
                 except DecryptionError:
-                    key = ""  # never fall back to .env; the admin enters the key again
+                    key, unreadable = "", True  # never fall back to .env; the admin enters the key again
                 values[field.name] = _mask(key)
             else:
                 values[field.name] = row.value
-        return Draft(values, frozenset(name for name, row in rows.items() if row.from_env))
+        return Draft(values, frozenset(name for name, row in rows.items() if row.from_env), unreadable)
 
     def _config(self, rows: dict[str, SettingDraft]) -> GatewayConfig:
         try:
