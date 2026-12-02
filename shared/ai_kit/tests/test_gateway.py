@@ -7,7 +7,7 @@ import pytest
 from pydantic import BaseModel
 
 from ai_kit.llm.base import ModelError
-from ai_kit.llm.gateway import GatewayClient
+from ai_kit.llm.gateway import GatewayClient, _require_everything
 
 
 class Answer(BaseModel):
@@ -150,3 +150,64 @@ def test_every_field_is_required_of_the_model():
     schema = seen["response_format"]["json_schema"]["schema"]
     assert schema["required"] == ["word", "items"] and schema["$defs"]["Answer"]["required"] == ["word"]
     assert "default" not in json.dumps(schema)
+
+
+@pytest.mark.parametrize(("status", "code"), [(502, "model_unavailable"), (503, "model_unavailable"),
+                                               (504, "model_unavailable"), (500, "model_error")])
+def test_a_gateway_down_for_a_moment_is_a_temporary_failure_but_a_plain_error_is_not(status, code):
+    with pytest.raises(ModelError) as error:
+        asyncio.run(client(lambda request: httpx.Response(status, json={"error": "x"})).generate("s", "u", Answer))
+    assert error.value.code == code
+
+
+@pytest.mark.parametrize("content", ['```json\n{"word": "hi"}\n```', 'Here you go: {"word": "hi"} Done.',
+                                     '  \n{"word": "hi"}\n'])
+def test_fenced_or_wrapped_json_is_accepted(content):
+    def handler(request):
+        return httpx.Response(200, json={"choices": [{"message": {"content": content}}]})
+
+    assert asyncio.run(client(handler).generate("s", "u", Answer)).word == "hi"
+
+
+def replying(*contents):
+    sent = []
+
+    def handler(request):
+        sent.append(json.loads(request.content))
+        return httpx.Response(200, json={"choices": [{"message": {"content": contents[min(len(sent), len(contents)) - 1]}}]})
+
+    return handler, sent
+
+
+def test_a_reply_that_does_not_fit_is_asked_again_once_with_the_problems_and_the_shape():
+    handler, sent = replying('{"word": ["SECRET-VALUE"]}', '{"word": "hi"}')
+    assert asyncio.run(client(handler).generate("sys", "user", Answer)).word == "hi"
+    assert len(sent) == 2 and sent[1]["messages"][:2] == sent[0]["messages"]
+    correction = sent[1]["messages"][-1]
+    assert correction["role"] == "user" and "word" in correction["content"] and "string_type" in correction["content"]
+    assert json.dumps(_require_everything(Answer.model_json_schema()), separators=(",", ":")) in correction["content"]
+    assert "SECRET-VALUE" not in json.dumps(sent[1])  # what the model wrote is never sent back
+
+
+def test_text_that_is_not_json_is_asked_again_too():
+    handler, sent = replying("Sure! The word is hi.", '{"word": "hi"}')
+    assert asyncio.run(client(handler).generate("s", "u", Answer)).word == "hi" and len(sent) == 2
+
+
+def test_two_unusable_replies_fail_after_exactly_two_requests():
+    handler, sent = replying("nope", "still nope")
+    with pytest.raises(ModelError) as error:
+        asyncio.run(client(handler).generate("s", "u", Answer))
+    assert error.value.code == "model_bad_reply" and len(sent) == 2
+
+
+def test_other_failures_are_not_asked_again():
+    sent = []
+
+    def handler(request):
+        sent.append(1)
+        return httpx.Response(401, json={})
+
+    with pytest.raises(ModelError) as error:
+        asyncio.run(client(handler).generate("s", "u", Answer))
+    assert error.value.code == "model_unauthorized" and len(sent) == 1

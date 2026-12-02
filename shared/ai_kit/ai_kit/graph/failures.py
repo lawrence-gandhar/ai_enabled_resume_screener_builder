@@ -5,7 +5,7 @@ import logging
 from ai_kit.errors import Rejected
 from ai_kit.llm.base import ModelError
 
-TRANSIENT_CODES = frozenset({"model_timeout", "model_unreachable", "model_rate_limited"})
+TRANSIENT_CODES = frozenset({"model_timeout", "model_unreachable", "model_rate_limited", "model_unavailable"})
 logger = logging.getLogger(__name__)
 
 

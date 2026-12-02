@@ -18,6 +18,7 @@ MESSAGES = {
     "model_unauthorized": "The gateway refused the API key. Check the key and that its user has the model.",
     "model_rate_limited": "The gateway's rate limit or quota is used up. Try again later.",
     "model_timeout": "The AI gateway took too long to answer.",
+    "model_unavailable": "The AI gateway is not answering right now (it returned 502, 503 or 504).",
     "model_error": "The AI gateway reported an error.",
     "model_bad_reply": "The model's reply could not be understood. Try again.",
     "embedding_size": "The embedding model returns vectors of the wrong size.",

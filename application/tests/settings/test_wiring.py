@@ -135,7 +135,7 @@ def test_gateway_client_follows_a_reload(run, gateway):
 
     document = run(scenario)
     assert gateway == ["old-gateway", "old-gateway", "new-gateway", "new-gateway"]
-    assert (document.status, document.error_code) == ("failed", "model_error")  # the job met the refusal: no fake
+    assert (document.status, document.error_code) == ("failed", "model_unavailable")  # the job met the refusal (a 503): no fake
 
 
 def installed_job(installed: list[Module], kind: str):

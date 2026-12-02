@@ -18,8 +18,8 @@ def test_failure_code_hides_other_errors(caplog):
     assert caplog.records[0].context == {"kind": "step", "type": "ValueError"}
 
 
-def test_is_transient_only_for_the_three_codes():
-    assert TRANSIENT_CODES == {"model_timeout", "model_unreachable", "model_rate_limited"}
+def test_is_transient_only_for_the_four_codes():
+    assert TRANSIENT_CODES == {"model_timeout", "model_unreachable", "model_rate_limited", "model_unavailable"}
     assert all(is_transient(ModelError(code)) for code in TRANSIENT_CODES)
     assert not is_transient(ModelError("model_unauthorized"))
     assert not is_transient(Rejected("model_timeout"))

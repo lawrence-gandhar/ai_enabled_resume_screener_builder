@@ -148,6 +148,8 @@ email addresses, phone numbers and links are removed from the text before it is 
 | The gateway refused the API key | Check the key belongs to the right service (chat vs embeddings) and its user has the model |
 | The gateway's rate limit or quota is used up | Wait, or ask for a higher quota |
 | The AI gateway took too long to answer | Raise the timeout (seconds) in **Settings**, Save, then Reload settings |
+| The AI gateway is not answering right now | The gateway returned 502, 503 or 504. It is tried again up to 3 times, then the CV fails; use **Retry failed** later. A reply that takes longer than the gateway's own limit (often 5 minutes) also ends this way: use a faster model |
+| The model's reply could not be understood | The model did not answer in the requested JSON shape. The application strips code fences, then asks once more with what was wrong and the exact shape. If it still fails, the model is the problem: small "thinking" models such as `qwen3:4b` often ignore the shape and spend minutes per CV. Choose an instruct model that follows structured output, in **Settings** |
 | Settings are saved but nothing changed | Saving applies nothing. Press **Reload settings** |
 | Reload settings says nothing was applied | Read the reason shown; fix it in **Settings**. Tick **Reload anyway** only if you know the gateway is just restarting |
 | No text found | The PDF is scanned; upload a text PDF |

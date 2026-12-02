@@ -4,12 +4,14 @@ import httpx
 from pydantic import ValidationError
 
 from ai_kit.llm.base import EMBEDDING_SIZE, ModelError, Reply
+from ai_kit.llm.replies import correction, parse
 from ai_kit.settings import AISettings
 
 logger = logging.getLogger(__name__)
 BATCH = 16
 _FAILURES = {401: "model_unauthorized", 403: "model_unauthorized", 404: "model_missing",
-             429: "model_rate_limited"}
+             429: "model_rate_limited", 502: "model_unavailable", 503: "model_unavailable",
+             504: "model_unavailable"}
 
 
 def _require_everything(node):
@@ -57,16 +59,28 @@ class GatewayClient:
             raise ModelError("model_bad_reply") from None
 
     async def generate(self, system: str, user: str, schema: type[Reply]) -> Reply:
-        data = await self._call("POST", "/v1/chat/completions", self._chat_key, {
-            "model": self._chat, "temperature": 0,
-            "response_format": {"type": "json_schema", "json_schema": {
-                "name": schema.__name__, "strict": True, "schema": _require_everything(schema.model_json_schema())}},
-            "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
-        })
-        try:
-            return schema.model_validate_json(data["choices"][0]["message"]["content"])
-        except (KeyError, IndexError, TypeError, ValidationError):
-            raise ModelError("model_bad_reply") from None
+        """Ask for `schema`. A reply that cannot be used is asked for once more, told what was wrong and given
+        the exact shape, because some gateways do not enforce `response_format`. Its own words are not sent back."""
+        strict = _require_everything(schema.model_json_schema())
+        messages = [{"role": "system", "content": system}, {"role": "user", "content": user}]
+        for attempt in (1, 2):
+            data = await self._call("POST", "/v1/chat/completions", self._chat_key, {
+                "model": self._chat, "temperature": 0,
+                "response_format": {"type": "json_schema", "json_schema": {
+                    "name": schema.__name__, "strict": True, "schema": strict}},
+                "messages": messages,
+            })
+            try:
+                content = data["choices"][0]["message"]["content"]
+            except (KeyError, IndexError, TypeError):
+                content = ""
+            try:
+                return parse(schema, content)
+            except ValidationError as error:
+                if attempt == 2:
+                    raise ModelError("model_bad_reply") from None
+                messages = [*messages, {"role": "user", "content": correction(error, strict)}]
+        raise ModelError("model_bad_reply")  # unreachable: the loop returns or raises
 
     async def _embed(self, texts: list[str], task: str) -> list[list[float]]:
         # nomic models expect the purpose of each text as a prefix.
