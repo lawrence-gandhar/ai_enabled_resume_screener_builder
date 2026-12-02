@@ -4,6 +4,7 @@ import asyncio
 from collections.abc import Awaitable, Callable
 
 from ai_kit.graph.failures import failure_code
+from ai_kit.graph.outcome import Skip
 from ai_kit.graph.retry import TRANSIENT
 from langgraph.types import RetryPolicy
 
@@ -24,6 +25,8 @@ def isolated(step: Step, *, item_key: str, policy: RetryPolicy = TRANSIENT,
         for attempt in range(1, policy.max_attempts + 1):
             try:
                 return await step(state)
+            except Skip:
+                raise  # the item is gone: not a failure
             except Exception as error:
                 if attempt < policy.max_attempts and policy.retry_on(error):
                     await sleep(pause)

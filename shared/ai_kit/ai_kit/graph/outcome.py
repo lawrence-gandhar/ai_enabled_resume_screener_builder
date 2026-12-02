@@ -15,3 +15,7 @@ def collect(left: list[Outcome], right: list[Outcome]) -> list[Outcome]:
     for outcome in right:
         merged[outcome["item_id"]] = outcome
     return list(merged.values())
+
+
+class Skip(Exception):
+    """Raised by a step when its item no longer exists: the item is skipped, not failed."""

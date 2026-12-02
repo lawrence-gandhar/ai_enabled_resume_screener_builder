@@ -79,3 +79,11 @@ def test_isolated_skips_a_step_after_an_earlier_failure():
     step = Calls()
     assert run(wrapped(step)({"resume_id": "r1", "failed": True})) == {}
     assert step.count == 0
+
+
+def test_isolated_lets_a_skip_through():
+    import pytest as _pytest
+    from ai_kit.graph.outcome import Skip
+
+    with _pytest.raises(Skip):
+        run(wrapped(Calls(Skip()))({"resume_id": "r1"}))
