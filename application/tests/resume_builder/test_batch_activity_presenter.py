@@ -48,3 +48,9 @@ def test_progress_counts_the_cvs_not_listed():
                           done=0, failed=0, updated_at=datetime.now(UTC))
     progress = batch_progress(batch, "/x", [(item("running", "rate"), "Ann")] * 3)
     assert progress.more == 7 and progress.activity is not None
+
+
+def test_a_running_cv_shows_its_detail():
+    entry = item("running", "rate", started=datetime.now(UTC))
+    entry.detail = "judging part 2 of 3"
+    assert only_row(entry)["doing"] == "Rating against the requirement · judging part 2 of 3"

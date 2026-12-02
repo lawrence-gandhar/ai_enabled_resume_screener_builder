@@ -229,3 +229,7 @@ application/app/vendor/*
 !application/app/vendor/.gitkeep
 .code-review-graph/
 backups/
+
+# draw.io editor backups
+.$*.bkp
+.$*.dtmp

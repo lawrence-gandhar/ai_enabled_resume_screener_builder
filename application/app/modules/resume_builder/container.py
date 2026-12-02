@@ -96,12 +96,13 @@ def build_services(
     requirements = RequirementService(repository, audit, ratings.refresh_requirement)
     ingest = IngestJob(repository, files, embedder, Extractor(model, lambda: settings.text_limit), vectors, settings,
                        PersonResolver(people), profiles)
-    rate = RateJob(repository, store, ratings, judge, lambda: settings.text_limit)
     batch_repository = BatchRepository(sessions)
 
     async def is_paused(batch_id: str) -> bool:
         batch = await batch_repository.get(batch_id)
         return bool(batch and batch.paused)
+
+    rate = RateJob(repository, store, ratings, judge, lambda: settings.text_limit, is_paused, batch_repository.detail)
 
     async def on_outcome(state: dict, outcome: dict) -> None:
         await batch_repository.finish_item(state["batch_id"], state["resume_id"], outcome["status"], outcome["code"])

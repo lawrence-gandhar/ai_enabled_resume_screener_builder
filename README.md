@@ -94,6 +94,8 @@ may allow more. The number is read when a batch starts.
   growing pauses. A CV that still fails is marked failed with the reason; the others carry on, and
   the batch ends **Finished with failures**. A CV whose rating the model left incomplete (criteria
   missing from its reply) also counts as failed, so **Retry failed** can run it again.
+  Criteria are asked 8 at a time with a schema that requires exactly 8 answers, so a small model cannot
+  return an empty list; any left unanswered are asked again once before the CV is marked failed.
 - The batch status above the lists shows done, failed and waiting counts, with **Pause**,
   **Resume** and **Retry failed**. The counts move as each CV finishes. **Pause** shows
   *Pausing after the current steps* while a call to the model that is already running finishes;
@@ -106,6 +108,9 @@ may allow more. The number is read when a batch starts.
   *Retrying, attempt 2 of 3* after a temporary failure. A paused CV shows where it stopped, a failed one
   its reason, and one that has not moved for an hour shows **Stalled**. It lists up to 8 CVs (those at work
   first) and counts the rest.
+- Rating a CV is itself a small graph of steps (plan, judge, save, score). A long CV is judged part by part, side
+  by side, and the best answer per criterion is kept. The list shows the sub-step (*judging part 2 of 3*), and
+  **Pause** can stop between the steps, not only between CVs. Nothing already saved is asked again after a resume.
 - Steps that are already done are not repeated: a CV that was read is not read again.
 - Nothing restarts by itself. Only a click starts the model.
 - The progress of a batch is saved in PostgreSQL by the `migrate` service's `python -m app.checkpoints`

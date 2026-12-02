@@ -217,9 +217,6 @@ def test_request_size_cap_is_the_ceiling_not_the_chosen_limit(settings_values):
     assert MAX_UPLOAD_MB == 100
 
 
-CRITERIA = [{"text": "Python", "kind": "must"}]
-
-
 def answers(schema: str, prompt: str) -> dict:
     return {}  # an empty reading and no verdicts: only the number of parts sent matters here
 
@@ -233,6 +230,10 @@ def test_a_reloaded_context_size_reaches_cv_reading_and_rating(run):
         await read
         return len(model.prompts) - before
 
+    async def parts_of(rate, text) -> int:
+        """The parts rating would judge this text in: the subgraph's `judge` workers, one for each."""
+        return len(rate._graph._pieces(text))
+
     async def scenario(build):
         for item_id in ("first", "second"):
             installed = build()  # the worker builds the modules afresh for each job
@@ -241,12 +242,12 @@ def test_a_reloaded_context_size_reaches_cv_reading_and_rating(run):
             async def probe(job: str) -> None:
                 # The parts CV reading (ingest) and rating would send for this text.
                 reading = [sent(services.ingest._extractor.read(text)),
-                           sent(services.rate._assess(CRITERIA, text))]
+                           parts_of(services.rate, text)]
                 parts.append((job, [await count for count in reading]))
                 if job == "first":
                     await publish(installed, context_size="4096")  # a Reload in the middle
                     reading = [sent(services.ingest._extractor.read(text)),
-                               sent(services.rate._assess(CRITERIA, text))]
+                               parts_of(services.rate, text)]
                     parts.append((job, [await count for count in reading]))
 
             await run_pinned([*installed, probe_module({"probe": probe})], "probe", item_id)

@@ -87,3 +87,13 @@ def test_isolated_lets_a_skip_through():
 
     with _pytest.raises(Skip):
         run(wrapped(Calls(Skip()))({"resume_id": "r1"}))
+
+
+def test_a_graph_interrupt_is_not_a_failure():
+    import pytest
+    from langgraph.errors import GraphInterrupt
+
+    step = Calls(GraphInterrupt())
+    with pytest.raises(GraphInterrupt):
+        run(wrapped(step)({"resume_id": "r1"}))
+    assert step.count == 1
