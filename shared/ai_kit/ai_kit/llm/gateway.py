@@ -93,15 +93,18 @@ class GatewayClient:
         return await self._embed(texts, "search_query")
 
     async def check(self) -> None:
-        """Each key must see its own model: started in the portal and granted to the user."""
-        for key, wanted in ((self._chat_key, self._chat), (self._embed_key, self.model)):
-            data = await self._call("GET", "/v1/models", key, timeout=5)
-            try:
-                names = {item.get("id") for item in data["data"]}
-            except (KeyError, TypeError, AttributeError):
-                raise ModelError("model_bad_reply") from None
-            if wanted not in names:
-                raise ModelError("model_missing")
+        """Both models must answer: started in the portal and granted to the key's user.
+
+        The gateway lists only chat models under /v1/models, so the embedding model is tried with
+        one short text instead."""
+        data = await self._call("GET", "/v1/models", self._chat_key, timeout=5)
+        try:
+            names = {item.get("id") for item in data["data"]}
+        except (KeyError, TypeError, AttributeError):
+            raise ModelError("model_bad_reply") from None
+        if self._chat not in names:
+            raise ModelError("model_missing")
+        await self._embed(["check"], "search_query")
 
 
 def gateway_client(settings: AISettings) -> GatewayClient:

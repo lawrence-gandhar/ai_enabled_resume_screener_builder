@@ -1,6 +1,7 @@
 """Asks the model what the requirements chosen for one CV still need to know."""
 
 import logging
+from collections.abc import Callable
 
 from ai_kit.chunking import split
 from ai_kit.errors import Rejected
@@ -25,7 +26,7 @@ logger = logging.getLogger(__name__)
 
 class RateJob:
     def __init__(self, repository: Repository, store: RatingRepository, ratings: RatingService,
-                 judge: Judge, text_limit: int) -> None:
+                 judge: Judge, text_limit: Callable[[], int]) -> None:
         self._repository, self._store, self._ratings = repository, store, ratings
         self._judge, self._text_limit = judge, text_limit
 
@@ -91,6 +92,7 @@ class RateJob:
 
     async def _assess(self, criteria: list[dict], text: str) -> list[Verdict]:
         """A long reading is judged in parts, keeping the best answer to each criterion."""
-        parts = [text] if len(text) <= self._text_limit else split(text, self._text_limit, PART_OVERLAP)
+        limit = self._text_limit()  # asked for on each rating, so a reloaded context size reaches the next job
+        parts = [text] if len(text) <= limit else split(text, limit, PART_OVERLAP)
         found = [await self._judge.assess(criteria, part) for part in parts]
         return [best(answers) for answers in zip(*found)]

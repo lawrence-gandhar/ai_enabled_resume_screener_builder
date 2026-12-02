@@ -11,7 +11,7 @@ from app.modules.data_management.connections.models import DatabaseConnection
 from app.modules.data_management.connections.repository import SqlConnectionRepository
 from app.modules.data_management.connections.service import ConnectionService, InvalidConnection
 from app.modules.data_management.connections.target import TargetGuard
-from app.modules.data_management.security.crypto import AesGcmCipher
+from service_kit.crypto import AesGcmCipher
 from tests.data_management.fakes import FakeAdapter, form, resolve
 
 

@@ -87,7 +87,7 @@ class PeopleController(Controller):
     @get()
     async def index(self, request: Request, q: str = "", notice: str = "") -> Template:
         return app_page(request, "people.html", "/people", title="People", notice=NOTICES.get(notice), messages=(),
-                        upload_hint=upload_hint(request.app.state.settings.max_upload_mb), **await _list_context(request, q))
+                        upload_hint=upload_hint(request.app.state.live.current().max_upload_mb), **await _list_context(request, q))
 
     @get("/table")
     async def table(self, request: Request, q: str = "") -> Template:

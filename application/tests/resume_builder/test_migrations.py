@@ -63,6 +63,7 @@ def test_migrated_tables_match_the_models(database):
 
     from app.modules.interview_management import models as interview_models  # noqa: F401
     from app.modules.resume_builder import models  # noqa: F401
+    from app.modules.settings import models as settings_models  # noqa: F401
 
     migrate("head")
     with database.connect() as connection:

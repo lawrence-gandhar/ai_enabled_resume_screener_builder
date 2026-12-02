@@ -1,0 +1,27 @@
+<mxfile host="app.diagrams.net">
+  <diagram id="settings-flow" name="Settings data flow">
+    <mxGraphModel dx="1200" dy="700" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1100" pageHeight="700">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+        <mxCell id="admin" value="Admin&lt;br&gt;Settings page" style="rounded=0;whiteSpace=wrap;html=1;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="40" y="260" width="140" height="60" as="geometry"/></mxCell>
+        <mxCell id="draft" value="setting_draft&lt;br&gt;(keys sealed with ENCRYPTION_KEY)" style="rounded=0;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="300" y="150" width="200" height="60" as="geometry"/></mxCell>
+        <mxCell id="snap" value="setting_snapshot&lt;br&gt;(numbered, latest is live)" style="rounded=0;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="300" y="370" width="200" height="60" as="geometry"/></mxCell>
+        <mxCell id="test" value="Test connection&lt;br&gt;(also run before Reload)" style="rounded=0;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="300" y="260" width="200" height="60" as="geometry"/></mxCell>
+        <mxCell id="web" value="Web app&lt;br&gt;reads latest revision per request" style="rounded=0;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="640" y="300" width="200" height="60" as="geometry"/></mxCell>
+        <mxCell id="worker" value="Worker&lt;br&gt;reads latest revision per job" style="rounded=0;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="640" y="420" width="200" height="60" as="geometry"/></mxCell>
+        <mxCell id="gw" value="AI gateway&lt;br&gt;(OpenAI-compatible)" style="rounded=0;whiteSpace=wrap;html=1;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="900" y="360" width="140" height="60" as="geometry"/></mxCell>
+        <mxCell id="env" value=".env&lt;br&gt;first-start defaults + start-up secrets" style="rounded=0;whiteSpace=wrap;html=1;dashed=1;" vertex="1" parent="1"><mxGeometry x="300" y="520" width="200" height="60" as="geometry"/></mxCell>
+        <mxCell id="e1" value="Save" edge="1" parent="1" source="admin" target="draft" style="edgeStyle=orthogonalEdgeStyle;html=1;"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e2" value="Test" edge="1" parent="1" source="admin" target="test" style="edgeStyle=orthogonalEdgeStyle;html=1;"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e3" value="Reload" edge="1" parent="1" source="admin" target="snap" style="edgeStyle=orthogonalEdgeStyle;html=1;"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e4" value="copy draft (one transaction)" edge="1" parent="1" source="draft" target="snap" style="edgeStyle=orthogonalEdgeStyle;html=1;dashed=1;"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e5" value="" edge="1" parent="1" source="snap" target="web" style="edgeStyle=orthogonalEdgeStyle;html=1;"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e6" value="" edge="1" parent="1" source="snap" target="worker" style="edgeStyle=orthogonalEdgeStyle;html=1;"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e7" value="chat, embeddings" edge="1" parent="1" source="web" target="gw" style="edgeStyle=orthogonalEdgeStyle;html=1;"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e8" value="chat, embeddings" edge="1" parent="1" source="worker" target="gw" style="edgeStyle=orthogonalEdgeStyle;html=1;"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e9" value="used only when no snapshot exists" edge="1" parent="1" source="env" target="snap" style="edgeStyle=orthogonalEdgeStyle;html=1;dashed=1;"><mxGeometry relative="1" as="geometry"/></mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

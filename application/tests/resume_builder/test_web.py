@@ -111,7 +111,7 @@ def test_menu_and_cookies_belong_to_this_service(app_client):
 
 def test_dashboard_reports_a_model_problem_but_health_stays_ok(app_client, world):
     world.model.failure = "model_not_configured"
-    assert "LLM_URL" in app_client.get("/").text
+    assert "in Settings" in app_client.get("/").text and "LLM_URL" not in app_client.get("/").text
     assert app_client.get("/health").status_code == 200
 
 

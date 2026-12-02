@@ -7,6 +7,7 @@ One web application, running in Docker, made of modules:
 | Data Management | Stores PostgreSQL connections, with encrypted passwords |
 | Resume Builder | Analyzes PDF CVs, rates the CVs you choose against requirements and generates tailored CVs |
 | Interview Management | Stores PDF documents, writes interview questions from them, and manages the people invited to tests |
+| Settings | Sets the AI gateway, upload limits and the portal's link address from the browser, without a Docker restart |
 
 The modules share one Admin sign-in, menu, dashboard and audit log. Test takers use a separate portal. In Data Management, choosing tables,
 building queries and pipelines are not built yet. In Resume Builder, editing a CV or a profile by
@@ -43,12 +44,16 @@ from `.env`.
 ### Connect the AI gateway
 
 All model traffic goes to one OpenAI-compatible gateway (`/v1/chat/completions` and `/v1/embeddings`),
-so you can watch it there. In `.env` set `LLM_URL` (default `http://192.168.9.214:8000`), then run
-`docker compose up -d`. A portal API key covers one service, so you need two: `LLM_CHAT_KEY` for chat
-and `LLM_EMBED_KEY` for embeddings. Set `LLM_CHAT_MODEL` and `LLM_EMBED_MODEL` to the model ids shown
-in the portal. The models must be **started in the portal and granted to the key's user**, and the
-embedding model must return 768 dimensions. Rate limits and quotas apply. The **Dashboard** shows
-whether both models are available. `localhost` in `LLM_URL` means the container itself.
+so you can watch it there. Open **Settings** and enter the gateway address (default
+`http://192.168.9.214:8000`). A portal API key covers one service, so you need two: a chat key and an
+embedding key. Enter the chat and embedding model ids shown in the portal. The models must be
+**started in the portal and granted to the key's user**, and the embedding model must return 768
+dimensions. Rate limits and quotas apply. The **Dashboard** shows whether both models are available.
+`localhost` in the gateway address means the container itself.
+
+The `LLM_*`, `MAX_UPLOAD_MB`, `MAX_PAGES`, `INTERVIEW_MAX_PAGES` and `PORTAL_URL` values in `.env`
+are first-start defaults: they fill **Settings** the first time you open it. Change them in
+[Settings](#settings-page) afterwards; `.env` edits to them are ignored once you have pressed **Reload settings**.
 
 ### Use it
 
@@ -90,7 +95,7 @@ the rest. A person's page shows which requirements each CV fits and every score.
 
 ### Limits
 
-- Text PDFs only; scanned pages do not work. Up to 100 MB (`MAX_UPLOAD_MB`) and 20 pages per file,
+- Text PDFs only; scanned pages do not work. Up to 100 MB and 20 pages per file (both set in **Settings**),
   20 files and 200 MB per upload.
   An identical file is rejected.
 - Background jobs run one at a time, in the order you started them, and cannot be cancelled. A large
@@ -109,12 +114,15 @@ email addresses, phone numbers and links are removed from the text before it is 
 
 | Message or symptom | What to do |
 |---|---|
-| The AI gateway is not set up | Set `LLM_URL` and both keys in `.env`, then `docker compose up -d` |
+| The stored API keys cannot be read | Enter the keys again in Settings (the secret key they were stored with has changed) |
+| The AI gateway is not set up | In **Settings**, enter the gateway address and both keys, Save, then Reload settings |
 | The AI gateway cannot be reached | Check the address and that this computer's Docker can reach it |
-| The gateway does not offer the configured model | Start the model in the portal, grant it to the user, and check `LLM_CHAT_MODEL` / `LLM_EMBED_MODEL` |
+| The gateway does not offer the configured model | Start the model in the portal, grant it to the user, and check the chat and embedding model in **Settings** |
 | The gateway refused the API key | Check the key belongs to the right service (chat vs embeddings) and its user has the model |
 | The gateway's rate limit or quota is used up | Wait, or ask for a higher quota |
-| The AI gateway took too long to answer | Raise `LLM_TIMEOUT` (seconds) |
+| The AI gateway took too long to answer | Raise the timeout (seconds) in **Settings**, Save, then Reload settings |
+| Settings are saved but nothing changed | Saving applies nothing. Press **Reload settings** |
+| Reload settings says nothing was applied | Read the reason shown; fix it in **Settings**. Tick **Reload anyway** only if you know the gateway is just restarting |
 | No text found | The PDF is scanned; upload a text PDF |
 | A job stays **Queued** | Check `docker compose logs worker`. After an hour it can be started again |
 
@@ -131,7 +139,7 @@ approve questions, add and assign participants, and open the test. They take it 
    one. Press **Choose requirements** beside a document, or open **Interviews** and **Choose
    documents** beside a requirement. Tick, then **Save links**. A search or another page keeps the
    links it does not show. Requirements are added on **Requirements**.
-4. After changing `LLM_EMBED_MODEL`, vectorize the documents again; they show **Not vectorized**.
+4. After changing the embedding model in **Settings**, vectorize the documents again; they show **Not vectorized**.
 5. **Generate questions:** open **Interviews**, press **Questions** beside a requirement, enter how
    many (1 to 50) and press **Generate**. The questions are spread over the requirement's must-have and
    nice-to-have lines and written from its linked, vectorized documents. Progress shows while it runs.
@@ -145,7 +153,7 @@ approve questions, add and assign participants, and open the test. They take it 
    disable or delete. Deleting also deletes their results.
 8. **Assign** them: open **Interviews**, press **Participants** beside a requirement, tick the people and
    **Save participants**. Copy each person's **test link** and send it yourself; no email is sent. The
-   links start with `PORTAL_URL`. Removing someone ends their link; assigning them again makes a new
+   links start with the portal address from **Settings**. Removing someone ends their link; assigning them again makes a new
    one.
 9. **Set up the test:** open **Interviews**, press **Set up test** beside a requirement. Choose the
    number of questions (1 to 50), the time limit for the whole test (1 to 180 minutes) and the pass
@@ -194,8 +202,9 @@ document, but that does not prove the marked answer is right or the other option
 - It needs both models on the [AI gateway](#connect-the-ai-gateway): embedding to vectorize, chat to
   write questions.
 - Text PDFs only, with the same size and upload limits as CVs. A document may have up to 200 pages
-  (`INTERVIEW_MAX_PAGES`). An identical file is rejected.
-- After raising the limit, run `docker compose up -d`, then vectorize a failed document again.
+  by default (**Settings**, File Management; `INTERVIEW_MAX_PAGES` in `.env` is only the first-start
+  default). An identical file is rejected.
+- After raising the limit, press **Reload settings**, then vectorize a failed document again.
 - Document text is sent to the AI gateway address. Files and vectors stay in this project's Docker volumes.
 
 ### Test portal
@@ -217,7 +226,8 @@ people and networks where that risk is acceptable.
 
 ### Use the portal on your local network
 
-For a network you trust, without an HTTPS server. In `.env`, using this computer's network address:
+For a network you trust, without an HTTPS server. In `.env`, using this computer's network address
+(`PORTAL_URL` is the first-start default; after the first Reload set the address in Settings instead):
 
 ```
 PORTAL_BIND=0.0.0.0
@@ -225,12 +235,13 @@ PORTAL_URL=http://192.168.1.20:8001
 ```
 
 Keep `COOKIE_SECURE=false` (or set `PORTAL_COOKIE_SECURE=false`), leave `PORTAL_PROXY_IPS` unset and run
-`docker compose up -d`. Others on the network open the `PORTAL_URL` address.
+`docker compose up -d` (needed for `PORTAL_BIND`). Others on the network open the portal address. Once you
+have pressed **Reload settings**, change the portal address in [Settings](#settings-page), not in `.env`.
 
 - **Passwords and pages cross the network in the clear**, so anyone able to watch the traffic can read
   them. Use HTTPS (below) on a shared or untrusted network.
 - Docker opens the port past firewalls such as `ufw`. Do not forward it from your router.
-- If this computer's address changes, update `PORTAL_URL` and send the new links. A fixed address in
+- If this computer's address changes, update the portal address in Settings and send the new links. A fixed address in
   your router avoids that.
 
 ### Open the portal to other computers
@@ -239,8 +250,8 @@ The portal listens on this computer only until you change `PORTAL_BIND`. **No HT
 passwords cross the network in the clear. To open it:
 
 1. Put an HTTPS server (a reverse proxy) in front of port `PORTAL_PORT`.
-2. In `.env` set `PORTAL_URL` to the address participants use, such as `https://tests.example.com`, and
-   `PORTAL_COOKIE_SECURE=true`.
+2. Set the portal address in Settings (or `PORTAL_URL` in `.env` before the first Reload) to the address
+   participants use, such as `https://tests.example.com`, and set `PORTAL_COOKIE_SECURE=true` in `.env`.
 3. If the HTTPS server runs on another computer, set `PORTAL_BIND` to the address of this computer
    that it connects to. Do not use `0.0.0.0` unless a firewall limits who reaches the port.
 4. **Set `PORTAL_PROXY_IPS`** to the HTTPS server's address as the portal sees it:
@@ -264,24 +275,70 @@ Open **Connections**, choose **Add connection**, fill in the form, **Test connec
 
 ## Settings
 
-All settings are in `.env`; [.env.example](.env.example) lists them with their defaults.
+### Settings page
+
+Open **Settings** in the menu (Admin only) to change the AI gateway, upload limits and the portal's
+link address in the browser. Nothing here needs a Docker restart. It has three sections:
+
+| Section | Values |
+|---|---|
+| API Management | Gateway address, chat API key, embedding API key, chat model, embedding model, timeout (5 to 3600 seconds), context size (2048 to 131072 tokens) |
+| File Management | Largest upload (1 to 100 MB), most pages in a CV (1 to 200), most pages in interview material (1 to 1000) |
+| Portal Management | Portal address (where test links start), and where the portal listens (shown only) |
+
+- **Save** stores your changes as a draft and applies nothing. A notice says the saved changes are
+  not applied yet.
+- **Test connection** checks the saved values against the gateway: the chat model is offered for the
+  chat key, and the embedding key returns 768 numbers for one short text. Each check sends one
+  embedding request, which shows in the gateway's traffic. Save first; it does not use unsaved edits.
+- **Reload settings** runs the same test first, then applies the saved values in the web app and the
+  worker without a restart. If the test fails nothing is applied and the reason is shown, with a
+  **Reload anyway** box for a deliberate override, for example while the gateway restarts. The web
+  app uses new values on its next request; the worker on its next job, and a job already running
+  finishes with the values it started with.
+- If the embedding model changes, the page says to vectorize documents and CVs again. Nothing is
+  marked or changed for you.
+
+First start: the first time you open the page, it is filled from the `.env` values (the keys are
+sealed in the database at once) and marked "Starting value from .env". Until the first Reload, `.env`
+applies as before. After the first Reload the database wins, and later edits to those values in
+`.env` are ignored.
+
+The gateway address you type receives both API keys on every Test, Reload check and job, so enter only
+an address you trust; an `http://` address sends the keys in clear text.
+
+API keys are shown masked, with the last four characters, and are never shown back. Type a new key to
+replace one; leave the box empty to keep it. If the stored keys cannot be read (`ENCRYPTION_KEY`
+changed), the page says so and the keys must be entered again; the gateway is not set up until then.
+They never fall back to the `.env` keys.
+
+`PORTAL_BIND` and `PORTAL_PORT` are shown read-only. Docker fixes them when the container starts, so
+change them in `.env` and run `docker compose up -d`. These stay in `.env` too: `SECRET_KEY`,
+`DATABASE_URL`, `REDIS_URL`, `ADMIN_USERNAME` / `ADMIN_PASSWORD`, `ENCRYPTION_KEY` and
+`ENCRYPTION_KEY_ID`.
+
+### `.env`
+
+The rest is in `.env`; [.env.example](.env.example) lists everything with its defaults. The `LLM_*`,
+`MAX_UPLOAD_MB`, `MAX_PAGES`, `INTERVIEW_MAX_PAGES` and `PORTAL_URL` rows are first-start defaults,
+changed afterwards in Settings.
 
 | Setting | Purpose |
 |---|---|
 | `ADMIN_USERNAME`, `ADMIN_PASSWORD` | The Admin's sign-in |
 | `WEB_BIND`, `WEB_PORT` | Where the Admin's web page listens |
 | `PORTAL_BIND`, `PORTAL_PORT` | Where the test portal listens |
-| `PORTAL_URL` | The address test links start with |
+| `PORTAL_URL` | The address test links start with (first-start default; then in Settings) |
 | `PORTAL_COOKIE_SECURE`, `PORTAL_PROXY_IPS` | For a portal behind HTTPS |
 | `PORTAL_SUBNET_PREFIX` | The portal's Docker network, if `172.31.250` is already in use |
 | `COOKIE_SECURE` | `false` for plain HTTP, `true` behind HTTPS |
 | `ALLOWED_DB_HOSTS` | Optional list of database hosts that may be connected to |
-| `LLM_URL` | Address of the AI gateway |
-| `LLM_CHAT_KEY`, `LLM_EMBED_KEY` | API keys from the portal, one per service (secret) |
-| `LLM_CHAT_MODEL`, `LLM_EMBED_MODEL` | Model ids started in the portal and granted to the keys' user |
-| `LLM_TIMEOUT`, `LLM_CONTEXT_SIZE` | Seconds to wait for a reply, and the model's context size (used to size prompts) |
-| `MAX_UPLOAD_MB`, `MAX_PAGES` | Size of one PDF (1 to 100, default 100); pages in a CV |
-| `INTERVIEW_MAX_PAGES` | Pages in an interview document |
+| `LLM_URL` | Address of the AI gateway (first-start default; then in Settings) |
+| `LLM_CHAT_KEY`, `LLM_EMBED_KEY` | API keys from the portal, one per service (secret; first-start defaults) |
+| `LLM_CHAT_MODEL`, `LLM_EMBED_MODEL` | Model ids started in the portal and granted to the keys' user (first-start defaults) |
+| `LLM_TIMEOUT`, `LLM_CONTEXT_SIZE` | Seconds to wait for a reply, and the model's context size (used to size prompts) (first-start defaults) |
+| `MAX_UPLOAD_MB`, `MAX_PAGES` | Size of one PDF (1 to 100, default 100); pages in a CV (first-start defaults) |
+| `INTERVIEW_MAX_PAGES` | Pages in an interview document (first-start default) |
 
 ## Back up and upgrade
 

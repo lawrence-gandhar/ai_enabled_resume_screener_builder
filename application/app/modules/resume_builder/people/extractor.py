@@ -1,5 +1,7 @@
 """Asks the model for every detail in a CV, a part at a time if it is long."""
 
+from collections.abc import Callable
+
 from ai_kit.chunking import split
 from ai_kit.llm.base import LanguageModel
 
@@ -42,11 +44,13 @@ def combine(parts: list[Extraction]) -> Extraction:
 
 
 class Extractor:
-    def __init__(self, model: LanguageModel, part_size: int) -> None:
+    def __init__(self, model: LanguageModel, part_size: Callable[[], int]) -> None:
+        # Asked for on each reading, so a reloaded context size reaches the next job.
         self._model, self._part_size = model, part_size
 
     async def read(self, text: str) -> tuple[Extraction, list[str]]:
         """What the CV supports, and what the model claimed that it does not."""
-        parts = [text] if len(text) <= self._part_size else split(text, self._part_size, PART_OVERLAP)
+        size = self._part_size()
+        parts = [text] if len(text) <= size else split(text, size, PART_OVERLAP)
         found = [await self._model.generate(PROMPT, f"RESUME\n<<<\n{part}\n>>>", Extraction) for part in parts]
         return verify(combine(found), text)

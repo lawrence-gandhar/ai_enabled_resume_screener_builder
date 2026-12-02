@@ -16,7 +16,8 @@ x-app-env: &app-env
   ENCRYPTION_KEY_ID: ${ENCRYPTION_KEY_ID:?set in .env}
   ALLOWED_DB_HOSTS: ${ALLOWED_DB_HOSTS:-}
   DB_CONNECT_TIMEOUT: ${DB_CONNECT_TIMEOUT:-10}
-  # Resume Builder
+  # Resume Builder. The LLM_*, MAX_* and PORTAL_URL values below are first-start defaults for the
+  # Settings page; once settings are reloaded there, the database is used and these are ignored.
   LLM_URL: ${LLM_URL:-}
   LLM_CHAT_KEY: ${LLM_CHAT_KEY:-}
   LLM_EMBED_KEY: ${LLM_EMBED_KEY:-}
@@ -29,6 +30,10 @@ x-app-env: &app-env
   # Interview Management
   INTERVIEW_MAX_PAGES: ${INTERVIEW_MAX_PAGES:-200}
   PORTAL_URL: ${PORTAL_URL:-http://localhost:${PORTAL_PORT:-8001}}
+  # Settings: where the portal listens, shown read-only (Docker fixes it at start-up). The web
+  # container gets them only so the Settings page can show them; change them here, then restart.
+  PORTAL_BIND: ${PORTAL_BIND:-127.0.0.1}
+  PORTAL_PORT: ${PORTAL_PORT:-8001}
 
 x-app: &app
   image: resume-screener/app:dev

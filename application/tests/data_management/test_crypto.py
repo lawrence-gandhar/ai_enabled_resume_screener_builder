@@ -1,6 +1,6 @@
 import pytest
 
-from app.modules.data_management.security.crypto import AesGcmCipher, DecryptionError
+from service_kit.crypto import AesGcmCipher, DecryptionError
 
 KEY = b"k" * 32
 

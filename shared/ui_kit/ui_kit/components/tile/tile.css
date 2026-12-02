@@ -4,4 +4,5 @@
 .ui-tile__value { font-size: 1.5rem; font-weight: 600; line-height: 1.25; font-variant-numeric: tabular-nums; }
 .ui-tile--success .ui-tile__icon { background: var(--ui-success-soft); color: var(--ui-success); }
 .ui-tile--danger .ui-tile__icon { background: var(--ui-danger-soft); color: var(--ui-danger); }
+.ui-tile--warning .ui-tile__icon { background: var(--ui-warning-soft); color: var(--ui-warning); }
 .ui-tile-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--ui-space); margin-bottom: 1.5rem; }

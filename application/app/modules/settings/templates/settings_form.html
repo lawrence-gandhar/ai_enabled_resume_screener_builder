@@ -1,0 +1,19 @@
+{% from "form_field/form_field.html" import form_field %}
+{% from "form_actions/form_actions.html" import form_actions %}
+{% from "page_grid/page_grid.html" import page_stack %}
+{% from "card/card.html" import card %}
+<form id="settings-form" method="post" novalidate hx-post="{{ path }}" hx-target="#settings-form" hx-swap="outerHTML" hx-disabled-elt="find button">
+  {% call page_stack() %}
+    {% if errors %}<div class="alert alert-danger mb-0" role="alert">Fix the highlighted fields.</div>{% endif %}
+    {% if keys_unreadable %}<div class="alert alert-danger mb-0" role="alert">The stored API keys cannot be read. Enter them again.</div>{% endif %}
+    {% for title, fields in sections %}
+      {% call card(title) %}
+        <div class="p-3">
+          {% for field in fields %}{{ form_field(field) }}{% endfor %}
+          {% if loop.last %}<p class="mb-0">Listens on <code>{{ listens_on }}</code>. Fixed by Docker: change PORTAL_BIND or PORTAL_PORT in .env and restart.</p>{% endif %}
+        </div>
+      {% endcall %}
+    {% endfor %}
+    {% call form_actions() %}<button type="submit" class="btn btn-primary ui-button"><i class="las la-save"></i>Save</button>{% endcall %}
+  {% endcall %}
+</form>

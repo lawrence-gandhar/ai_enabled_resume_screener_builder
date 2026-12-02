@@ -6,11 +6,13 @@ from dataclasses import dataclass
 from ai_kit.files import FileStore
 from ai_kit.jobs import JobQueue
 from ai_kit.llm.base import Embedder, LanguageModel
-from ai_kit.llm.gateway import gateway_client
+from ai_kit.llm.gateway import GatewayClient, gateway_client
+from ai_kit.llm.live import LiveGatewayClient
 from ai_kit.vectors import SqlVectorStore, VectorStore
 from service_kit.audit.service import AuditService
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.module import LiveSettings
 from app.modules.resume_builder.cv.render import PdfRenderer
 from app.modules.resume_builder.cv.service import CVService
 from app.modules.resume_builder.matching.judge import Judge
@@ -54,6 +56,11 @@ class Services:
         await self.jobs[kind](item_id)
 
 
+def model_client(settings: Settings, live: LiveSettings | None) -> GatewayClient | LiveGatewayClient:
+    """The real gateway client: it follows the live settings when there are any, else the .env values."""
+    return LiveGatewayClient(lambda: live.current().gateway) if live else gateway_client(settings)
+
+
 def build_services(
     settings: Settings,
     sessions: async_sessionmaker[AsyncSession],
@@ -63,8 +70,10 @@ def build_services(
     embedder: Embedder | None = None,
     model: LanguageModel | None = None,
     vectors: VectorStore | None = None,
+    live: LiveSettings | None = None,
 ) -> Services:
-    client = gateway_client(settings)
+    settings = live.view(settings) if live else settings  # limits and prompt sizes read live
+    client = model_client(settings, live)
     embedder, model = embedder or client, model or client
     vectors = vectors or SqlVectorStore(sessions, ResumeChunk, "resume_id")
     repository, files = Repository(sessions), FileStore(settings.files_path)
@@ -80,12 +89,12 @@ def build_services(
         requirements=requirements,
         matches=MatchService(repository, store, ratings, requirements),
         cvs=CVService(repository, resumes, requirements, model, PdfRenderer(), queue, audit, settings),
-        ingest=IngestJob(repository, files, embedder, Extractor(model, settings.text_limit), vectors, settings,
+        ingest=IngestJob(repository, files, embedder, Extractor(model, lambda: settings.text_limit), vectors, settings,
                          PersonResolver(people), profiles),
         audit=audit,
         repository=repository,
         profiles=profiles,
         rating_store=store,
         ratings=ratings,
-        rate=RateJob(repository, store, ratings, judge, settings.text_limit),
+        rate=RateJob(repository, store, ratings, judge, lambda: settings.text_limit),
     )
