@@ -10,6 +10,7 @@ Items marked *(call)* were decided while writing the design and can be changed.
 Revised 2026-12-01: CVs are read once and answers are reused.
 Revision 3, 2026-12-01: nothing is analyzed or rated until the BA or admin clicks. The model never starts on its own.
 The admin also chooses which CVs are rated against which requirements; a CV sent for one kind of role is not matched to another unless chosen.
+Revision 4, 2026-12-02: **approved 2026-12-02, not built.** Parallel, pausable, retrying and resumable analysis with LangGraph on a shared kit, and a Compare page. See "Revision 4" at the end.
 
 ## Intent
 
@@ -192,3 +193,126 @@ In `application/app/modules/resume_builder/`: `matching/` (evidence, scoring, ju
 Rating time grows with CVs × new criteria on a local model. One worker runs jobs in the order clicked, so an analysis waits behind queued ratings. A queued run cannot be cancelled.
 
 Extraction now carries the whole design, and the module has never run against a real model. Check `qwen3:4b` (or the chosen model) on real CVs during the first build stage.
+
+# Revision 4: parallel, pausable analysis and Compare (approved 2026-12-02)
+
+Items marked *(call)* were decided while writing and can be changed. Nothing here is built. Revised the same day: LangGraph owns state, pause, resume and retry, and the generic parts live in a shared kit.
+
+## Intent
+Clicking **Analyze** (People) or **Rate** (Requirements) on several CVs should run them side by side, survive a slow or briefly unavailable model server without losing finished work, let the admin pause and resume a batch, and let a BA put several candidates next to each other for one requirement.
+
+Today each CV is a separate Celery job, but the worker runs one job at a time (`--concurrency=1`), so they run one after another. A timeout, a 429 or an unreachable server fails the CV at once, and a retry starts the CV again from the PDF. There is no batch to show "5 of 8 done, 1 failed", no pause, and nothing compares candidates. The "turn an error into a code on the row" rule is also written twice (`jobs.guarded` and `RateJob.run`).
+
+## Goals
+- Selected CVs run in parallel, up to a limit the admin sets on the Settings page.
+- LangGraph holds the batch's state. A temporary model failure is retried by its retry policy; a lasting one marks that CV failed and the rest go on.
+- The admin can **Pause** a batch and **Resume** it later, and can **Retry failed** CVs. An interrupted batch (crash, restart) continues from its last finished step through the same Resume. Finished CVs and steps are not repeated.
+- A batch shows how many CVs are waiting, running, done, failed and paused.
+- A **Compare** page puts 2 to 5 candidates side by side for one requirement, using the stored ratings.
+- **Nothing is written twice.** Every generic piece is a function in a shared kit that any module can call. Resume Builder supplies only its steps and its screens.
+
+## Not included (each needs its own design, one at a time)
+Word files; page, heading and table preservation in extracted text; keyword search, rank fusion, reranking and a context builder; recruiter review of findings; token, cost and latency metrics; an evaluation set; REST endpoints; tenants; per-provider limits; LangChain; an Ollama service in compose (for local work point the gateway address at Ollama's OpenAI-compatible `/v1`). Moving interview question generation onto the shared kit is possible later and is not part of this.
+
+## Failure even if it works
+- One CV's text, answers or quotes reaching another CV's prompt, cache or query.
+- A failed CV vanishing from the batch instead of being shown as failed.
+- A second analysis of a CV already read, or a second model answer for a criterion already stored.
+- The model starting on its own. Revision 3 stands: only a click (Analyze, Rate, Resume, Retry failed) starts it.
+- The same retry, error-mapping, concurrency or progress code copied into more than one place.
+
+## Constraints
+- Litestar and HTMX pages; reusable templates and one CSS file per component; no new service. The batch runs inside the existing Celery worker.
+- Python 3.12. New libraries: `langgraph` (1.2.x) and `langgraph-checkpoint-postgres` (3.2.x), which uses the `psycopg` 3 already installed.
+- Model calls keep going through `LanguageModel`, `Embedder` and `ModelError`. Graph code imports no model client.
+- Text columns for every new column. Scores stay computed by `matching/scoring.py`, never by the model.
+
+## Approaches
+| Approach | Trade-off |
+|---|---|
+| **A. One LangGraph batch graph inside Resume Builder, one `Send` per CV, built on a shared kit (chosen by the product owner)** | A shared limit, step-level resume, retries, pause and a barrier; adds two libraries and checkpoint tables |
+| B. Raise Celery concurrency only | Parallel with no new library, but each job still repeats from the start, no pause, no shared limit |
+| C. A new module for screening | Duplicates upload, status, people and ratings that already exist |
+
+The product owner chose A, asked that LangGraph manage state, pause, resume and retry, and asked for reusable functions.
+
+## Shared kit: `shared/ai_kit/ai_kit/graph/`
+Each file does one job and knows nothing about resumes. Resume Builder and any later module call them; none of it is copied.
+
+| File | What it gives | Used by |
+|---|---|---|
+| `failures.py` | `failure_code(error)`: `Rejected` and `ModelError` give their code, anything else logs only the error type and gives `internal_error`; `is_transient(error)` for the three retryable codes. **`jobs.guarded` and `RateJob.run` are changed to call it**, removing their copies. | graph steps, `guarded`, `RateJob` |
+| `retry.py` | `TRANSIENT`: one `RetryPolicy` (3 tries, growing pause) that retries only transient errors | every step node |
+| `outcome.py` | `Outcome` (id, status `done`, `failed` or `skipped`, error code) and `collect`, the reducer that appends outcomes | batch state |
+| `isolated.py` | `isolated(step)`: wraps a step so that a final failure becomes a failed `Outcome` instead of an exception, and later steps for that item are skipped | every worker step |
+| `fanout.py` | `dispatch(worker_node, items)`: one `Send` per item; `run_config(thread_id, max_concurrency)` | the dispatcher, the runner |
+| `gate.py` | `gate(batch_is_paused)`: a step wrapper that calls `interrupt()` while the batch is paused, so the run stops at that step | every step |
+| `checkpoint.py` | `open_checkpointer(settings)` (async Postgres saver for one job) and `setup_checkpointer(settings)` for the `migrate` service | the runner, `migrate` |
+| `runner.py` | `BatchRunner`: `start`, `pause`, `resume`, `retry_failed`, `progress`; builds the run config, runs or continues the graph on `thread_id = batch_id`, and updates the batch row | both screens, the job handler |
+
+Screens reuse one batch status partial (progress counts, Pause, Resume and Retry failed buttons, polling) in `shared/ui_kit`, with its own CSS file, and one `BatchService` in Resume Builder that both People and Requirements call. The Analyze and Rate handlers differ only in which CVs and requirements they pass.
+
+## The batch graph (Resume Builder wiring)
+State of the batch: `batch_id`, `resume_ids`, `requirement_ids` (empty for Analyze), `outcomes` (reducer `collect`, so workers never overwrite each other), `status`.
+State of one worker: `batch_id` and `resume_id` only. A worker loads its own CV.
+
+```
+START -> validate (drop unknown or deleted CVs, record them as skipped)
+      -> dispatch  one Send("cv_worker", {batch_id, resume_id}) per CV
+      -> cv_worker (same node for every CV; at most `analysis_concurrency` at a time)
+      -> close     runs after every worker has finished or been recorded as failed
+      -> END
+```
+
+`cv_worker` is a small graph of steps, each its own checkpointed node wrapped with `isolated`, `gate` and `TRANSIENT`:
+`read_pdf` -> `embed` -> `extract` -> `resolve_profile` -> `rate`.
+`read_pdf` to `resolve_profile` are the steps of today's `IngestJob.run`; `rate` is today's `RateJob._work`. They are split into step functions that keep their logic and dependencies. A CV already read skips to `rate`; a batch started from Requirements has only `rate`. Steps write to the same places as now (`Resume`, vectors, ratings, people), so People and Requirements keep working unchanged.
+
+State and retry: LangGraph's checkpoints hold the graph position; the batch row holds the status the screens show. A transient error is retried by `TRANSIENT`. When retries run out, or the error is not transient (`model_unauthorized`, `model_missing`, `model_not_configured`, `model_bad_reply`, `Rejected`), `isolated` records the code on the CV (`Resume.status` and `error_code`, as today) and returns a failed outcome. `model_bad_reply` keeps its own bounded re-asks in the judge and writer.
+
+Pause and resume: **Pause** sets `paused` on the batch row. Each step's `gate` checks it before starting and, if set, calls `interrupt()`, so the graph stops at that step with its state saved. A step already talking to the model finishes first; model calls are not cancelled. **Resume** continues the same thread with `Command(resume=...)`. The same Resume continues a batch cut off by a crash or restart. **Retry failed** puts only the failed CVs back in a new run on the same batch.
+
+Isolation: a step reads and writes only its own `resume_id`. Retrieval filters on that `resume_id`. No candidate text goes into batch state; only ids, statuses and error codes do. Logs carry `batch_id` and `resume_id` and never CV text.
+
+## Batch record
+New table `analysis_batch` (a migration after the Settings one): `id`, `kind` (`analyze` or `rate`), `requirement_ids`, `resume_ids`, `status` (`pending`, `processing`, `paused`, `completed`, `partial`, `failed`), counts of `done` and `failed`, `created_at`, `updated_at`, `finished_at`. It is the batch's source of truth for status; the checkpointer holds only graph position. Per-CV status stays on `Resume` and on the rating pairs. Starting a batch for a CV already busy skips it, as `is_busy` does now.
+
+## Starting a batch
+**Analyze** and **Rate** call `BatchService.start`, which creates the batch row and queues one job of a new kind `batch`. The handler calls `BatchRunner`. The old kinds `ingest` and `rate` stay registered until the graph is proven, so jobs queued before the change still run.
+
+## Settings: `analysis_concurrency`
+One new field in **API Management**: "CVs analyzed at the same time", whole number 1 to 32 *(call)*, first-start default from `ANALYSIS_CONCURRENCY` in `.env`, default 2 *(call; a local Ollama usually gains nothing above 2 or 3)*. It follows the Settings rules: draft, **Reload settings**, snapshot, live value. `BatchRunner.start` reads it and passes it to `run_config` as `max_concurrency`; a running batch keeps its value. It limits CVs at once, not workers: 100 CVs with 5 means 5 run and the rest wait. `LiveValues`, `LiveView`, the Settings field list, `.env.example` and the settings design gain the field.
+
+## Compare page
+- Route: `GET /requirements/{requirement_id}/compare?people=<id>&people=<id>`. On the results screen each candidate gets a tick box and a **Compare selected** button, enabled for 2 to 5 ticks.
+- For that requirement it shows a header per candidate (name, combined score, criteria met, criteria not checked, best CV), then a table with one row per criterion (must-have first) and one cell per candidate with the verdict (met, partial, not met, not checked) and its supporting quote, opened on click. Two summary rows: criteria only this candidate meets, and criteria nobody in the group meets.
+- Data is only what is stored (`RatingService.evaluate` and the stored ratings). Opening the page never calls the model. A candidate with unchecked criteria is marked as such, not shown as failing them.
+- It repeats the existing note that scores assist a person's decision, adds no ranking beyond the existing score order, and shows nothing about age, gender, nationality or employment gaps.
+- Built on the reusable table base and a new `compare_matrix` template with its own CSS file; a presenter in `presenters/` prepares the rows, like `matches.py`.
+
+## Tests
+Kit (fake nodes, no model), each file on its own: `failure_code` and `is_transient`; `TRANSIENT` retries 3 times and not on a lasting error; `collect` never overwrites; `isolated` turns a failure into an outcome and skips later steps; `dispatch` gives one `Send` per item; `gate` stops a paused run and lets an unpaused one through; `BatchRunner` start, pause, resume and retry failed. Graph: one CV gives one worker, four give four; each worker receives only its own CV; `close` waits for all; one failing CV leaves the rest done and the batch `partial`; a transient error is retried then succeeds; a restarted batch skips finished CVs and steps; the most running at once never exceeds the setting; a deleted CV mid-batch is skipped; pause then resume finishes the batch. Existing tests of `guarded` and `RateJob` still pass after they call `failure_code`. Settings: the new field's limits, draft, reload and live value. Compare: 2 to 5 candidates, wrong counts refused, unchecked marked, no model call, unknown candidate ignored. A migration test for `analysis_batch`; the text-column test covers it. README updated.
+
+## Left to the builder
+File and step names inside the kit; the pauses between retries; how the checkpointer connection is opened inside each Celery job's own event loop; the Compare layout; the wording of the batch status.
+
+## Check before building (first task of the plan, a throwaway test)
+The LangGraph page on `Send` shows the fan-out and the reducer but does not cover what this design relies on. Prove each with a small fake graph before building on it:
+1. `max_concurrency` in the run configuration limits how many `Send` workers run at once.
+2. A worker that returns a failed outcome lets `close` still run.
+3. Starting the same `thread_id` again after an interruption skips workers that finished.
+4. `interrupt()` in several parallel workers stops the run, and one `Command(resume=...)` continues all of them.
+If one does not hold, the design changes (for example, a semaphore inside the worker for the limit, or checking the pause flag between steps without `interrupt()`), and I will come back before building.
+
+## My calls to check
+1. LangGraph only; no LangChain package, because nothing here needs it and the model protocols already cover Ollama and the gateway.
+2. `analysis_concurrency` is one global value, default 2, range 1 to 32, in the API section.
+3. The Compare page is built from stored ratings only, with no model-written summary.
+4. Compare takes 2 to 5 people for one requirement, not across requirements.
+5. Checkpoint tables are created by the library's own `setup()`, run once in the `migrate` service after Alembic, so web and worker never create tables.
+6. The Celery worker stays at `--concurrency=1`: one batch runs at a time and the parallelism is inside it. A long batch therefore delays other job kinds, including interview question generation. Raising the worker to 2 is the remedy if that hurts.
+7. Retry is limited to the three transient codes (`model_timeout`, `model_unreachable`, `model_rate_limited`), 3 tries.
+8. The `ingest` and `rate` job kinds stay until the graph is proven, then are removed in a later change.
+9. Pause stops a batch before its next step; it cannot cancel a model call already running.
+10. Nothing restarts a paused or interrupted batch by itself; only a click on Resume does (revision 3).
+11. The shared kit lives in `ai_kit` because it already holds jobs, errors and the model protocols; the batch status partial lives in `ui_kit`.

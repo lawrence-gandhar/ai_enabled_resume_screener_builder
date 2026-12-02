@@ -153,3 +153,7 @@ Table and column names and the migration; the form layout and wording within the
 - A Reload whose values equal the latest snapshot adds no new revision and reports that one.
 - The page shows "In force: revision N" (or the `.env` values before the first Reload) and the pending warning. The Dashboard's Settings section shows tiles "Live settings" (the revision, or "From .env") and, when a draft is waiting, "Changes waiting".
 - The shared "gateway not set up" message now points to Settings, so the Settings page uses it as it is.
+
+## Addition approved 2026-12-02 (not built)
+
+A field "CVs analyzed at the same time" (`analysis_concurrency`, 1 to 32, `.env` default `ANALYSIS_CONCURRENCY`=2) joins API Management for parallel analysis. The details are in [Resume Builder, revision 4](../resume_builder/design.md).
