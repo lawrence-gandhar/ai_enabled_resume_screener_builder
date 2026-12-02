@@ -101,25 +101,27 @@ def test_no_address_is_reported_as_not_configured():
     assert error.value.code == "model_not_configured"
 
 
-def models_handler(chat, embed):
-    """Each key sees its own list, as in the portal."""
+def status_handler(chat, embed_status=200):
+    """The chat key lists chat models; embeddings are tried with the embed key."""
     def handler(request):
-        names = chat if request.headers["authorization"] == "Bearer chat-key" else embed
-        assert request.url.path == "/v1/models"
-        return httpx.Response(200, json={"data": [{"id": n} for n in names]})
+        if request.url.path == "/v1/models":
+            assert request.headers["authorization"] == "Bearer chat-key"
+            return httpx.Response(200, json={"data": [{"id": n} for n in chat]})
+        assert request.url.path == "/v1/embeddings" and request.headers["authorization"] == "Bearer embed-key"
+        return httpx.Response(embed_status, json=embeddings() if embed_status == 200 else {"error": "no"})
     return handler
 
 
-@pytest.mark.parametrize(("chat", "embed", "ok"), [
-    (["chat-model"], ["nomic-embed-text"], True), (["chat-model"], [], False),
-    ([], ["nomic-embed-text"], False), (["nomic-embed-text"], ["chat-model"], False)])
-def test_check_needs_each_key_to_see_its_model(chat, embed, ok):
-    if ok:
-        asyncio.run(client(models_handler(chat, embed)).check())
+@pytest.mark.parametrize(("chat", "embed_status", "code"), [
+    (["chat-model"], 200, None), ([], 200, "model_missing"), (["other"], 200, "model_missing"),
+    (["chat-model"], 404, "model_missing"), (["chat-model"], 401, "model_unauthorized")])
+def test_check_needs_both_models_to_answer(chat, embed_status, code):
+    if code is None:
+        asyncio.run(client(status_handler(chat, embed_status)).check())
     else:
         with pytest.raises(ModelError) as error:
-            asyncio.run(client(models_handler(chat, embed)).check())
-        assert error.value.code == "model_missing"
+            asyncio.run(client(status_handler(chat, embed_status)).check())
+        assert error.value.code == code
 
 
 @pytest.mark.skipif(not os.getenv("TEST_LLM_URL"), reason="no gateway address given")

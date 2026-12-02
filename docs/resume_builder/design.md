@@ -172,7 +172,7 @@ Highlighting uses colour and a mark or word, never colour alone.
 - Settings: `LLM_URL` (may be empty; AI jobs then fail with a message saying so), `LLM_CHAT_KEY`, `LLM_EMBED_KEY` (a portal key covers one service, so there are two), `LLM_CHAT_MODEL`, `LLM_EMBED_MODEL`, request timeout, context size (used only to size prompts).
 - Structured replies use `response_format` with a JSON schema; the reply must still match the schema.
 - The address must be reachable from inside Docker: `127.0.0.1` or `localhost` there means the container itself.
-- Models must be started in the portal and granted to the key's user. Rate limits and quotas apply; a refused key or a limit is reported as such. The embedding model must return 768 dimensions. The dashboard lists `/v1/models` with each key and shows whether both models are available.
+- Models must be started in the portal and granted to the key's user. Rate limits and quotas apply; a refused key or a limit is reported as such. The embedding model must return 768 dimensions. The dashboard check lists `/v1/models` with the chat key (the gateway lists only chat models there) and sends one short text to `/v1/embeddings` with the embedding key; it shows whether both models answer. Each check counts as one embedding request in the gateway's traffic.
 
 ## Existing data *(call)*
 Each existing resume gets a person (by email) and an **Analyze** action to extract details. Analyses and saved answers already stored are kept. Scores made before revision 3 are cleared, because no pair was chosen; choosing them again reuses the saved answers. Existing CVs are carried over to `cv_document`. Old match results are cleared.
