@@ -81,7 +81,7 @@ services:
 
   migrate:
     <<: *app
-    command: ["alembic", "upgrade", "head"]
+    command: ["sh", "-c", "alembic upgrade head && python -m app.checkpoints"]
     environment: *database-url
     depends_on:
       postgres:
