@@ -2,6 +2,7 @@
 
 import logging
 from collections.abc import Awaitable, Callable
+from contextlib import AbstractAsyncContextManager
 from pathlib import Path
 
 from ai_kit.files import upload_limit_mb
@@ -51,12 +52,13 @@ def create_app(
     model_status: ModelStatus | None = None,
     document_vectors: VectorStore | None = None,
     gateway_tester: Tester | None = None,
+    saver: Callable[[], AbstractAsyncContextManager] | None = None,
 ) -> Litestar:
     resources = build_resources(settings)
     installed = build_modules(
         settings, resources, queue=queue or CeleryQueue(create_celery_app(settings)), adapters=adapters,
         resolve=resolve, embedder=embedder, model=model, vectors=vectors, model_status=model_status,
-        document_vectors=document_vectors, gateway_tester=gateway_tester)
+        document_vectors=document_vectors, gateway_tester=gateway_tester, saver=saver)
     job_handlers(installed)  # a job kind claimed twice stops start-up
     state: dict = {"modules": installed, "settings": settings, "live": live_settings(installed)}
     for module in installed:

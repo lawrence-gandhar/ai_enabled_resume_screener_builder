@@ -22,7 +22,7 @@ def test_every_existing_job_kind_is_still_handled(settings_values):
         finally:
             await resources.close()
 
-    assert asyncio.run(kinds()) == {"ingest", "rate", "cv", "vectorize", "questions"}
+    assert asyncio.run(kinds()) == {"ingest", "rate", "cv", "vectorize", "questions", "batch", "batch_retry"}
 
 
 def test_two_modules_cannot_claim_one_kind():

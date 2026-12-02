@@ -4,6 +4,7 @@ from collections.abc import Callable
 
 from ai_kit.chunking import split
 from ai_kit.graph.failures import failure_code
+from ai_kit.graph.outcome import Skip
 
 from app.modules.resume_builder.matching.cv_text import render
 from app.modules.resume_builder.matching.database import best
@@ -27,14 +28,27 @@ class RateJob:
         self._repository, self._store, self._ratings = repository, store, ratings
         self._judge, self._text_limit = judge, text_limit
 
-    async def run(self, resume_id: str) -> None:
+    async def rate(self, resume_id: str) -> None:
+        """Rate what the CV's chosen requirements still need. Raises on failure; Skip if the CV is gone."""
         resume = await self._repository.get(Resume, resume_id)
-        if resume is None or not resume.is_read or not await self._pending(resume_id):
-            return
-        try:
+        if resume is None:
+            raise Skip
+        if resume.is_read and await self._pending(resume_id):
             await self._work(resume)
+
+    async def fail(self, resume_id: str, code: str) -> None:
+        """Record a failed rating on the pairs that were being worked on."""
+        resume = await self._repository.get(Resume, resume_id)
+        if resume is not None:
+            await self._fail(resume, code)
+
+    async def run(self, resume_id: str) -> None:
+        try:
+            await self.rate(resume_id)
+        except Skip:
+            return
         except Exception as error:
-            await self._fail(resume, failure_code(error, "rate"))
+            await self.fail(resume_id, failure_code(error, "rate"))
 
     async def _pending(self, resume_id: str) -> list[tuple[RatingState, Requirement]]:
         found = []

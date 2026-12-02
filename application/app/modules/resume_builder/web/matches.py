@@ -56,7 +56,7 @@ class MatchController(Controller):
         ids = (await request.form()).getall("ids", [])
         if not ids:
             return refused(request, "Tick at least one CV.")
-        accepted, _ = await services(request).ratings.choose(
+        accepted, _ = await services(request).batches.start_rate(
             actor(request), [(requirement_id, resume_id) for resume_id in ids])
         if not accepted:
             return refused(request, "Nothing to rate: those CVs are deleted or not analyzed.")

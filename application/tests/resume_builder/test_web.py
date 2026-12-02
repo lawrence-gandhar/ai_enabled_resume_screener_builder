@@ -27,7 +27,7 @@ def app_client(world):
 
     app = create_app(world.settings, stores={"sessions": MemoryStore()}, limiter=MemoryLoginLimiter(),
                      health_checks={"database": ok, "redis": ok}, queue=world.queue, embedder=world.embedder,
-                     model=world.model, vectors=world.vectors, model_status=world.model)
+                     model=world.model, vectors=world.vectors, model_status=world.model, saver=world.saving)
     world.model.reply = reply
     with TestClient(app) as client:
         client.get("/login")
@@ -51,6 +51,17 @@ def work(client, world):
         kind, item = world.queue.jobs.pop(0)
         with client.portal() as portal:
             portal.call(state.resume_builder.run_job, kind, item)
+
+
+def kinds(world):
+    return [kind for kind, _ in world.queue.jobs]
+
+
+def batch_resumes(client, world):
+    """The CVs of each queued batch, in the order queued."""
+    batches = client.app.state.resume_builder.batches
+    with client.portal() as portal:
+        return [portal.call(batches.get, batch_id).resume_ids for _, batch_id in world.queue.jobs]
 
 
 def upload(client, *files):
@@ -131,9 +142,10 @@ def test_analyze_selected_and_all(app_client, world):
            ("b.pdf", pdf("Second resume text here, enough")))
     first = found(app_client, "a.pdf")
     started = post(app_client, "/people/analyze", {"ids": first.id}).text
-    assert world.queue.jobs == [("ingest", first.id)] and "every 3s" in started
+    assert kinds(world) == ["batch"] and "every 3s" in started
     post(app_client, "/people/analyze", {"all": "1"})
-    assert world.queue.jobs == [("ingest", first.id), ("ingest", found(app_client, "b.pdf").id)]
+    assert kinds(world) == ["batch", "batch"]  # a second batch for the other CV only
+    assert batch_resumes(app_client, world) == [[first.id], [found(app_client, "b.pdf").id]]
 
 
 def test_analyze_with_nothing_chosen_or_gone(app_client, world):
@@ -143,7 +155,7 @@ def test_analyze_with_nothing_chosen_or_gone(app_client, world):
     real = found(app_client, "a.pdf").id
     app_client.post("/people/analyze", content=f"ids={'0' * 32}&ids={real}",
                     headers=headers(app_client) | {"content-type": "application/x-www-form-urlencoded"})
-    assert world.queue.jobs == [("ingest", real)]
+    assert kinds(world) == ["batch"] and batch_resumes(app_client, world) == [[real]]
 
 
 def test_analyze_needs_csrf_and_a_login(app_client):
@@ -478,7 +490,7 @@ def test_rate_one_cv_against_several_requirements(app_client, world):
     titled(app_client, "Left out", "SQL")
     started = post_ids(app_client, choose_url(resume), python, apis)
     assert started.headers["hx-redirect"] == f"/people/{resume.person_id}?notice=rating"
-    assert world.queue.jobs == [("rate", resume.id)]
+    assert kinds(world) == ["batch"] and batch_resumes(app_client, world) == [[resume.id]]
     work(app_client, world)
     page = app_client.get(f"/people/{resume.person_id}?notice=rating").text
     assert "Python role" in page and "API role" in page and "Left out" not in page and "Rating started" in page

@@ -131,7 +131,7 @@ class PeopleController(Controller):
             ids = form.getall("ids", [])
         if not ids:
             return await _region(request, [("Tick at least one CV.", "danger")])
-        queued = await resumes.analyze(actor(request), ids)
+        queued = await services(request).batches.start_analyze(actor(request), ids)
         person_id = form.get("back")
         if person_id and queued:
             await services(request).people.get(person_id)
@@ -158,7 +158,7 @@ class PeopleController(Controller):
         ids = (await request.form()).getall("ids", [])
         if not ids:
             return refused(request, "Tick at least one requirement.")
-        accepted, _ = await services(request).ratings.choose(
+        accepted, _ = await services(request).batches.start_rate(
             actor(request), [(requirement_id, resume_id) for requirement_id in ids])
         if not accepted:
             return refused(request, "Nothing to rate: those requirements are deleted.")

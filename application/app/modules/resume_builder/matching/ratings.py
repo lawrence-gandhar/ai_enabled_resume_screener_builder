@@ -1,7 +1,7 @@
 """Chosen pairs of CV and requirement, and the scores computed for them from what is stored."""
 
 import logging
-from collections.abc import Mapping
+from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
 
 from ai_kit.jobs import JobQueue, is_busy
@@ -126,15 +126,20 @@ class RatingService:
             return []
         return unanswered(resume, requirements, (await self._ratings.answers([resume.id]))[resume.id])
 
-    async def choose(self, actor: str, wanted: list[tuple[str, str]]) -> tuple[int, int]:
-        """Choose (requirement, CV) pairs and queue what needs the model. Returns pairs and CVs queued."""
+    async def choose(self, actor: str, wanted: list[tuple[str, str]],
+                     start: Callable[[dict[str, list[str]]], Awaitable[int]] | None = None) -> tuple[int, int]:
+        """Choose (requirement, CV) pairs and start what needs the model. Returns pairs and CVs started.
+
+        `start` is given the pairs to rate by CV and returns how many CVs it started; by default each CV is
+        queued as its own rating job."""
         by_cv: dict[str, list[Requirement]] = {}
         for requirement_id, resume_id in dict.fromkeys(wanted):
             requirement = await self._repository.get(Requirement, requirement_id)
             resume = await self._repository.get(Resume, resume_id)
             if requirement is not None and resume is not None and resume.is_read:
                 by_cv.setdefault(resume_id, []).append(requirement)
-        accepted, queued = 0, 0
+        accepted = 0
+        to_start: dict[str, list[str]] = {}
         changed: dict[str, list[str]] = {}  # requirements to recompute, by person
         for resume_id, requirements in by_cv.items():
             resume = await self._repository.get(Resume, resume_id)
@@ -155,11 +160,15 @@ class RatingService:
                 if needs_model:
                     new.append(pair.id)
             if new and not waiting:
-                queued += await self._submit(resume_id, new)
+                to_start[resume_id] = new
+        queued = await (start or self._queue_each)(to_start)
         for person_id, requirement_ids in changed.items():
             await self.refresh(person_id, requirement_ids)
         await self._audit.record(actor, "match.start", "Chosen CVs", "success", {"pairs": accepted, "cvs": queued})
         return accepted, queued
+
+    async def _queue_each(self, to_start: dict[str, list[str]]) -> int:
+        return sum([await self._submit(resume_id, pair_ids) for resume_id, pair_ids in to_start.items()])
 
     async def _submit(self, resume_id: str, pair_ids: list[str]) -> int:
         try:

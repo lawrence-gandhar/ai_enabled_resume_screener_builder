@@ -1,0 +1,36 @@
+"""What a CV's worker does, in order, and how a failure is written onto the CV."""
+
+from ai_kit.graph.isolated import Step
+
+from app.modules.resume_builder.matching.rate_job import RateJob
+from app.modules.resume_builder.models import Resume
+from app.modules.resume_builder.repository import Repository
+from app.modules.resume_builder.resumes.ingest import STEPS, IngestJob
+
+
+def cv_steps(ingest: IngestJob, rate: RateJob) -> list[Step]:
+    """Reading the CV (skipped when it is read), then rating what its chosen requirements need."""
+    def step(call) -> Step:
+        async def run(state: dict) -> dict:
+            await call(state["resume_id"])
+            return {}
+
+        return run
+
+    return [*(step(getattr(ingest, name)) for name in STEPS), step(rate.rate)]
+
+
+class FailureRecorder:
+    """After a CV's worker gave up: a CV not read yet is marked failed; a read one fails its pairs being rated."""
+
+    def __init__(self, repository: Repository, rate: RateJob) -> None:
+        self._repository, self._rate = repository, rate
+
+    async def __call__(self, state: dict, code: str) -> None:
+        resume = await self._repository.get(Resume, state["resume_id"])
+        if resume is None:
+            return
+        if resume.is_read:
+            await self._rate.fail(resume.id, code)
+        else:
+            await self._repository.change(Resume, resume.id, status="failed", error_code=code)
