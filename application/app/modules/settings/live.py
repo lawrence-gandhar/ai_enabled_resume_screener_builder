@@ -1,0 +1,62 @@
+"""The settings in force while the application runs: the latest snapshot, or .env until one exists."""
+
+from ai_kit.llm.live import GatewayConfig
+from service_kit.crypto import DecryptionError, Sealed, SecretCipher
+
+from app.module import LiveValues, T
+from app.modules.settings.repository import SettingsRepository
+from app.modules.settings.service import _context
+
+
+class LiveView:
+    """The base settings with the changeable values read live; everything else comes from the base."""
+
+    def __init__(self, live: "SnapshotLive", base: object) -> None:
+        self._live, self._base = live, base
+
+    def __getattr__(self, name: str):
+        values = self._live.current()
+        mapping = {"max_upload_mb": values.max_upload_mb, "max_pages": values.max_pages,
+                   "interview_max_pages": values.interview_max_pages, "portal_url": values.portal_url,
+                   "llm_context_size": values.context_size, "text_limit": values.context_size * 2}
+        return mapping[name] if name in mapping else getattr(self._base, name)
+
+
+class SnapshotLive:
+    def __init__(self, repository: SettingsRepository, cipher: SecretCipher, defaults: dict[str, str]) -> None:
+        self._repository, self._cipher, self._defaults = repository, cipher, defaults
+        self._values = self._build(0, {name: {"value": value} for name, value in defaults.items()})
+
+    def current(self) -> LiveValues:
+        return self._values
+
+    async def refresh(self) -> None:
+        if await self._repository.latest_revision() == self._values.revision:
+            return
+        snapshot = await self._repository.latest_snapshot()
+        if snapshot is not None:
+            self._values = self._build(snapshot.revision, snapshot.values)
+
+    def view(self, base: T) -> T:
+        return LiveView(self, base)  # type: ignore[return-value]
+
+    def _build(self, revision: int, stored: dict[str, dict]) -> LiveValues:
+        def value(name: str) -> str:
+            return stored[name]["value"]
+
+        try:
+            chat_key, embed_key, unreadable = self._key(stored, "chat_key"), self._key(stored, "embed_key"), False
+        except DecryptionError:
+            chat_key, embed_key, unreadable = "", "", True  # never fall back to the .env keys
+        gateway = GatewayConfig(value("gateway_url"), chat_key, embed_key, value("chat_model"),
+                                value("embed_model"), int(value("timeout")), keys_unreadable=unreadable)
+        return LiveValues(revision, gateway, int(value("context_size")), int(value("max_upload_mb")),
+                          int(value("max_pages")), int(value("interview_max_pages")), value("portal_url"))
+
+    def _key(self, stored: dict[str, dict], name: str) -> str:
+        entry = stored[name]
+        if "value" in entry:  # the .env default, in plain text
+            return entry["value"]
+        if not entry["token"]:
+            return ""
+        return self._cipher.decrypt(Sealed(entry["token"], entry["key_id"]), context=_context(name))

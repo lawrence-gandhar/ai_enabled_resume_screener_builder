@@ -2,8 +2,9 @@
 
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
-from typing import Protocol
+from typing import Protocol, TypeVar
 
+from ai_kit.llm.live import GatewayConfig
 from litestar import Request
 from service_kit.auth.service import Authenticator
 from service_kit.permissions import PermissionChecker
@@ -31,6 +32,33 @@ class RequirementDirectory(Protocol):
         """All requirements, newest first."""
 
     async def find(self, requirement_id: str) -> RequirementInfo | None: ...
+
+
+T = TypeVar("T")
+
+
+@dataclass(frozen=True)
+class LiveValues:
+    """The settings that can change while the application runs."""
+
+    revision: int
+    gateway: GatewayConfig
+    context_size: int
+    max_upload_mb: int
+    max_pages: int
+    interview_max_pages: int
+    portal_url: str
+
+
+class LiveSettings(Protocol):
+    def current(self) -> LiveValues:
+        """The values in force now; never waits on the database."""
+
+    async def refresh(self) -> None:
+        """Pick up a newer snapshot if there is one."""
+
+    def view(self, base: T) -> T:
+        """A copy of the settings object whose changeable values are read live."""
 
 
 @dataclass(frozen=True)
@@ -62,6 +90,7 @@ class Module:
     templates: object  # folder
     jobs: dict[str, JobHandler] = field(default_factory=dict)  # by kind, unique across modules
     requirements: RequirementDirectory | None = None  # set by the module that owns requirements
+    live: LiveSettings | None = None  # set by the module that owns the settings
 
 
 @dataclass(frozen=True)
