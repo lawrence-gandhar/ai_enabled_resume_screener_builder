@@ -114,3 +114,80 @@ def test_a_paused_batch_stops_before_the_next_step():
     result = run(graph.compile(checkpointer=InMemorySaver()).ainvoke(
         {**STATE, "outcomes": []}, {"configurable": {"thread_id": "t"}}))
     assert "__interrupt__" in result and log == ["one"]
+
+
+def test_activity_is_told_when_each_named_step_starts_and_ends():
+    seen = []
+
+    async def on_activity(state, name, event, attempt):
+        seen.append((name, event))
+
+    run(pipeline(steps_that_record([]), item_key="resume_id", is_paused=never_paused, on_activity=on_activity,
+                 names=["read", "rate", "save"])(STATE))
+    assert seen == [("read", "start"), ("read", "end"), ("rate", "start"), ("rate", "end"),
+                    ("save", "start"), ("save", "end")]
+
+
+def test_a_failing_step_starts_but_does_not_end():
+    seen = []
+
+    async def on_activity(state, name, event, attempt):
+        seen.append((name, event))
+
+    run(pipeline(steps_that_record([], "two", ModelError("model_unauthorized")), item_key="resume_id",
+                 is_paused=never_paused, on_activity=on_activity, names=["a", "b", "c"])(STATE))
+    assert seen == [("a", "start"), ("a", "end"), ("b", "start")]
+
+
+def test_an_activity_hook_that_breaks_never_breaks_the_work():
+    async def on_activity(state, name, event, attempt):
+        raise RuntimeError("display is down")
+
+    update = run(pipeline(steps_that_record([]), item_key="resume_id", is_paused=never_paused,
+                          on_activity=on_activity)(STATE))
+    assert update["outcomes"][0]["status"] == "done"
+
+
+def test_a_retry_tells_which_attempt_is_next():
+    from ai_kit.graph.isolated import isolated
+
+    told, calls = [], []
+
+    async def flaky(state):
+        calls.append(1)
+        if len(calls) < 3:
+            raise ModelError("model_timeout")
+        return {}
+
+    async def no_sleep(seconds):
+        return None
+
+    async def on_retry(state, attempt):
+        told.append(attempt)
+
+    run(isolated(flaky, item_key="resume_id", sleep=no_sleep, on_retry=on_retry)(STATE))
+    assert told == [2, 3]
+
+
+def test_a_pause_is_told_before_the_run_stops():
+    from ai_kit.graph.gate import gate
+    from langgraph.errors import GraphInterrupt
+
+    told = []
+
+    async def paused(batch_id):
+        return True
+
+    async def on_pause(state):
+        told.append(state["resume_id"])
+
+    async def step(state):
+        return {}
+
+    try:
+        run(gate(paused, on_pause=on_pause)(step)(STATE))
+    except GraphInterrupt:
+        pass
+    except RuntimeError:  # interrupt() needs a running graph outside of tests
+        pass
+    assert told == ["r1"]

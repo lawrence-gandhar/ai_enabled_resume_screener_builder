@@ -3,9 +3,9 @@
 from datetime import datetime
 
 from ai_kit.graph.runner import UNFINISHED
-from service_kit.columns import created, primary_id, updated
+from service_kit.columns import created, owner, primary_id, updated
 from service_kit.db import Base
-from sqlalchemy import JSON, Boolean, DateTime, Integer, Text
+from sqlalchemy import JSON, Boolean, DateTime, Integer, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 
@@ -31,3 +31,20 @@ class AnalysisBatch(Base):
     @property
     def is_unfinished(self) -> bool:
         return self.status in UNFINISHED
+
+
+class BatchItem(Base):
+    """What one CV of a batch is doing right now. Written as the worker moves, only to be shown to the Admin."""
+
+    __tablename__ = "batch_item"
+    __table_args__ = (UniqueConstraint("batch_id", "resume_id", name="uq_batch_item"),)
+
+    id: Mapped[str] = primary_id()
+    batch_id: Mapped[str] = owner("analysis_batch")
+    resume_id: Mapped[str] = mapped_column(Text)
+    step: Mapped[str] = mapped_column(Text, default="")  # a step name, empty before the first one
+    state: Mapped[str] = mapped_column(Text, default="waiting")  # waiting, running, retrying, paused, done, failed, skipped
+    attempt: Mapped[int] = mapped_column(Integer, default=1)
+    error_code: Mapped[str] = mapped_column(Text, default="")
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)  # when this step began
+    updated_at: Mapped[datetime] = updated()

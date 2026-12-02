@@ -99,6 +99,12 @@ may allow more. The number is read when a batch starts.
   **Resume** appears once the batch has really stopped. **Resume** also continues a batch cut off by a restart (after an
   hour without any CV finishing, the batch is treated as lost). **Retry failed** runs only the CVs that failed, or
   that never finished if the run itself broke; for a rating batch the failed ratings are queued again first.
+- Under the counts, a list shows what the CVs at work are doing, so you need not watch the screen: the
+  step in plain words (*Reading the PDF*, *Reading the CV with the model*, *Indexing the text*,
+  *Matching to a person*, *Rating against the requirement*), how long it has been on that step, and
+  *Retrying, attempt 2 of 3* after a temporary failure. A paused CV shows where it stopped, a failed one
+  its reason, and one that has not moved for an hour shows **Stalled**. It lists up to 8 CVs (those at work
+  first) and counts the rest.
 - Steps that are already done are not repeated: a CV that was read is not read again.
 - Nothing restarts by itself. Only a click starts the model.
 - The progress of a batch is saved in PostgreSQL by the `migrate` service's `python -m app.checkpoints`

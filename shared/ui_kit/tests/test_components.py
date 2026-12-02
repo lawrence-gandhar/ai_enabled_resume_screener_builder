@@ -308,3 +308,14 @@ def test_a_match_row_can_offer_a_tick_box_to_compare():
     assert 'type="checkbox"' in html and 'form="compare-form"' in html and 'name="people" value="p1"' in html
     plain = render(use("match_row") + "{% call(cv) match_row(c, 1) %}{% endcall %}", c=candidate)
     assert "checkbox" not in plain
+
+
+def test_a_batch_lists_what_its_cvs_are_doing_and_how_many_are_not_listed():
+    from ui_kit import Badge, Column, Table
+
+    table = Table("batch-activity", [Column("cv", "CV"), Column("state", "State")],
+                  [{"cv": "<b>Ann</b>", "state": Badge("Working", "warning")}])
+    html = render(use("batch_status") + "{{ batch_status(b) }}", b=batch(activity=table, more=3))
+    assert "ui-batch__activity" in html and "Working" in html and "&lt;b&gt;Ann" in html
+    assert "+3 more not listed" in html
+    assert "ui-batch__activity" not in render(use("batch_status") + "{{ batch_status(b) }}", b=batch())

@@ -7,7 +7,7 @@ from ai_kit.graph.runner import FINISHED, BatchRunner
 from ai_kit.jobs import JobQueue
 from service_kit.audit.service import AuditService
 
-from app.modules.resume_builder.batches.models import AnalysisBatch
+from app.modules.resume_builder.batches.models import AnalysisBatch, BatchItem
 from app.modules.resume_builder.batches.repository import BatchRepository
 from app.modules.resume_builder.matching.ratings import RatingService
 from app.modules.resume_builder.matching.repository import RatingRepository
@@ -17,6 +17,7 @@ from app.modules.resume_builder.resumes.service import ResumeService
 
 logger = logging.getLogger(__name__)
 START, RETRY = "batch", "batch_retry"  # the two job kinds
+ACTIVITY_SHOWN = 8  # CVs listed under a batch's progress; the rest are only counted
 
 
 class BatchService:
@@ -33,6 +34,15 @@ class BatchService:
     async def current(self, kind: str) -> AnalysisBatch | None:
         """The newest batch of this kind, for the screen that shows progress."""
         return await self._batches.latest(kind)
+
+    async def activity(self, batch_id: str, limit: int = ACTIVITY_SHOWN) -> list[tuple[BatchItem, str]]:
+        """What the CVs most worth watching are doing, with the name to show for each."""
+        shown = []
+        for item in await self._batches.items(batch_id, limit):
+            resume = await self._repository.get(Resume, item.resume_id)
+            if resume is not None:  # a deleted CV has nothing left to watch
+                shown.append((item, resume.display_name))
+        return shown
 
     async def start_analyze(self, actor: str, resume_ids: list[str]) -> int:
         """One batch for the CVs that were never read and are not waiting. Returns how many."""
@@ -66,6 +76,7 @@ class BatchService:
                 await self._rating_store.mark(failed, "queued")
             # Leaving the finished status first means a second click cannot queue a second retry.
             await self._batches.change(batch_id, status="pending", finished_at=None)
+            await self._batches.reset_failed_items(batch_id)
             if not await self._enqueue(RETRY, batch_id):
                 await self._batches.change(batch_id, status=batch.status, finished_at=batch.finished_at)
                 return

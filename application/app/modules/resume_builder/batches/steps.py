@@ -8,6 +8,9 @@ from app.modules.resume_builder.repository import Repository
 from app.modules.resume_builder.resumes.ingest import STEPS, IngestJob
 
 
+STEP_NAMES = [*STEPS, "rate"]  # in the order cv_steps runs them
+
+
 def cv_steps(ingest: IngestJob, rate: RateJob) -> list[Step]:
     """Reading the CV (skipped when it is read), then rating what its chosen requirements need."""
     def step(call) -> Step:

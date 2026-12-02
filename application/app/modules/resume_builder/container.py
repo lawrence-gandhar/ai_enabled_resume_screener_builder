@@ -20,7 +20,7 @@ from app.module import LiveSettings
 from app.modules.resume_builder.batches.graph import build_graph, initial
 from app.modules.resume_builder.batches.repository import BatchRepository
 from app.modules.resume_builder.batches.service import RETRY, START, BatchService
-from app.modules.resume_builder.batches.steps import FailureRecorder, cv_steps
+from app.modules.resume_builder.batches.steps import STEP_NAMES, FailureRecorder, cv_steps
 from app.modules.resume_builder.cv.render import PdfRenderer
 from app.modules.resume_builder.cv.service import CVService
 from app.modules.resume_builder.matching.judge import Judge
@@ -103,9 +103,14 @@ def build_services(
         batch = await batch_repository.get(batch_id)
         return bool(batch and batch.paused)
 
+    async def on_outcome(state: dict, outcome: dict) -> None:
+        await batch_repository.finish_item(state["batch_id"], state["resume_id"], outcome["status"], outcome["code"])
+        await batch_repository.bump(state["batch_id"], outcome["status"])
+
     worker = pipeline(cv_steps(ingest, rate), item_key="resume_id", is_paused=is_paused,
-                      on_failure=FailureRecorder(repository, rate),
-                      on_outcome=lambda state, outcome: batch_repository.bump(state["batch_id"], outcome["status"]))
+                      on_failure=FailureRecorder(repository, rate), on_outcome=on_outcome, names=STEP_NAMES,
+                      on_activity=lambda state, step, event, attempt: batch_repository.activity(
+                          state["batch_id"], state["resume_id"], step, event, attempt))
     runner = BatchRunner(
         batch_repository, lambda checkpointer: build_graph(worker, checkpointer), initial,
         lambda: settings.analysis_concurrency,

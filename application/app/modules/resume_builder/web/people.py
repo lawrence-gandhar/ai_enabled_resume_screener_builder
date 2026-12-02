@@ -36,6 +36,7 @@ async def _list_context(request: Request, query: str = "") -> dict:
     for resume in resumes:
         if resume.person_id:
             file_counts[resume.person_id] = file_counts.get(resume.person_id, 0) + 1
+    batch = await found.batches.current("analyze")
     reading = [r for r in resumes if is_busy(r)]
     pending = [r for r in resumes if not r.is_read and not is_busy(r)]
     return {
@@ -43,7 +44,7 @@ async def _list_context(request: Request, query: str = "") -> dict:
             shown, skills, {p.id: match_presenter.fit_badges(fits, p.id) for p in shown}, file_counts),
         "uploads": presenter.uploads_table(reading) if reading else None,
         "pending": presenter.pending_list(pending) if pending else None, "total": len(people), "query": query,
-        "batch": batch_presenter.batch_progress(await found.batches.current("analyze"), "/people"),
+        "batch": batch_presenter.batch_progress(batch, "/people", await found.batches.activity(batch.id) if batch else []),
         "polling": any(is_busy(r) for r in resumes) or await found.matches.rating_busy([r.id for r in resumes]),
     }
 

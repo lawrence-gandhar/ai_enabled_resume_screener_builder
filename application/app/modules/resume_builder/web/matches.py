@@ -24,11 +24,12 @@ async def _results_context(request: Request, requirement_id: str, number: int = 
     found = services(request)
     view = await found.matches.view(requirement_id, number)
     base = link(f"/requirements/{requirement_id}/matches", q=q, choose=choose)
+    batch = await found.batches.current("rate")
     return {"requirement_id": requirement_id, "view": view, "cvs": await found.cvs.existing(requirement_id),
             "unfinished": presenter.unfinished_table(requirement_id, view.unfinished),
             "pages": Page(view.page, view.pages, base), "choose": choose, "page_size": paging.PAGE_SIZE,
-            "batch": batch_presenter.batch_progress(await found.batches.current("rate"),
-                                                    f"/requirements/{requirement_id}/matches")}
+            "batch": batch_presenter.batch_progress(batch, f"/requirements/{requirement_id}/matches",
+                                                    await found.batches.activity(batch.id) if batch else [])}
 
 
 class MatchController(Controller):
