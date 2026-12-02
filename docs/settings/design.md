@@ -67,6 +67,7 @@ Settings                                            [Test connection] [Save] [Re
 
 - **Save** stores the values as a draft and applies nothing. **Reload settings** applies the saved draft everywhere. A banner shows while the draft differs from what is live.
 - **API keys** are typed, never shown back. The page shows "•••• " and the last four characters, and **Replace** opens an empty box. An empty box on Save keeps the stored key.
+- The gateway address the Admin types receives the chat and embedding keys on every Test, Reload check and job, and an `http://` address sends them in clear text. The page says so beside the address.
 - **Test connection** checks the draft values, not the live ones: chat model listed by the gateway for the chat key, and a one-text embedding with the embedding key returning 768 numbers. It reports the same plain messages as the dashboard (not offered, key refused, limit reached, unreachable, timed out).
 - **Reload** runs the same test first. If it fails, nothing is applied and the reason is shown; a tick box "Reload anyway" overrides this for any failure, as a deliberate Admin choice, for example when the gateway is being restarted. The override is audited. (my call)
 - If the embedding model changed, Reload says that documents and CVs must be vectorized again, as the README already states. It is a warning only: no other module's data or status is changed by Reload. (my call) Test connection still refuses a model that does not return 768 numbers.

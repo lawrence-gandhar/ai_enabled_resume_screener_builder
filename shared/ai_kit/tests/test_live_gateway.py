@@ -65,3 +65,24 @@ def test_model_property_follows_the_config():
 def test_the_message_exists():
     from ai_kit.errors import MESSAGES
     assert MESSAGES["model_keys_unreadable"] == "The stored API keys cannot be read. Enter them again in Settings."
+
+
+def test_repr_omits_both_keys():
+    text = repr(config(chat_key="secret-chat-key", embed_key="secret-embed-key"))
+    assert "secret-chat-key" not in text and "secret-embed-key" not in text
+    assert "http://one:8000" in text
+
+
+def test_a_key_only_change_rebuilds_the_client():
+    seen = []
+
+    def handler(request):
+        seen.append(request.headers["authorization"])
+        return reply(request)
+
+    current = [config()]
+    live = LiveGatewayClient(lambda: current[0], httpx.MockTransport(handler))
+    asyncio.run(live.generate("s", "u", Answer))
+    current[0] = config(chat_key="new-chat-key")
+    asyncio.run(live.generate("s", "u", Answer))
+    assert seen == ["Bearer chat-key", "Bearer new-chat-key"]

@@ -1,4 +1,6 @@
-"""Settings: the gateway, file limits and portal link an admin can change. The application uses only `build`."""
+"""Settings: the gateway, file limits and portal link an admin can change.
+
+The application uses `build` and, for the gateway check it lets tests replace, the `service.Tester` type."""
 
 import base64
 from pathlib import Path

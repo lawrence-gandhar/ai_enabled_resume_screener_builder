@@ -18,6 +18,8 @@ NOTICES = {
     "reloaded": "Settings reloaded.",
     "reloaded_embedding": f"Settings reloaded. {VECTORIZE_AFTER}",
 }
+GATEWAY_WARNING = ("Both API keys are sent to this address on every test, reload check and job. "
+                   "An http:// address sends them in clear text.")
 TESTED = "The gateway answered: the chat model is offered and the embedding model returns 768 numbers."
 
 
@@ -26,6 +28,8 @@ def _help(setting: Setting, draft: Draft) -> str:
         stored = draft.values[setting.name]
         text = (f"Stored key {stored}. Type a new key to replace it, or leave the box empty to keep it."
                 if stored else "No key is stored. Type the key.")
+    elif setting.name == "gateway_url":
+        text = GATEWAY_WARNING
     elif setting.kind == "int":
         text = f"From {setting.low} to {setting.high}."
     else:

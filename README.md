@@ -304,6 +304,9 @@ sealed in the database at once) and marked "Starting value from .env". Until the
 applies as before. After the first Reload the database wins, and later edits to those values in
 `.env` are ignored.
 
+The gateway address you type receives both API keys on every Test, Reload check and job, so enter only
+an address you trust; an `http://` address sends the keys in clear text.
+
 API keys are shown masked, with the last four characters, and are never shown back. Type a new key to
 replace one; leave the box empty to keep it. If the stored keys cannot be read (`ENCRYPTION_KEY`
 changed), the page says so and the keys must be entered again; the gateway is not set up until then.

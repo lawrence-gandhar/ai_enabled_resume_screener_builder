@@ -7,6 +7,7 @@ from ai_kit.errors import Rejected
 from ai_kit.settings import MAX_UPLOAD_MB
 
 KEY_FIELDS = ("chat_key", "embed_key")
+MAX_LENGTH = {"url": 2048, "secret": 512, "text": 200}
 
 
 @dataclass(frozen=True)
@@ -38,7 +39,11 @@ FIELDS = (
 def _check(field: Field, raw: str) -> str:
     """The cleaned value, or a ValueError carrying the message for the admin."""
     value = (raw or "").strip()
+    if len(value) > MAX_LENGTH.get(field.kind, len(value)):
+        raise ValueError(f"Use at most {MAX_LENGTH[field.kind]} characters.")
     if field.kind == "secret":
+        if any(char.isspace() for char in value):
+            raise ValueError("A key cannot contain spaces or line breaks. Paste it again without them.")
         return value
     if field.kind == "text":
         if not value:
