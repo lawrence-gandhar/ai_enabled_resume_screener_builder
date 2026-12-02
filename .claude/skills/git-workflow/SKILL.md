@@ -12,13 +12,33 @@ ahead of it. Two branches never each hold commits the other lacks.
 main ──→ feature/people-profiles ──→ feature/interview-management   (each contains the one before)
 ```
 
+## The flow, in this order
+
+Every change goes through these steps. Never commit on `main`.
+
+1. **Pull.** `git fetch --all --prune`, `git switch main`, `git pull --ff-only`. Stop if `main` is diverged.
+2. **Create the branch** from that `main`: `git switch -c feature/<topic>` (or `fix/<topic>`).
+3. **Merge with main.** Before committing, and again before the PR if `main` moved, bring the branch level
+   with it: `git fetch origin && git merge --ff-only origin/main` (on a branch with no commits yet this
+   is a no-op). If it refuses, the branch has diverged: stop and ask (see "Merge and pull").
+4. **Commit the changes**, as in "Commit" below (tests, README, staged by path, message).
+5. **Raise the PR.** `git push -u origin <branch>`, then `gh pr create --base main` with a short summary
+   and test plan, ending with the attribution line the session gives.
+6. **Merge the PR.** `gh pr merge <number> --merge` (the repo's existing PRs are merge commits), then
+   `git switch main` and `git pull --ff-only` so local `main` has it. Leave the branch unless asked to
+   delete it.
+
+Steps 1-4 are taken when the owner asks for a change to be built or committed. Steps 5 and 6 are taken only
+when the owner asks to raise the PR or merge it ("raise PR and merge" covers both). Report what was done
+after each step; if tests fail or a step is refused, stop there.
+
 ## When to act
 
 | Action | Allowed when |
 |---|---|
 | Commit | The owner asks, or an approved plan has a commit step |
-| Create a branch | The owner asks for one |
-| Merge, push, open a pull request | The owner asks for that action; asking to commit is not asking to merge or push |
+| Create a branch | The owner asks for one, or starts a change that needs a commit (step 2 of the flow) |
+| Merge, push, open a pull request, merge a PR | The owner asks for that action; asking to commit is not asking to merge or push |
 | Rebase, amend or reset published commits, force push, delete a branch | The owner asks, after hearing what will be lost or rewritten |
 
 ## Branches
