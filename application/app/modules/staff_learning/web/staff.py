@@ -131,7 +131,7 @@ class StaffController(Controller):
         for domain in await found.domains.all():
             if documents := await found.materials.visible(domain.key):
                 shelves.append(materials.shelf(domain, documents))
-        return app_page(request, "staff_materials.html", f"{PATH}/materials", title="Study materials",
+        return app_page(request, "staff_materials.html", "/academy/resources", title="Study materials",
                         shelves=shelves)
 
     @get("/materials/{document_id:str}")

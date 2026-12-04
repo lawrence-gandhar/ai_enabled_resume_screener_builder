@@ -1,0 +1,14 @@
+{% extends "layout/layout.html" %}
+{% from "page_header/page_header.html" import page_header %}
+{% from "page_grid/page_grid.html" import page_stack %}
+{% from "card/card.html" import card %}
+{% from "empty_state/empty_state.html" import empty_state %}
+{% block content %}
+{{ page_header(shelf.title, shelf.subtitle) }}
+{% call page_stack() %}
+  {% call card() %}{{ empty_state(shelf.empty, shelf.icon) }}{% endcall %}
+  {% if admin_materials %}{% call card("From the Admin") %}
+    <p>Documents the Admin released for you to read before a test: <a href="/staff/materials">Study materials</a>.</p>
+  {% endcall %}{% endif %}
+{% endcall %}
+{% endblock %}

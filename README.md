@@ -8,6 +8,7 @@ One web application, running in Docker, made of modules:
 | Resume Builder | Analyzes PDF CVs, rates the CVs you choose against requirements and generates tailored CVs |
 | Interview Management | Stores PDF documents, writes interview questions from them, and manages the people invited to tests |
 | Staff Learning | Lets staff take tests as often as they like, see their growth by domain and download study materials; the Admin follows each person's progress |
+| Academy | Staff-made courses and resources for staff to learn from. Phase 1 gives staff the Academy menu with empty pages; courses, resources, enrolment and ratings come in later phases |
 | Settings | Sets the AI gateway, upload limits and the portal's link address from the browser, without a Docker restart |
 
 The modules share one Admin sign-in, menu, dashboard and audit log. Test takers use a separate portal. In Data Management, choosing tables,
@@ -319,7 +320,7 @@ Admin, with the username and password the Admin gave them on the **Participants*
 | Role | Signs in at | Sees |
 |---|---|---|
 | Admin | The Admin app | Everything, plus **Domains**, **Study materials** and **Staff progress** under Staff Learning |
-| Staff | The Admin app | Only their own menu: **Dashboard**, **Tests**, **My results**, **Study materials**. No Admin page opens for them |
+| Staff | The Admin app | Only their own menu: **Dashboard**, **Tests**, **My results** and an **Academy** dropdown (**My Learning**, **Catalog**, **Created Courses**, **Resources**). No Admin page opens for them |
 | Candidate | The test portal | Only their assigned tests. A candidate cannot sign in to the Admin app |
 
 1. **Make someone staff:** on **Participants**, edit a candidate and choose **Staff** (or add the person as
@@ -337,13 +338,14 @@ Admin, with the username and password the Admin gave them on the **Participants*
 5. **Dashboard:** tests taken, passed, average and best rating, and a card for each domain the person has
    attempted with the best and latest rating and a small trend.
 6. **Study materials:** documents are hidden from staff until the Admin ticks them on **Study
-   materials** and presses save. Only documents linked to a test can be shown. Staff download them from their own
-   **Study materials** page; the visible mark is checked on every download.
+   materials** and presses save. Only documents linked to a test can be shown. Staff reach them from **Academy > Resources**,
+   which links to the **Study materials** page; the visible mark is checked on every download. The four Academy pages are
+   empty for now.
 7. **Staff progress** (Admin): a list of staff with tests taken, passed, average, best and growth, and a page
    for each person with first, latest and change in rating, monthly averages, their domains and every
    finished attempt. The **Dashboard** adds Staff Learning tiles (staff members, staff tests taken, staff passed,
    average rating this month) and the organisation's average rating by month.
-8. **Courses** are not available yet. They arrive with the Academic module; until then the Admin's page for a
+8. **Courses** are not available yet. They arrive with the [Academy](docs/academy/design.md), which is designed but not built; until then the Admin's page for a
    person shows an empty Courses section.
 
 Deleting a participant also deletes their attempts, so their staff progress goes with them.
@@ -476,10 +478,10 @@ docker stop rs-throwaway
 | Path | Contents |
 |---|---|
 | `application/app/` | Sign-in wiring, menu, dashboard and worker |
-| `application/app/modules/<module>/` | One module each (Data Management, Resume Builder, Interview Management, Staff Learning, Settings); modules never import each other |
+| `application/app/modules/<module>/` | One module each (Data Management, Resume Builder, Interview Management, Staff Learning, Academy, Settings); modules never import each other |
 | `shared/ui_kit/` | Reusable components, one folder each with its template and CSS |
 | `shared/service_kit/` | Settings, logging, audit, login, web setup, data access and paging |
 | `shared/ai_kit/` | Model client, PDF reading, text vectors, file storage, background jobs, and `graph/`: the batch kit (retry, pause, per-item workers, checkpoints, runner) |
-| `docs/` | [Architecture](docs/architecture.md), and each module's design and plans. [Staff Learning](docs/staff_learning/design.md) is built; see the Staff Learning section above |
+| `docs/` | [Architecture](docs/architecture.md), and each module's design and plans. [Staff Learning](docs/staff_learning/design.md) is built; see the Staff Learning section above. The [Academy](docs/academy/design.md) (staff-made courses) is designed; phase 1, the menu and empty pages, is built |
 | `system_designs/` | System and data flow diagrams |
 | `.claude/skills/git-workflow/` | Rules for commits, commit messages, branches and merges |

@@ -102,9 +102,9 @@ def test_a_staff_menu_replaces_the_admin_menu_on_the_staff_dashboard(admin, web)
     sign_in(web, "sam", SECRET)
     reply = get(web, "/staff")
     assert reply.status_code == 200
-    for entry in ("/staff", "/staff/tests", "/staff/results", "/staff/materials"):
+    for entry in ("/staff", "/staff/tests", "/staff/results"):
         assert f'href="{entry}"' in reply.text
-    for label in ("Dashboard", "Tests", "My results", "Study materials"):
+    for label in ("Dashboard", "Tests", "My results"):
         assert label in reply.text
     for entry in ("/connections", "/people", "/requirements", "/audit", "/settings", "/interview/results",
                   "/interview/documents", "/interview/participants"):

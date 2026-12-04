@@ -4,7 +4,7 @@ from service_kit.auth.service import Authenticator, EnvAdminAuthenticator
 from service_kit.permissions import Actor
 
 # Permission names, the same strings as the staff learning module's own.
-STAFF_ALLOWED = frozenset({"view_dashboard", "use_learning"})
+STAFF_ALLOWED = frozenset({"view_dashboard", "use_learning", "use_academy"})
 
 
 class StaffAdminAuthenticator:

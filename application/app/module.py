@@ -194,6 +194,7 @@ class Module:
     live: LiveSettings | None = None  # set by the module that owns the settings
     exams: ExamGateway | None = None  # set by the module that owns the exams
     staff_navigation: tuple[tuple[str, str, str], ...] = ()  # label, address, icon: what staff see
+    staff_menu_icon: str = ""  # when set, the staff items form a dropdown titled with the module's name
 
 
 @dataclass(frozen=True)
