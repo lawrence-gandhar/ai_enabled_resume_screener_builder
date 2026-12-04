@@ -72,7 +72,8 @@ The model runs only when you press **Analyze selected**, **Analyze all**, **Anal
 
    Both lists put likely matches first, from listed skills and earlier answers, without a score.
 5. **Read the results** on the **Matches** page. People are listed under **Meets requirement** or
-   **Below pass score**. Expand one to see each criterion with the quote behind it. The best CV is
+   **Below pass score**, each as a table that scrolls sideways: one row per person, one coloured dot per
+   criterion (green met, orange partial, red not met, grey not checked). Click a name to see each criterion with the quote behind it. The best CV is
    marked **Recommended**. **Download** it, **Create CV** for a tailored PDF, or **Remove** it from
    the requirement.
 6. **Compare** candidates: tick 2 to 5 people on the **Matches** page and press **Compare selected**.

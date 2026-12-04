@@ -1,6 +1,6 @@
 {% from "card/card.html" import card %}
 {% from "empty_state/empty_state.html" import empty_state %}
-{% from "match_row/match_row.html" import match_row %}
+{% from "match_row/match_row.html" import match_table %}
 {% from "table/table.html" import table %}
 {% from "pagination/pagination.html" import pagination %}
 {% from "page_grid/page_grid.html" import page_stack %}
@@ -8,8 +8,8 @@
 {% from "compare_bar/compare_bar.html" import compare_bar %}
 {% macro candidates(title, found, total, first, hint) %}
 {% call card(title ~ " (" ~ total ~ ")") %}
-  {% for candidate in found %}
-    {% call(cv) match_row(candidate, first + loop.index0, pick=True) %}
+  {% if found %}
+    {% call(candidate, cv) match_table(found, first, pick=True) %}
       <a class="btn btn-light ui-button" href="/people/{{ candidate.person_id }}/files/{{ cv.resume_id }}"><i class="las la-download"></i>Download</a>
       {% if cv.resume_id in cvs %}<a class="btn btn-light ui-button" href="/cv/{{ cvs[cv.resume_id] }}"><i class="las la-eye"></i>View CV</a>{% endif %}
       <button type="button" class="btn btn-primary ui-button" hx-post="/requirements/{{ requirement_id }}/cv/{{ cv.resume_id }}" hx-disabled-elt="this"><i class="las la-file-signature"></i>Create CV</button>
@@ -17,7 +17,7 @@
     {% endcall %}
   {% else %}
     <p class="text-secondary px-3 py-3 mb-0">{{ "On another page." if total else hint }}</p>
-  {% endfor %}
+  {% endif %}
 {% endcall %}
 {% endmacro %}
 <div id="results-region"{% if view.polling %} hx-get="/requirements/{{ requirement_id }}/results?seen={{ view.version }}&amp;page={{ view.page }}&amp;choose={{ choose }}" hx-trigger="every 5s" hx-swap="outerHTML"{% endif %}>
