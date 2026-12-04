@@ -1,0 +1,31 @@
+{% extends "layout/layout.html" %}
+{% from "page_header/page_header.html" import page_header %}
+{% from "page_grid/page_grid.html" import page_stack %}
+{% from "card/card.html" import card %}
+{% from "empty_state/empty_state.html" import empty_state %}
+{% from "form_field/form_field.html" import form_field %}
+{% from "form_actions/form_actions.html" import form_actions %}
+{% block content %}
+{{ page_header(title, subtitle) }}
+{% call page_stack() %}
+  {% if error %}<div class="alert alert-danger" role="alert">{{ error }}</div>{% endif %}
+  {% call card("My courses") %}
+    {% if courses %}
+    <div class="ui-table"><table class="table mb-0">
+      <thead><tr><th scope="col">Title</th><th scope="col">Status</th><th scope="col">Lessons</th><th scope="col"></th></tr></thead>
+      <tbody>{% for item in courses %}
+        <tr><td><a href="{{ item.view }}">{{ item.title }}</a></td><td><span class="badge text-bg-light">{{ item.status }}</span></td><td>{{ item.lessons }}</td>
+          <td><div class="ui-table__actions"><a class="btn btn-sm btn-light" href="{{ item.edit }}"><i class="las la-pen"></i>Edit</a></div></td></tr>
+      {% endfor %}</tbody>
+    </table></div>
+    {% else %}{{ empty_state(empty, "la-chalkboard-teacher") }}{% endif %}
+  {% endcall %}
+  {% call card("New course") %}
+  <form method="post" action="/academy/courses" novalidate class="p-3">
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+    {% for field in fields %}{{ form_field(field) }}{% endfor %}
+    {% call form_actions() %}<button type="submit" class="btn btn-primary ui-button"><i class="las la-plus"></i>New course</button>{% endcall %}
+  </form>
+  {% endcall %}
+{% endcall %}
+{% endblock %}

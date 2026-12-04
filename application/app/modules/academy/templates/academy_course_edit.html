@@ -1,0 +1,72 @@
+{% extends "layout/layout.html" %}
+{% from "page_header/page_header.html" import page_header %}
+{% from "page_grid/page_grid.html" import page_stack %}
+{% from "card/card.html" import card %}
+{% from "form_field/form_field.html" import form_field %}
+{% from "form_actions/form_actions.html" import form_actions %}
+{% macro lesson_fields(note, title, resource_id, tag) %}
+  <div class="ui-field"><label class="form-label ui-field__label" for="title-{{ tag }}">Title</label>
+    <input class="form-control" id="title-{{ tag }}" name="title" type="text" value="{{ title }}" required></div>
+  <div class="ui-field"><label class="form-label ui-field__label" for="note-{{ tag }}">Note</label>
+    <textarea class="form-control" id="note-{{ tag }}" name="note" rows="3">{{ note }}</textarea></div>
+  <div class="ui-field"><label class="form-label ui-field__label" for="resource-{{ tag }}">Resource</label>
+    <select class="form-select" id="resource-{{ tag }}" name="resource_id">
+      <option value="">No resource</option>
+      {% for choice in resources %}<option value="{{ choice.id }}"{% if choice.id == resource_id %} selected{% endif %}>{{ choice.title }}</option>{% endfor %}
+    </select></div>
+{% endmacro %}
+{% macro post_button(action, label, icon, name="", value="") %}
+  <form method="post" action="{{ action }}" class="d-inline">
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+    {% if name %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endif %}
+    <button type="submit" class="btn btn-sm btn-light"><i class="las {{ icon }}"></i>{{ label }}</button>
+  </form>
+{% endmacro %}
+{% block content %}
+{{ page_header(course.title, subtitle) }}
+{% call page_stack() %}
+  {% if error %}<div class="alert alert-danger" role="alert">{{ error }}</div>{% endif %}
+  {% call card("Course") %}
+  <form method="post" action="{{ base }}" novalidate class="p-3">
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+    <p>Status: <span class="badge text-bg-light">{{ course.status }}</span></p>
+    {% for field in fields %}{{ form_field(field) }}{% endfor %}
+    {% call form_actions() %}
+      <button type="submit" class="btn btn-primary ui-button"><i class="las la-save"></i>Save</button>
+      <a class="btn btn-light" href="{{ base }}">View</a>
+      <a class="btn btn-light" href="{{ back }}">Back</a>
+    {% endcall %}
+  </form>
+  <div class="p-3 pt-0">
+    {% if course.published %}{{ post_button(base ~ "/unpublish", "Unpublish", "la-eye-slash") }}
+    {% else %}{{ post_button(base ~ "/publish", "Publish", "la-eye") }}{% endif %}
+    <form method="post" action="{{ base }}/delete" class="d-inline" onsubmit="return confirm('Delete this course and its lessons?')">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+      <button type="submit" class="btn btn-sm btn-light"><i class="las la-trash"></i>Delete course</button>
+    </form>
+  </div>
+  {% endcall %}
+  {% for item in lessons %}
+  {% call card(item.number ~ ". " ~ item.title) %}
+    <form method="post" action="{{ item.action }}" novalidate class="p-3">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+      {% if failed == item.id %}{{ lesson_fields(new.note, new.title, new.resource_id, item.id) }}
+      {% else %}{{ lesson_fields(item.note, item.title, item.resource_id, item.id) }}{% endif %}
+      {% call form_actions() %}<button type="submit" class="btn btn-primary ui-button"><i class="las la-save"></i>Save lesson</button>{% endcall %}
+    </form>
+    <div class="p-3 pt-0">
+      {{ post_button(item.move, "Move up", "la-arrow-up", "direction", "up") }}
+      {{ post_button(item.move, "Move down", "la-arrow-down", "direction", "down") }}
+      {{ post_button(item.delete, "Delete", "la-trash") }}
+    </div>
+  {% endcall %}
+  {% endfor %}
+  {% call card("Add lesson") %}
+  <form method="post" action="{{ base }}/lessons" novalidate class="p-3">
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+    {% if failed %}{{ lesson_fields("", "", "", "new") }}{% else %}{{ lesson_fields(new.note, new.title, new.resource_id, "new") }}{% endif %}
+    {% call form_actions() %}<button type="submit" class="btn btn-primary ui-button"><i class="las la-plus"></i>Add lesson</button>{% endcall %}
+  </form>
+  {% endcall %}
+{% endcall %}
+{% endblock %}

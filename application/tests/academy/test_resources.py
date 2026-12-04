@@ -183,3 +183,38 @@ def test_download_of_a_file_whose_stored_copy_is_missing_gives_none(run):
         assert await s.resources.download("a", made.id) is None
 
     run(scenario)
+
+
+def test_a_resource_used_by_a_published_course_is_visible_and_downloadable_to_others_until_unpublished(run):
+    async def scenario(s):
+        made = await s.resources.add_file("a", "Ann", "N", "", "n.pdf", PDF, 5)
+        course = (await s.courses.create("a", "Ann", "C", "")).id
+        await s.courses.add_lesson("a", "Ann", course, "L", "", made.id)
+        assert await s.resources.visible("b", made.id) is None  # draft course
+        await s.courses.publish("a", "Ann", course)
+        assert (await s.resources.visible("b", made.id)).id == made.id
+        assert await s.resources.download("b", made.id) == ("n.pdf", PDF)
+        await s.courses.unpublish("a", "Ann", course)
+        assert await s.resources.visible("b", made.id) is None
+        assert await s.resources.download("b", made.id) is None
+        await s.resources.update("a", "Ann", made.id, "N", "", "", True)
+        assert (await s.resources.visible("b", made.id)).id == made.id
+
+    run(scenario)
+
+
+def test_a_resource_used_by_a_lesson_cannot_be_deleted(run):
+    async def scenario(s):
+        made = await s.resources.add_file("a", "Ann", "N", "", "n.pdf", PDF, 5)
+        course = (await s.courses.create("a", "Ann", "C", "")).id
+        used = await s.courses.add_lesson("a", "Ann", course, "L", "", made.id)
+        assert await s.resources.delete("b", "Bob", made.id) is False
+        with pytest.raises(Rejected) as error:
+            await s.resources.delete("a", "Ann", made.id)
+        assert error.value.code == "in_use"
+        assert [r.id for r in await s.resources.mine("a")] == [made.id] and s.files.read(made.id) == PDF
+        await s.courses.update_lesson("a", "Ann", course, used.id, "L", "note", "")
+        assert await s.resources.delete("a", "Ann", made.id) is True
+        assert await s.resources.mine("a") == [] and stored(s) == []
+
+    run(scenario)

@@ -8,7 +8,7 @@ One web application, running in Docker, made of modules:
 | Resume Builder | Analyzes PDF CVs, rates the CVs you choose against requirements and generates tailored CVs |
 | Interview Management | Stores PDF documents, writes interview questions from them, and manages the people invited to tests |
 | Staff Learning | Lets staff take tests as often as they like, see their growth by domain and download study materials; the Admin follows each person's progress |
-| Academy | Staff-made courses and resources for staff to learn from. Staff have the Academy menu and a working **Resources** page (add a PDF or a link, edit, share, delete, download, and read what others shared); courses, enrolment and ratings come in later phases |
+| Academy | Staff-made courses and resources for staff to learn from. Staff have the Academy menu, a working **Resources** page (add a PDF or a link, edit, share, delete, download, and read what others shared), and **Created Courses** and **Catalog** (create a course of ordered lessons, publish it, read other staff's courses); enrolment and ratings come in later phases |
 | Settings | Sets the AI gateway, upload limits and the portal's link address from the browser, without a Docker restart |
 
 The modules share one Admin sign-in, menu, dashboard and audit log. Test takers use a separate portal. In Data Management, choosing tables,
@@ -342,8 +342,14 @@ Admin, with the username and password the Admin gave them on the **Participants*
    which still links to the **Study materials** page; the visible mark is checked on every download. On the same page a
    staff member adds a PDF file or a web link as a resource, edits, shares or deletes it, and downloads files. A
    resource is private until shared; shared ones show under **Shared by others** (read and download only), and
-   unsharing takes effect on the next request. Files live in the `academy_files` volume. The other three Academy pages
-   are empty for now.
+   unsharing takes effect on the next request. Files live in the `academy_files` volume. A resource used by a lesson of a
+   **published** course also becomes readable by that course's readers, and goes private again when the course is
+   unpublished or the lesson removed; a resource used by any lesson cannot be deleted (the page says why).
+   **Academy > Created Courses** lists your courses (Draft or Published) with a **New course** form; the edit page
+   changes the title and description, adds, edits, reorders and deletes lessons (a note, a resource of your own, or
+   both), and publishes or unpublishes the course (it needs at least one lesson). Other staff see only published
+   courses, in **Academy > Catalog** (author, description, lesson count), and open them read-only; a draft is 404 to
+   everyone but its author. Enrolment and ratings arrive later; **My Learning** is still empty.
 7. **Staff progress** (Admin): a list of staff with tests taken, passed, average, best and growth, and a page
    for each person with first, latest and change in rating, monthly averages, their domains and every
    finished attempt. The **Dashboard** adds Staff Learning tiles (staff members, staff tests taken, staff passed,
@@ -487,6 +493,6 @@ docker stop rs-throwaway
 | `shared/ui_kit/` | Reusable components, one folder each with its template and CSS |
 | `shared/service_kit/` | Settings, logging, audit, login, web setup, data access and paging |
 | `shared/ai_kit/` | Model client, PDF reading, text vectors, file storage, background jobs, and `graph/`: the batch kit (retry, pause, per-item workers, checkpoints, runner) |
-| `docs/` | [Architecture](docs/architecture.md), and each module's design and plans. [Staff Learning](docs/staff_learning/design.md) is built; see the Staff Learning section above. The [Academy](docs/academy/design.md) (staff-made courses) is designed; phases 1 and 2 (the menu and Resources) are built |
+| `docs/` | [Architecture](docs/architecture.md), and each module's design and plans. [Staff Learning](docs/staff_learning/design.md) is built; see the Staff Learning section above. The [Academy](docs/academy/design.md) (staff-made courses) is designed; phases 1 to 3 (the menu, Resources and courses) are built |
 | `system_designs/` | System and data flow diagrams |
 | `.claude/skills/git-workflow/` | Rules for commits, commit messages, branches and merges |

@@ -42,11 +42,13 @@ class ResourceService:
         return await self._repository.shared_by_others(owner_id)
 
     async def visible(self, owner_id: str, resource_id: str) -> Resource | None:
-        """The resource if the person owns it or it is shared; checked on every call."""
+        """The resource if the person owns it, it is shared, or a published course uses it; checked on every call."""
         resource = await self._repository.get(Resource, resource_id)
-        if resource is None or not (resource.owner_id == owner_id or resource.shared):
+        if resource is None:
             return None
-        return resource
+        if resource.owner_id == owner_id or resource.shared:
+            return resource
+        return resource if await self._repository.resource_in_published_course(resource_id) else None
 
     async def add_file(self, owner_id: str, who: str, title: str, description: str, filename: str, data: bytes,
                        max_mb: int) -> Resource:
@@ -84,17 +86,18 @@ class ResourceService:
         return await self._repository.get(Resource, resource_id)
 
     async def delete(self, owner_id: str, who: str, resource_id: str) -> bool:
-        # Phase 3 refuses this while a lesson uses the resource.
         resource = await self._owned(owner_id, resource_id)
         if resource is None:
             return False
+        if await self._repository.resource_in_use(resource_id):
+            raise Rejected("in_use")
         await self._repository.remove(Resource, Resource.id == resource_id)
         self._files.delete(resource_id)
         await self._log(who, "delete", resource)
         return True
 
     async def download(self, owner_id: str, resource_id: str) -> tuple[str, bytes] | None:
-        """A file resource's name and bytes, for its owner or anyone while it is shared."""
+        """A file resource's name and bytes, for its owner, or anyone while it is shared or in a published course."""
         resource = await self.visible(owner_id, resource_id)
         if resource is None or resource.kind != "file":
             return None

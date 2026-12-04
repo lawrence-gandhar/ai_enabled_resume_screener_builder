@@ -6,45 +6,20 @@ from litestar import Controller, Request, get, post
 from litestar.datastructures import UploadFile
 from litestar.response import Redirect, Response, Template
 from service_kit.auth.guards import require
-from service_kit.errors import AppError, ErrorCode
 from service_kit.web import app_page, pdf_response
 
 from app.modules.academy.errors import message
 from app.modules.academy.permissions import Permission
 from app.modules.academy.presenters import resources as present
-from app.modules.academy.services import Services
+from app.modules.academy.web.common import me as _me, not_found, services, text as _text, who as _who
 from app.modules.academy.web.staff import RESOURCES
 
 PATH = present.PATH
 SUBTITLE, EMPTY = RESOURCES.subtitle, RESOURCES.empty
 
 
-def services(request: Request) -> Services:
-    return request.app.state.academy
-
-
-async def _me(request: Request) -> str | None:
-    """The signed-in staff member's participant ID; the Admin has none."""
-    return await services(request).exams.participant_id(request.session.get("user"))
-
-
-async def _who(request: Request, me: str | None) -> str:
-    """The audit label: the staff member's name, or the participant ID."""
-    names = dict(await services(request).exams.staff_members())
-    return names.get(me, me or request.session["user"])
-
-
-def _not_found() -> AppError:
-    return AppError(ErrorCode.NOT_FOUND, "That resource no longer exists", 404)
-
-
 def _done(notice: str) -> Redirect:
     return Redirect(f"{PATH}?notice={notice}", status_code=303)
-
-
-def _text(form, name: str) -> str:
-    value = form.get(name, "")
-    return value if isinstance(value, str) else ""
 
 
 class ResourceController(Controller):
@@ -76,7 +51,7 @@ class ResourceController(Controller):
             return await self._index(request, "Choose a PDF file.", file_values=values)
         me = await _me(request)
         if me is None:
-            raise _not_found()
+            raise not_found("resource")
         try:
             await services(request).resources.add_file(
                 me, await _who(request, me), values["title"], values["description"], upload.filename,
@@ -91,7 +66,7 @@ class ResourceController(Controller):
         values = {"title": _text(form, "title"), "description": _text(form, "description"), "url": _text(form, "url")}
         me = await _me(request)
         if me is None:
-            raise _not_found()
+            raise not_found("resource")
         try:
             await services(request).resources.add_link(me, await _who(request, me), **values)
         except Rejected as refusal:
@@ -106,7 +81,7 @@ class ResourceController(Controller):
         me = await _me(request)
         resource = await services(request).resources.visible(me, resource_id) if me else None
         if resource is None or resource.owner_id != me:
-            raise _not_found()
+            raise not_found("resource")
         values = values or {"title": resource.title, "description": resource.description, "url": resource.url,
                             "shared": resource.shared}
         fields = present.link_fields(values) if resource.kind == "link" else present.file_fields(values)
@@ -121,20 +96,26 @@ class ResourceController(Controller):
                   "url": _text(form, "url"), "shared": "shared" in form}
         me = await _me(request)
         if me is None:
-            raise _not_found()
+            raise not_found("resource")
         try:
             changed = await services(request).resources.update(me, await _who(request, me), resource_id, **values)
         except Rejected as refusal:
             return await self._edit(request, resource_id, message(refusal.code), values)
         if changed is None:
-            raise _not_found()
+            raise not_found("resource")
         return _done("updated")
 
     @post("/{resource_id:str}/delete", status_code=200)
-    async def delete(self, request: Request, resource_id: str) -> Redirect:
+    async def delete(self, request: Request, resource_id: str) -> Redirect | Template:
         me = await _me(request)
-        if me is None or not await services(request).resources.delete(me, await _who(request, me), resource_id):
-            raise _not_found()
+        if me is None:
+            raise not_found("resource")
+        try:
+            deleted = await services(request).resources.delete(me, await _who(request, me), resource_id)
+        except Rejected as refusal:
+            return await self._index(request, message(refusal.code))
+        if not deleted:
+            raise not_found("resource")
         return _done("deleted")
 
     @get("/{resource_id:str}/download")
@@ -142,7 +123,7 @@ class ResourceController(Controller):
         me = await _me(request)
         found = await services(request).resources.download(me, resource_id) if me else None
         if found is None:
-            raise _not_found()
+            raise not_found("resource")
         return pdf_response(*found)
 
 

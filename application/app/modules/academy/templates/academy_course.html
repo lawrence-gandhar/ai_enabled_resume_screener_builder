@@ -1,0 +1,26 @@
+{% extends "layout/layout.html" %}
+{% from "page_header/page_header.html" import page_header %}
+{% from "page_grid/page_grid.html" import page_stack %}
+{% from "card/card.html" import card %}
+{% block content %}
+{{ page_header(course.title, subtitle) }}
+{% call page_stack() %}
+  {% call card("About this course") %}
+    <div class="p-3">
+      <p class="mb-1">By {{ course.author }}{% if own %} <span class="badge text-bg-light">{{ course.status }}</span>{% endif %}</p>
+      <p style="white-space: pre-line">{{ course.description }}</p>
+      <a class="btn btn-light" href="{{ back }}">Back</a>
+      {% if own %}<a class="btn btn-sm btn-light" href="{{ edit }}"><i class="las la-pen"></i>Edit</a>{% endif %}
+    </div>
+  {% endcall %}
+  {% for item in lessons %}
+  {% call card(item.number ~ ". " ~ item.title) %}
+    <div class="p-3">
+      {% if item.note %}<p style="white-space: pre-line">{{ item.note }}</p>{% endif %}
+      {% if item.open %}<a class="btn btn-sm btn-light" href="{{ item.open }}" target="_blank" rel="noopener noreferrer"><i class="las la-external-link-alt"></i>Open</a> {{ item.resource_title }}
+      {% elif item.download %}<a class="btn btn-sm btn-light" href="{{ item.download }}"><i class="las la-download"></i>Download</a> {{ item.resource_title }}{% endif %}
+    </div>
+  {% endcall %}
+  {% endfor %}
+{% endcall %}
+{% endblock %}

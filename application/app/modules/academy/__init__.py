@@ -7,9 +7,11 @@ from litestar import Request
 from service_kit.app import Resources
 
 from app.module import DashboardSection, ExamGateway, Module
+from app.modules.academy.courses.service import CourseService
 from app.modules.academy.repository import Repository
 from app.modules.academy.resources.service import ResourceService
 from app.modules.academy.services import Services
+from app.modules.academy.web.courses import PAGES as COURSE_PAGES
 from app.modules.academy.web.resources import PAGES as RESOURCE_PAGES
 from app.modules.academy.web.staff import MENU, PAGES
 
@@ -19,16 +21,21 @@ async def _dashboard(request: Request) -> DashboardSection:
 
 
 def build(settings: object, resources: Resources, *, exams: ExamGateway) -> Module:
-    service = ResourceService(Repository(resources.sessions), FileStore(settings.academy_files_path), resources.audit)
+    repository = Repository(resources.sessions)
+    found = ResourceService(repository, FileStore(settings.academy_files_path), resources.audit)
+    courses = CourseService(repository, found, resources.audit)
     return Module(
         name="Academy",
         navigation=(),
         staff_navigation=MENU,
         staff_menu_icon="la-graduation-cap",
         audit_actions={"resource.add": "Added resource", "resource.update": "Changed resource",
-                       "resource.delete": "Deleted resource"},
-        handlers=[*PAGES, *RESOURCE_PAGES],
-        state={"academy": Services(exams, service)},
+                       "resource.delete": "Deleted resource",
+                       "course.create": "Created course", "course.update": "Changed course",
+                       "course.publish": "Published course", "course.unpublish": "Unpublished course",
+                       "course.delete": "Deleted course", "lesson.change": "Changed lessons"},
+        handlers=[*PAGES, *RESOURCE_PAGES, *COURSE_PAGES],
+        state={"academy": Services(exams, found, courses)},
         dashboard=_dashboard,
         templates=Path(__file__).parent / "templates",
     )
