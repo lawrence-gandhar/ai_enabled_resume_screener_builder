@@ -8,7 +8,7 @@ from service_kit.web import app_page
 
 from app.modules.academy.errors import message
 from app.modules.academy.permissions import Permission
-from app.modules.academy.presenters import courses as present
+from app.modules.academy.presenters import courses as present, learning as learn
 from app.modules.academy.web.common import me as _me, not_found, services, text as _text, who as _who
 from app.modules.academy.web.staff import CATALOG, CREATED
 
@@ -25,6 +25,25 @@ def _edit_address(course_id: str, notice: str = "saved") -> Redirect:
 
 def _lesson_values(form) -> dict:
     return {"title": _text(form, "title"), "note": _text(form, "note"), "resource_id": _text(form, "resource_id")}
+
+
+async def course_page(request: Request, course_id: str, error: str = "", notice: str = "") -> Template:
+    """A course for reading, with the learner's controls; the learning routes re-render it with a refusal."""
+    me = await _me(request)
+    found = await services(request).courses.view(me, course_id) if me else None
+    if found is None:
+        raise _missing()
+    names = dict(await services(request).exams.staff_members())
+    author = names.get(found.course.owner_id, present.FORMER)
+    own = found.course.owner_id == me
+    base = f"{PATH}/{course_id}"
+    progress = None if own else await services(request).learning.progress(me, course_id)
+    standing = learn.learner(progress, base) if progress else None
+    return app_page(request, "academy_course.html", CATALOG.address, title=found.course.title,
+                    subtitle=CATALOG.subtitle, course=present.page(found, author),
+                    lessons=present.lessons(found), own=own, error=error, notice=notice, base=base,
+                    learner=standing, can_enrol=not own and standing is None and found.course.status == "published",
+                    edit=f"{base}/edit", back=CREATED.address if own else CATALOG.address)
 
 
 class CourseController(Controller):
@@ -47,8 +66,12 @@ class CourseController(Controller):
         me = await _me(request)
         found = await services(request).courses.catalog(me) if me else []
         names = dict(await services(request).exams.staff_members())
+        learning = services(request).learning
+        counts = await learning.learner_counts([course.id for course, _ in found])
+        mine = await learning.enrolled_course_ids(me) if me else set()
         return app_page(request, "academy_catalog.html", CATALOG.address, title=CATALOG.title,
-                        subtitle=CATALOG.subtitle, empty=CATALOG.empty, courses=present.catalog(found, names))
+                        subtitle=CATALOG.subtitle, empty=CATALOG.empty,
+                        courses=present.catalog(found, names, counts, mine))
 
     @post("/courses", status_code=200)
     async def create(self, request: Request) -> Redirect | Template:
@@ -64,18 +87,8 @@ class CourseController(Controller):
         return Redirect(f"{PATH}/{course.id}/edit", status_code=303)
 
     @get("/courses/{course_id:str}")
-    async def view(self, request: Request, course_id: str) -> Template:
-        me = await _me(request)
-        found = await services(request).courses.view(me, course_id) if me else None
-        if found is None:
-            raise _missing()
-        names = dict(await services(request).exams.staff_members())
-        author = names.get(found.course.owner_id, present.FORMER)
-        return app_page(request, "academy_course.html", CATALOG.address, title=found.course.title,
-                        subtitle=CATALOG.subtitle, course=present.page(found, author),
-                        lessons=present.lessons(found), own=found.course.owner_id == me,
-                        edit=f"{PATH}/{course_id}/edit", back=CREATED.address if found.course.owner_id == me
-                        else CATALOG.address)
+    async def view(self, request: Request, course_id: str, notice: str = "") -> Template:
+        return await course_page(request, course_id, notice=learn.NOTICES.get(notice, ""))
 
     @get("/courses/{course_id:str}/edit")
     async def edit(self, request: Request, course_id: str, notice: str = "") -> Template:
@@ -133,9 +146,15 @@ class CourseController(Controller):
         return _edit_address(course_id, notice)
 
     @post("/courses/{course_id:str}/delete", status_code=200)
-    async def delete(self, request: Request, course_id: str) -> Redirect:
+    async def delete(self, request: Request, course_id: str) -> Redirect | Template:
         me = await _me(request)
-        if me is None or not await services(request).courses.delete(me, await _who(request, me), course_id):
+        if me is None:
+            raise _missing()
+        try:
+            deleted = await services(request).courses.delete(me, await _who(request, me), course_id)
+        except Rejected as refusal:
+            return await self._edit(request, course_id, message(refusal.code))
+        if not deleted:
             raise _missing()
         return Redirect(f"{present.CREATED}?notice=deleted", status_code=303)
 

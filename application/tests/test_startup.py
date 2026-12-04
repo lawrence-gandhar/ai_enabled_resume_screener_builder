@@ -141,3 +141,48 @@ def test_upgrading_to_head_creates_the_academy_course_tables(tmp_path, monkeypat
     finally:
         engine.dispose()
     assert "academy_resource" in tables and not {"academy_course", "academy_lesson"} & tables
+
+
+def test_upgrading_to_head_creates_the_academy_enrolment_tables(tmp_path, monkeypatch):
+    from pathlib import Path
+
+    from alembic import command
+    from alembic.config import Config
+    from sqlalchemy import create_engine, inspect
+
+    url = f"sqlite:///{tmp_path}/academy.db"
+    monkeypatch.setenv("DATABASE_URL", url)
+    config = Config(str(Path(__file__).parents[1] / "alembic.ini"))
+    command.upgrade(config, "0020")
+    engine = create_engine(url)
+    try:
+        found = inspect(engine)
+        enrolment = {c["name"]: str(c["type"]) for c in found.get_columns("academy_enrolment")}
+        progress = {c["name"]: str(c["type"]) for c in found.get_columns("academy_lesson_progress")}
+        enrolment_keys = found.get_foreign_keys("academy_enrolment")
+        progress_keys = found.get_foreign_keys("academy_lesson_progress")
+        enrolment_unique = {tuple(u["column_names"]) for u in found.get_unique_constraints("academy_enrolment")}
+        progress_unique = {tuple(u["column_names"]) for u in found.get_unique_constraints("academy_lesson_progress")}
+        enrolment_indexed = {tuple(i["column_names"]) for i in found.get_indexes("academy_enrolment")}
+        progress_indexed = {tuple(i["column_names"]) for i in found.get_indexes("academy_lesson_progress")}
+    finally:
+        engine.dispose()
+    assert set(enrolment) == {"id", "learner_id", "course_id", "state", "created_at", "updated_at"}
+    assert {n for n, k in enrolment.items() if k == "TEXT"} == {"id", "learner_id", "course_id", "state"}
+    assert set(progress) == {"id", "enrolment_id", "lesson_id", "created_at"}
+    assert {n for n, k in progress.items() if k == "TEXT"} == {"id", "enrolment_id", "lesson_id"}
+    assert [(k["constrained_columns"], k["referred_table"], k["options"].get("ondelete")) for k in enrolment_keys] == [
+        (["course_id"], "academy_course", "CASCADE")]
+    assert [(k["constrained_columns"], k["referred_table"], k["options"].get("ondelete")) for k in progress_keys] == [
+        (["enrolment_id"], "academy_enrolment", "CASCADE")]
+    assert enrolment_unique == {("learner_id", "course_id")}
+    assert progress_unique == {("enrolment_id", "lesson_id")}
+    assert ("learner_id",) in enrolment_indexed and ("course_id",) in enrolment_indexed
+    assert ("enrolment_id",) in progress_indexed
+    command.downgrade(config, "0019")
+    engine = create_engine(url)
+    try:
+        tables = set(inspect(engine).get_table_names())
+    finally:
+        engine.dispose()
+    assert "academy_course" in tables and not {"academy_enrolment", "academy_lesson_progress"} & tables

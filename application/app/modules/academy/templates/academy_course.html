@@ -2,23 +2,42 @@
 {% from "page_header/page_header.html" import page_header %}
 {% from "page_grid/page_grid.html" import page_stack %}
 {% from "card/card.html" import card %}
+{% from "academy_actions.html" import post_button, progress_bar with context %}
 {% block content %}
 {{ page_header(course.title, subtitle) }}
 {% call page_stack() %}
+  {% if error %}<div class="alert alert-danger" role="alert">{{ error }}</div>{% endif %}
+  {% if notice %}<div class="alert alert-success" role="status">{{ notice }}</div>{% endif %}
   {% call card("About this course") %}
     <div class="p-3">
       <p class="mb-1">By {{ course.author }}{% if own %} <span class="badge text-bg-light">{{ course.status }}</span>{% endif %}</p>
       <p style="white-space: pre-line">{{ course.description }}</p>
+      {% if learner and not course.published %}<p class="text-muted">The author has unpublished this course; you can keep learning from it.</p>{% endif %}
       <a class="btn btn-light" href="{{ back }}">Back</a>
+      {% if can_enrol %}{{ post_button(base ~ "/enrol", "Enrol", "la-user-plus") }}{% endif %}
       {% if own %}<a class="btn btn-sm btn-light" href="{{ edit }}"><i class="las la-pen"></i>Edit</a>{% endif %}
     </div>
   {% endcall %}
+  {% if learner %}
+  {% call card("Your progress") %}
+    <div class="p-3">
+      <p class="mb-1"><span class="badge text-bg-light">{{ learner.label }}</span></p>
+      {{ progress_bar(learner.done, learner.total, learner.percent) }}
+      <div class="mt-2">{% for button in learner.buttons %}{{ post_button(button.action, button.label, button.icon) }} {% endfor %}</div>
+    </div>
+  {% endcall %}
+  {% endif %}
   {% for item in lessons %}
   {% call card(item.number ~ ". " ~ item.title) %}
     <div class="p-3">
       {% if item.note %}<p style="white-space: pre-line">{{ item.note }}</p>{% endif %}
       {% if item.open %}<a class="btn btn-sm btn-light" href="{{ item.open }}" target="_blank" rel="noopener noreferrer"><i class="las la-external-link-alt"></i>Open</a> {{ item.resource_title }}
       {% elif item.download %}<a class="btn btn-sm btn-light" href="{{ item.download }}"><i class="las la-download"></i>Download</a> {{ item.resource_title }}{% endif %}
+      {% if learner %}<div class="mt-2">
+        {% if item.id in learner.done_ids %}<span class="badge text-bg-success"><i class="las la-check"></i>Done</span>
+        {{ post_button(base ~ "/lessons/" ~ item.id ~ "/undone", "Undo", "la-undo") }}
+        {% else %}{{ post_button(base ~ "/lessons/" ~ item.id ~ "/done", "Mark done", "la-check") }}{% endif %}
+      </div>{% endif %}
     </div>
   {% endcall %}
   {% endfor %}

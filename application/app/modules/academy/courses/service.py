@@ -43,7 +43,8 @@ class CourseService:
 
     async def view(self, owner_id: str, course_id: str) -> CourseView | None:
         course = await self._repository.get(Course, course_id)
-        if course is None or not (course.owner_id == owner_id or course.status == "published"):
+        if course is None or not (course.owner_id == owner_id or course.status == "published"
+                                  or await self._repository.active_enrolment(owner_id, course_id)):
             return None
         lessons = []
         for lesson in await self._repository.lessons_of(course_id):
@@ -84,6 +85,8 @@ class CourseService:
         course = await self._owned_course(owner_id, course_id)
         if course is None:
             return False
+        if await self._repository.has_learners(course_id):
+            raise Rejected("has_learners")
         await self._repository.delete_course(course_id)
         await self._log(who, "course.delete", course)
         return True

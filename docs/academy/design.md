@@ -2,7 +2,7 @@
 
 Dataflow: [system_designs/academy/data_flow.drawio](../../system_designs/academy/data_flow.drawio)
 
-Status: approved. Phases 1 to 3 built (menu, resources, courses and the catalog); the other phases follow, each with its own plan.
+Status: approved. Phases 1 to 4 built (menu, resources, courses, the catalog, enrolment and progress); the other phases follow, each with its own plan.
 
 ## Context
 [Staff Learning](../staff_learning/design.md) lets staff take tests and watch their growth. The Academy adds a learning management system on top: staff write courses and share resources, other staff enrol, learn at their own pace, and rate what helped. It replaces the earlier idea of an "Academic" module with admin-made courses: here staff are the authors.

@@ -42,13 +42,15 @@ class ResourceService:
         return await self._repository.shared_by_others(owner_id)
 
     async def visible(self, owner_id: str, resource_id: str) -> Resource | None:
-        """The resource if the person owns it, it is shared, or a published course uses it; checked on every call."""
+        """The resource if the person owns it, it is shared, a published course uses it, or a course the person is enrolled in does; checked on every call."""
         resource = await self._repository.get(Resource, resource_id)
         if resource is None:
             return None
         if resource.owner_id == owner_id or resource.shared:
             return resource
-        return resource if await self._repository.resource_in_published_course(resource_id) else None
+        if await self._repository.resource_in_published_course(resource_id):
+            return resource
+        return resource if await self._repository.resource_in_enrolled_course(owner_id, resource_id) else None
 
     async def add_file(self, owner_id: str, who: str, title: str, description: str, filename: str, data: bytes,
                        max_mb: int) -> Resource:

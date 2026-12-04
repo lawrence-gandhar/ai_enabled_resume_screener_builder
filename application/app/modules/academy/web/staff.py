@@ -2,13 +2,6 @@
 
 from dataclasses import dataclass
 
-from litestar import Controller, Request, get
-from litestar.response import Template
-from service_kit.auth.guards import require
-from service_kit.web import app_page
-
-from app.modules.academy.permissions import Permission
-
 PATH = "/academy"
 
 
@@ -32,19 +25,3 @@ CREATED = Shelf(f"{PATH}/created", "Created Courses", "Courses you have created.
 RESOURCES = Shelf(f"{PATH}/resources", "Resources", "Files and links you share for others to read.",
                   "You have not added any resource yet.", "la-folder-open")
 MENU = tuple((shelf.title, shelf.address, shelf.icon) for shelf in (MY_LEARNING, CATALOG, CREATED, RESOURCES))
-
-
-def _page(request: Request, shelf: Shelf, **more) -> Template:
-    return app_page(request, "academy_page.html", shelf.address, title=shelf.title, shelf=shelf, **more)
-
-
-class AcademyController(Controller):
-    path = PATH
-    guards = [require(Permission.USE_ACADEMY, "academy")]
-
-    @get()
-    async def my_learning(self, request: Request) -> Template:
-        return _page(request, MY_LEARNING)
-
-
-PAGES = [AcademyController]

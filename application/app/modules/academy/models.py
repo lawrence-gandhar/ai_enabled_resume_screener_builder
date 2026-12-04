@@ -4,7 +4,7 @@ from datetime import datetime
 
 from service_kit.columns import created, owner, primary_id, updated
 from service_kit.db import Base
-from sqlalchemy import Boolean, Integer, Text
+from sqlalchemy import Boolean, Integer, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 
@@ -51,3 +51,30 @@ class Lesson(Base):
     title: Mapped[str] = mapped_column(Text)
     note: Mapped[str] = mapped_column(Text, default="")
     resource_id: Mapped[str] = mapped_column(Text, default="")
+
+
+class Enrolment(Base):
+    """A learner's place in a course. The learner is a participant ID, so no foreign key."""
+
+    __tablename__ = "academy_enrolment"
+    __table_args__ = (UniqueConstraint("learner_id", "course_id", name="uq_academy_enrolment_learner_id_course_id"),)
+
+    id: Mapped[str] = primary_id()
+    learner_id: Mapped[str] = mapped_column(Text, index=True)
+    course_id: Mapped[str] = owner("academy_course")
+    state: Mapped[str] = mapped_column(Text, default="enrolled")  # enrolled, in_progress, paused, unenrolled
+    created_at: Mapped[datetime] = created()
+    updated_at: Mapped[datetime] = updated()
+
+
+class LessonProgress(Base):
+    """A lesson an enrolment has done. The lesson ID is plain text, so progress can outlive nothing but its enrolment."""
+
+    __tablename__ = "academy_lesson_progress"
+    __table_args__ = (UniqueConstraint("enrolment_id", "lesson_id",
+                                       name="uq_academy_lesson_progress_enrolment_id_lesson_id"),)
+
+    id: Mapped[str] = primary_id()
+    enrolment_id: Mapped[str] = owner("academy_enrolment")
+    lesson_id: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = created()

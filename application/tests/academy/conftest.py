@@ -10,6 +10,7 @@ from service_kit.db import Base, create_engine_and_sessions
 from app.config import load_settings
 from app.modules.academy import models as academy_models  # noqa: F401  (registers the tables)
 from app.modules.academy.courses.service import CourseService
+from app.modules.academy.learning.service import EnrolmentService
 from app.modules.academy.repository import Repository
 from app.modules.academy.resources.service import ResourceService
 
@@ -31,7 +32,8 @@ def run(settings_values, tmp_path):
                 resources = ResourceService(repository, files, audit)
                 return await scenario(SimpleNamespace(
                     repository=repository, audit=audit, files=files, folder=folder, resources=resources,
-                    courses=CourseService(repository, resources, audit)))
+                    courses=CourseService(repository, resources, audit),
+                    learning=EnrolmentService(repository, audit)))
             finally:
                 await engine.dispose()
 

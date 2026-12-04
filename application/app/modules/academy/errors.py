@@ -11,6 +11,11 @@ MESSAGES = {
     "no_lessons": "Add at least one lesson before publishing.",
     "last_lesson": "A published course needs at least one lesson. Unpublish it first.",
     "in_use": "This resource is used in a lesson. Remove it from the lesson first.",
+    "own_course": "You cannot enrol in your own course.",
+    "not_published": "This course is not open for enrolment.",
+    "bad_state": "That is not possible in the course's current state.",
+    "paused": "Resume the course before marking lessons done.",
+    "has_learners": "Learners are enrolled in this course. Unpublish it instead.",
 }
 
 
