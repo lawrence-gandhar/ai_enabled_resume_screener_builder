@@ -18,6 +18,7 @@ An Academic module (a learning center with courses for staff) comes later. It is
 - A domain is a subject or a requirement.
 - This is a new module, `staff_learning`. Shared code that both it and Interview Management need moves to a new `shared/exam_kit` package.
 - Candidates stay on the isolated test portal.
+- The Admin monitors each staff member's progress and overall growth, including courses taken and learning completed from the learning portal (courses part waits for the Academic design).
 
 ## Approaches
 | Approach | Trade-off | Result |
@@ -72,7 +73,9 @@ Items marked (my call) were chosen by the builder and need your approval with th
 ### Admin pages (menu group "Staff Learning")
 - **Domains:** create, rename, delete subject domains; choose their tests.
 - **Study materials:** mark documents visible or hidden to staff.
-- **Staff progress:** a read-only list of staff with their attempts and ratings, so the Admin can see the same progress. (my call)
+- **Staff progress:** a read-only list of staff: tests taken, passed, average, best, and growth (latest rating minus first, and the trend by month). Opening a person shows what that person sees (summary, a card per domain, every attempt) plus the growth chart. (my call)
+- **Overall growth:** the Admin dashboard section shows staff count, tests taken, and the organisation's average rating by month, so growth across all staff is visible. (my call)
+- **Courses and learning completed:** a "Courses" section on each person's page is reserved. It stays empty, saying courses appear once the Academic module exists, because courses and completion are not designed yet. When Academic is designed, it supplies the data through its own contract. (my call)
 - Assigning tests and changing participant type reuse the existing Participants pages.
 
 ### Marks and rating
@@ -106,4 +109,4 @@ Interview Management switches to exam_kit with no change in behaviour; its tests
 Page layout using ui_kit components (new components get their own folder and CSS); exact permission names; migration numbering (next after 0015); trend chart style.
 
 ## Not in this design
-The Academic module (courses). Staff-to-candidate conversion by import. Email. Certificates.
+The Academic module (courses), and so the courses-taken and learning-completed numbers the Admin wants to see. Staff-to-candidate conversion by import. Email. Certificates.
