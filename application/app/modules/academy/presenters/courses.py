@@ -28,11 +28,13 @@ class Row:
     learners: int = 0
     enrolled: bool = False
     enrol: str = ""
+    rating: str = ""
 
 
-def row(course: Course, lessons: int, author: str = "", learners: int = 0, enrolled: bool = False) -> Row:
+def row(course: Course, lessons: int, author: str = "", learners: int = 0, enrolled: bool = False,
+        rating: str = "") -> Row:
     return Row(course.title, course.description, author, STATUS[course.status], lessons, f"{PATH}/{course.id}",
-               f"{PATH}/{course.id}/edit", learners, enrolled, f"{PATH}/{course.id}/enrol")
+               f"{PATH}/{course.id}/edit", learners, enrolled, f"{PATH}/{course.id}/enrol", rating)
 
 
 def mine(courses: list[tuple[Course, int]]) -> list[Row]:
@@ -40,8 +42,9 @@ def mine(courses: list[tuple[Course, int]]) -> list[Row]:
 
 
 def catalog(courses: list[tuple[Course, int]], names: dict[str, str], learners: dict[str, int],
-            enrolled: set[str]) -> list[Row]:
-    return [row(course, count, names.get(course.owner_id, FORMER), learners.get(course.id, 0), course.id in enrolled)
+            enrolled: set[str], ratings: dict) -> list[Row]:
+    return [row(course, count, names.get(course.owner_id, FORMER), learners.get(course.id, 0), course.id in enrolled,
+                ratings[course.id].text)
             for course, count in courses]
 
 

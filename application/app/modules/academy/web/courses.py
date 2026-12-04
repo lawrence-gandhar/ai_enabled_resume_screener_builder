@@ -8,8 +8,9 @@ from service_kit.web import app_page
 
 from app.modules.academy.errors import message
 from app.modules.academy.permissions import Permission
-from app.modules.academy.presenters import courses as present, learning as learn
+from app.modules.academy.presenters import courses as present, learning as learn, ratings as rate
 from app.modules.academy.web.common import me as _me, not_found, services, text as _text, who as _who
+from app.modules.academy.web.rating_view import course_ratings
 from app.modules.academy.web.staff import CATALOG, CREATED
 
 PATH = present.PATH
@@ -42,7 +43,8 @@ async def course_page(request: Request, course_id: str, error: str = "", notice:
     return app_page(request, "academy_course.html", CATALOG.address, title=found.course.title,
                     subtitle=CATALOG.subtitle, course=present.page(found, author),
                     lessons=present.lessons(found), own=own, error=error, notice=notice, base=base,
-                    learner=standing, can_enrol=not own and standing is None and found.course.status == "published",
+                    learner=standing, **await course_ratings(request, me, found, names),
+                    can_enrol=not own and standing is None and found.course.status == "published",
                     edit=f"{base}/edit", back=CREATED.address if own else CATALOG.address)
 
 
@@ -69,9 +71,10 @@ class CourseController(Controller):
         learning = services(request).learning
         counts = await learning.learner_counts([course.id for course, _ in found])
         mine = await learning.enrolled_course_ids(me) if me else set()
+        ratings = await services(request).ratings.summaries("course", [course.id for course, _ in found])
         return app_page(request, "academy_catalog.html", CATALOG.address, title=CATALOG.title,
                         subtitle=CATALOG.subtitle, empty=CATALOG.empty,
-                        courses=present.catalog(found, names, counts, mine))
+                        courses=present.catalog(found, names, counts, mine, ratings))
 
     @post("/courses", status_code=200)
     async def create(self, request: Request) -> Redirect | Template:
@@ -88,7 +91,7 @@ class CourseController(Controller):
 
     @get("/courses/{course_id:str}")
     async def view(self, request: Request, course_id: str, notice: str = "") -> Template:
-        return await course_page(request, course_id, notice=learn.NOTICES.get(notice, ""))
+        return await course_page(request, course_id, notice={**learn.NOTICES, **rate.NOTICES}.get(notice, ""))
 
     @get("/courses/{course_id:str}/edit")
     async def edit(self, request: Request, course_id: str, notice: str = "") -> Template:

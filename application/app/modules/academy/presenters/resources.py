@@ -24,17 +24,18 @@ class Row:
     delete: str
     open: str  # the address a link opens, or empty
     download: str  # the download address of a file, or empty
+    rating: str = ""
 
 
-def row(resource: Resource, author: str = "") -> Row:
+def row(resource: Resource, author: str = "", rating: str = "") -> Row:
     base = f"{PATH}/{resource.id}"
     return Row(resource.title, KINDS[resource.kind], resource.description, author, "Yes" if resource.shared else "No",
                when(resource.created_at), f"{base}/edit", f"{base}/delete",
-               resource.url if resource.kind == "link" else "", f"{base}/download" if resource.kind == "file" else "")
+               resource.url if resource.kind == "link" else "", f"{base}/download" if resource.kind == "file" else "", rating)
 
 
-def mine(resources: list[Resource]) -> list[Row]:
-    return [row(r) for r in resources]
+def mine(resources: list[Resource], ratings: dict) -> list[Row]:
+    return [row(r, rating=ratings[r.id].text) for r in resources]
 
 
 def shared(resources: list[Resource], names: dict[str, str]) -> list[Row]:

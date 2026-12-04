@@ -93,6 +93,7 @@ class ResourceService:
             return False
         if await self._repository.resource_in_use(resource_id):
             raise Rejected("in_use")
+        await self._repository.delete_ratings("resource", resource_id)
         await self._repository.remove(Resource, Resource.id == resource_id)
         self._files.delete(resource_id)
         await self._log(who, "delete", resource)

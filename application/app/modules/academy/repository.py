@@ -3,7 +3,7 @@
 from service_kit.repository import Repository as SharedRepository
 from sqlalchemy import delete, func, select, update
 
-from app.modules.academy.models import Course, Enrolment, Lesson, LessonProgress, Resource
+from app.modules.academy.models import Course, Enrolment, Lesson, LessonProgress, Rating, Resource
 
 
 class Repository(SharedRepository):
@@ -95,6 +95,31 @@ class Repository(SharedRepository):
             elif await session.scalar(select(LessonProgress.id).where(*same)) is None:
                 session.add(LessonProgress(enrolment_id=enrolment_id, lesson_id=lesson_id))
 
+    async def rating(self, rater_id: str, kind: str, target_id: str) -> Rating | None:
+        found = await self.find(Rating, Rating.rater_id == rater_id, Rating.target_kind == kind,
+                                Rating.target_id == target_id)
+        return found[0] if found else None
+
+    async def ratings_for(self, kind: str, target_id: str) -> list[Rating]:
+        """Every rating of one course or resource, newest first."""
+        return await self.find(Rating, Rating.target_kind == kind, Rating.target_id == target_id,
+                               order=Rating.updated_at.desc())
+
+    async def rating_totals(self, kind: str, target_ids: list[str]) -> dict[str, tuple[int, int]]:
+        """Sum of stars and number of ratings per target; an unrated target is absent."""
+        if not target_ids:
+            return {}
+        query = (select(Rating.target_id, func.sum(Rating.stars), func.count())
+                 .where(Rating.target_kind == kind, Rating.target_id.in_(target_ids)).group_by(Rating.target_id))
+        async with self._sessions() as session:
+            return {target: (int(total), count) for target, total, count in await session.execute(query)}
+
+    async def lesson_uses(self, course_id: str, resource_id: str) -> bool:
+        return bool(await self.find(Lesson, Lesson.course_id == course_id, Lesson.resource_id == resource_id))
+
+    async def delete_ratings(self, kind: str, target_id: str) -> None:
+        await self.remove(Rating, Rating.target_kind == kind, Rating.target_id == target_id)
+
     async def delete_course(self, course_id: str) -> None:
         """The progress, enrolments, lessons and the course go together or not at all."""
         async with self._sessions.begin() as session:
@@ -102,6 +127,7 @@ class Repository(SharedRepository):
             await session.execute(delete(LessonProgress).where(LessonProgress.enrolment_id.in_(enrolments)))
             await session.execute(delete(Enrolment).where(Enrolment.course_id == course_id))
             await session.execute(delete(Lesson).where(Lesson.course_id == course_id))
+            await session.execute(delete(Rating).where(Rating.target_kind == "course", Rating.target_id == course_id))
             await session.execute(delete(Course).where(Course.id == course_id))
 
     async def delete_lesson(self, course_id: str, lesson_id: str) -> None:

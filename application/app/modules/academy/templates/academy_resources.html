@@ -16,9 +16,9 @@
   {% call card("My resources") %}
     {% if mine %}
     <div class="ui-table"><table class="table mb-0">
-      <thead><tr><th scope="col">Title</th><th scope="col">Description</th><th scope="col">Shared</th><th scope="col">Added</th><th scope="col"></th></tr></thead>
+      <thead><tr><th scope="col">Title</th><th scope="col">Description</th><th scope="col">Shared</th><th scope="col">Rating</th><th scope="col">Added</th><th scope="col"></th></tr></thead>
       <tbody>{% for item in mine %}
-        <tr><td>{{ item.title }} <span class="badge text-bg-light">{{ item.kind }}</span></td><td>{{ item.description }}</td><td>{{ item.shared }}</td><td>{{ item.added }}</td>
+        <tr><td>{{ item.title }} <span class="badge text-bg-light">{{ item.kind }}</span></td><td>{{ item.description }}</td><td>{{ item.shared }}</td><td>{{ item.rating }}</td><td>{{ item.added }}</td>
           <td><div class="ui-table__actions">
             <a class="btn btn-sm btn-light" href="{{ item.edit }}"><i class="las la-pen"></i>Edit</a>
             {{ open_or_download(item) }}

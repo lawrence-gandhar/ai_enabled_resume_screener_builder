@@ -4,6 +4,7 @@
 {% from "card/card.html" import card %}
 {% from "form_field/form_field.html" import form_field %}
 {% from "form_actions/form_actions.html" import form_actions %}
+{% from "academy_actions.html" import comment_list with context %}
 {% block content %}
 {{ page_header("Edit resource", subtitle) }}
 {% call page_stack() %}
@@ -22,5 +23,6 @@
     {% endcall %}
   </form>
   {% endcall %}
+  {% call card("Ratings") %}{{ comment_list(comments) }}{% endcall %}
 {% endcall %}
 {% endblock %}

@@ -4,7 +4,7 @@ from datetime import datetime
 
 from service_kit.columns import created, owner, primary_id, updated
 from service_kit.db import Base
-from sqlalchemy import Boolean, Integer, Text, UniqueConstraint
+from sqlalchemy import Boolean, Index, Integer, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 
@@ -78,3 +78,21 @@ class LessonProgress(Base):
     enrolment_id: Mapped[str] = owner("academy_enrolment")
     lesson_id: Mapped[str] = mapped_column(Text)
     created_at: Mapped[datetime] = created()
+
+
+class Rating(Base):
+    """A staff member's 1 to 5 stars and comment on a course or a resource. The rater and target are plain IDs."""
+
+    __tablename__ = "academy_rating"
+    __table_args__ = (UniqueConstraint("rater_id", "target_kind", "target_id",
+                                       name="uq_academy_rating_rater_id_target_kind_target_id"),
+                      Index("ix_academy_rating_target_kind_target_id", "target_kind", "target_id"))
+
+    id: Mapped[str] = primary_id()
+    rater_id: Mapped[str] = mapped_column(Text)
+    target_kind: Mapped[str] = mapped_column(Text)  # "course" or "resource"
+    target_id: Mapped[str] = mapped_column(Text)
+    stars: Mapped[int] = mapped_column(Integer)
+    comment: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = created()
+    updated_at: Mapped[datetime] = updated()

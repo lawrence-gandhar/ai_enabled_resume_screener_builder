@@ -8,7 +8,7 @@ One web application, running in Docker, made of modules:
 | Resume Builder | Analyzes PDF CVs, rates the CVs you choose against requirements and generates tailored CVs |
 | Interview Management | Stores PDF documents, writes interview questions from them, and manages the people invited to tests |
 | Staff Learning | Lets staff take tests as often as they like, see their growth by domain and download study materials; the Admin follows each person's progress |
-| Academy | Staff-made courses and resources for staff to learn from. Staff have the Academy menu, a working **Resources** page (add a PDF or a link, edit, share, delete, download, and read what others shared), and **Created Courses** and **Catalog** (create a course of ordered lessons, publish it, read other staff's courses), and **My Learning** (enrol, start, pause, resume and leave a course, mark lessons done and follow progress); ratings come in a later phase |
+| Academy | Staff-made courses and resources for staff to learn from. Staff have the Academy menu, a working **Resources** page (add a PDF or a link, edit, share, delete, download, and read what others shared), and **Created Courses** and **Catalog** (create a course of ordered lessons, publish it, read other staff's courses), and **My Learning** (enrol, start, pause, resume and leave a course, mark lessons done and follow progress), and **ratings** (stars and comments on courses and the resources used in them; averages for all, comments for the author) |
 | Settings | Sets the AI gateway, upload limits and the portal's link address from the browser, without a Docker restart |
 
 The modules share one Admin sign-in, menu, dashboard and audit log. Test takers use a separate portal. In Data Management, choosing tables,
@@ -358,7 +358,14 @@ Admin, with the username and password the Admin gave them on the **Participants*
    lessons. Leaving keeps your progress, so enrolling again restores it. You cannot enrol in your own course or in a
    draft. If the author unpublishes a course you are in, you keep reading it and downloading its resources until you
    leave; a published course stays readable to everyone. A course with enrolled learners cannot be deleted (the page
-   says why; unpublish it instead). Ratings arrive later.
+   says why; unpublish it instead).
+   **Ratings:** anyone who has enrolled in a course (even if they later left) can rate it from 1 to 5 stars with an
+   optional comment on the course page, and can change the rating later (it cannot be removed); the course's author
+   cannot rate their own course. The same learners can rate each resource used in one of the course's lessons, except
+   resources they own. Everyone who can see a course sees its average (`4.3 (5)` or `No ratings yet`) on the course
+   page and in the **Catalog**, and the author's **Resources** page has a Rating column. Comments and rater names are
+   private to the author: the course's author sees them in a **Ratings** card on the course page, and a resource's owner
+   sees them on the resource's edit page. Others get only averages. Comments are plain text, escaped, with line breaks kept.
 7. **Staff progress** (Admin): a list of staff with tests taken, passed, average, best and growth, and a page
    for each person with first, latest and change in rating, monthly averages, their domains and every
    finished attempt. The **Dashboard** adds Staff Learning tiles (staff members, staff tests taken, staff passed,
@@ -502,6 +509,6 @@ docker stop rs-throwaway
 | `shared/ui_kit/` | Reusable components, one folder each with its template and CSS |
 | `shared/service_kit/` | Settings, logging, audit, login, web setup, data access and paging |
 | `shared/ai_kit/` | Model client, PDF reading, text vectors, file storage, background jobs, and `graph/`: the batch kit (retry, pause, per-item workers, checkpoints, runner) |
-| `docs/` | [Architecture](docs/architecture.md), and each module's design and plans. [Staff Learning](docs/staff_learning/design.md) is built; see the Staff Learning section above. The [Academy](docs/academy/design.md) (staff-made courses) is designed; phases 1 to 4 (the menu, Resources, courses, and enrolment with progress) are built |
+| `docs/` | [Architecture](docs/architecture.md), and each module's design and plans. [Staff Learning](docs/staff_learning/design.md) is built; see the Staff Learning section above. The [Academy](docs/academy/design.md) (staff-made courses) is designed; phases 1 to 5 (the menu, Resources, courses, enrolment with progress, and ratings) are built |
 | `system_designs/` | System and data flow diagrams |
 | `.claude/skills/git-workflow/` | Rules for commits, commit messages, branches and merges |

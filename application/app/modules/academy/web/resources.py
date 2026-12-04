@@ -10,7 +10,7 @@ from service_kit.web import app_page, pdf_response
 
 from app.modules.academy.errors import message
 from app.modules.academy.permissions import Permission
-from app.modules.academy.presenters import resources as present
+from app.modules.academy.presenters import ratings as ratings_present, resources as present
 from app.modules.academy.web.common import me as _me, not_found, services, text as _text, who as _who
 from app.modules.academy.web.staff import RESOURCES
 
@@ -36,8 +36,9 @@ class ResourceController(Controller):
         owned = await found.mine(me) if me else []
         others = await found.shared_by_others(me) if me else []
         names = dict(await services(request).exams.staff_members())
+        ratings = await services(request).ratings.summaries("resource", [r.id for r in owned])
         return app_page(request, "academy_resources.html", PATH, title="Resources", subtitle=SUBTITLE, empty=EMPTY,
-                        notice=notice, error=error, mine=present.mine(owned), others=present.shared(others, names),
+                        notice=notice, error=error, mine=present.mine(owned, ratings), others=present.shared(others, names),
                         file_fields=present.file_fields(file_values or {}),
                         link_fields=present.link_fields(link_values or {}),
                         upload_hint=upload_hint(request.app.state.live.current().max_upload_mb))
@@ -85,9 +86,11 @@ class ResourceController(Controller):
         values = values or {"title": resource.title, "description": resource.description, "url": resource.url,
                             "shared": resource.shared}
         fields = present.link_fields(values) if resource.kind == "link" else present.file_fields(values)
+        names = dict(await services(request).exams.staff_members())
+        heard = await services(request).ratings.comments(me, "resource", resource_id) or []
         return app_page(request, "academy_resource_edit.html", PATH, title="Edit resource", subtitle=SUBTITLE,
                         error=error, fields=fields, resource_id=resource_id, shared=bool(values.get("shared")),
-                        back=PATH)
+                        comments=ratings_present.lines(heard, names), back=PATH)
 
     @post("/{resource_id:str}", status_code=200)
     async def update(self, request: Request, resource_id: str) -> Redirect | Template:
