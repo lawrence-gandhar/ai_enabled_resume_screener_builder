@@ -218,3 +218,20 @@ def test_a_resource_used_by_a_lesson_cannot_be_deleted(run):
         assert await s.resources.mine("a") == [] and stored(s) == []
 
     run(scenario)
+
+
+def test_a_resource_in_a_course_the_learner_is_enrolled_in_stays_visible_after_unpublish_but_not_after_leaving(run):
+    async def scenario(s):
+        made = await s.resources.add_file("a", "Ann", "N", "", "n.pdf", PDF, 5)
+        course = (await s.courses.create("a", "Ann", "C", "")).id
+        await s.courses.add_lesson("a", "Ann", course, "L", "", made.id)
+        await s.courses.publish("a", "Ann", course)
+        await s.learning.enrol("b", "Bob", course)
+        await s.courses.unpublish("a", "Ann", course)
+        assert (await s.resources.visible("b", made.id)).id == made.id
+        assert await s.resources.download("b", made.id) == ("n.pdf", PDF)
+        assert await s.resources.visible("c", made.id) is None
+        await s.learning.unenrol("b", "Bob", course)
+        assert await s.resources.visible("b", made.id) is None
+
+    run(scenario)

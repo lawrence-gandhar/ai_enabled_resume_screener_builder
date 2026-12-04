@@ -25,19 +25,24 @@ class Row:
     lessons: int
     view: str
     edit: str
+    learners: int = 0
+    enrolled: bool = False
+    enrol: str = ""
 
 
-def row(course: Course, lessons: int, author: str = "") -> Row:
+def row(course: Course, lessons: int, author: str = "", learners: int = 0, enrolled: bool = False) -> Row:
     return Row(course.title, course.description, author, STATUS[course.status], lessons, f"{PATH}/{course.id}",
-               f"{PATH}/{course.id}/edit")
+               f"{PATH}/{course.id}/edit", learners, enrolled, f"{PATH}/{course.id}/enrol")
 
 
 def mine(courses: list[tuple[Course, int]]) -> list[Row]:
     return [row(course, count) for course, count in courses]
 
 
-def catalog(courses: list[tuple[Course, int]], names: dict[str, str]) -> list[Row]:
-    return [row(course, count, names.get(course.owner_id, FORMER)) for course, count in courses]
+def catalog(courses: list[tuple[Course, int]], names: dict[str, str], learners: dict[str, int],
+            enrolled: set[str]) -> list[Row]:
+    return [row(course, count, names.get(course.owner_id, FORMER), learners.get(course.id, 0), course.id in enrolled)
+            for course, count in courses]
 
 
 @dataclass(frozen=True)

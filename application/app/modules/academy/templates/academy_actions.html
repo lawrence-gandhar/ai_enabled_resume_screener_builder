@@ -1,0 +1,11 @@
+{% macro post_button(action, label, icon, name="", value="") %}
+  <form method="post" action="{{ action }}" class="d-inline">
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+    {% if name %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endif %}
+    <button type="submit" class="btn btn-sm btn-light"><i class="las {{ icon }}"></i>{{ label }}</button>
+  </form>
+{% endmacro %}
+{% macro progress_bar(done, total, percent) %}
+  <div class="progress" role="progressbar" aria-valuenow="{{ percent }}" aria-valuemin="0" aria-valuemax="100" style="height: .5rem; min-width: 8rem"><div class="progress-bar" style="width: {{ percent }}%"></div></div>
+  <small>{{ done }} of {{ total }} lessons &middot; {{ percent }}%</small>
+{% endmacro %}

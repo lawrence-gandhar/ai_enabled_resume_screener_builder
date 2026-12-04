@@ -1,0 +1,25 @@
+{% extends "layout/layout.html" %}
+{% from "page_header/page_header.html" import page_header %}
+{% from "page_grid/page_grid.html" import page_stack %}
+{% from "card/card.html" import card %}
+{% from "empty_state/empty_state.html" import empty_state %}
+{% from "academy_actions.html" import post_button, progress_bar with context %}
+{% block content %}
+{{ page_header(shelf.title, shelf.subtitle) }}
+{% call page_stack() %}
+  {% call card() %}
+    {% if lines %}
+    <div class="ui-table"><table class="table mb-0">
+      <thead><tr><th scope="col">Course</th><th scope="col">Author</th><th scope="col">State</th><th scope="col">Progress</th><th scope="col"></th></tr></thead>
+      <tbody>{% for item in lines %}
+        <tr><td><a href="{{ item.view }}">{{ item.title }}</a></td><td>{{ item.author }}</td>
+          <td><span class="badge text-bg-light">{{ item.label }}</span></td>
+          <td>{{ progress_bar(item.done, item.total, item.percent) }}</td>
+          <td><div class="ui-table__actions"><a class="btn btn-sm btn-light" href="{{ item.view }}"><i class="las la-book-open"></i>Open</a>
+            {{ post_button(item.leave, "Leave", "la-sign-out-alt") }}</div></td></tr>
+      {% endfor %}</tbody>
+    </table></div>
+    {% else %}{{ empty_state(shelf.empty, shelf.icon) }}{% endif %}
+  {% endcall %}
+{% endcall %}
+{% endblock %}

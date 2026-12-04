@@ -242,3 +242,39 @@ def test_the_new_codes_have_their_own_messages():
     assert message("in_use") == "This resource is used in a lesson. Remove it from the lesson first."
     assert message("no_lessons") == "Add at least one lesson before publishing."
     assert message("bad_course_title") == "Give the course a title."
+
+
+def test_an_enrolled_learner_can_still_view_an_unpublished_course_until_they_leave(run):
+    async def scenario(s):
+        made = (await s.courses.create("a", "Ann", "T", "")).id
+        await lesson(s, made, "L1")
+        await s.courses.publish("a", "Ann", made)
+        await s.learning.enrol("b", "Bob", made)
+        await s.courses.unpublish("a", "Ann", made)
+        assert (await s.courses.view("b", made)).course.id == made
+        assert await s.courses.view("c", made) is None
+        await s.learning.unenrol("b", "Bob", made)
+        assert await s.courses.view("b", made) is None
+
+    run(scenario)
+
+
+def test_a_course_with_learners_cannot_be_deleted_and_can_once_they_leave(run):
+    async def scenario(s):
+        made = (await s.courses.create("a", "Ann", "T", "")).id
+        added = await lesson(s, made, "L1")
+        await s.courses.publish("a", "Ann", made)
+        enrolment = await s.learning.enrol("b", "Bob", made)
+        await s.learning.mark("b", made, added.id, True)
+        with pytest.raises(Rejected) as error:
+            await s.courses.delete("a", "Ann", made)
+        assert error.value.code == "has_learners"
+        assert await s.courses.delete("b", "Bob", made) is False
+        assert (await s.courses.view("a", made)) is not None
+        assert await s.repository.done_lesson_ids(enrolment.id) == {added.id}
+        await s.learning.unenrol("b", "Bob", made)
+        assert await s.courses.delete("a", "Ann", made) is True
+        assert await s.repository.enrolment("b", made) is None
+        assert await s.repository.done_lesson_ids(enrolment.id) == set()
+
+    run(scenario)

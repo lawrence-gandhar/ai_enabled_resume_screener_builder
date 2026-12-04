@@ -8,12 +8,14 @@ from service_kit.app import Resources
 
 from app.module import DashboardSection, ExamGateway, Module
 from app.modules.academy.courses.service import CourseService
+from app.modules.academy.learning.service import EnrolmentService
 from app.modules.academy.repository import Repository
 from app.modules.academy.resources.service import ResourceService
 from app.modules.academy.services import Services
 from app.modules.academy.web.courses import PAGES as COURSE_PAGES
+from app.modules.academy.web.learning import PAGES as LEARNING_PAGES
 from app.modules.academy.web.resources import PAGES as RESOURCE_PAGES
-from app.modules.academy.web.staff import MENU, PAGES
+from app.modules.academy.web.staff import MENU
 
 
 async def _dashboard(request: Request) -> DashboardSection:
@@ -24,6 +26,7 @@ def build(settings: object, resources: Resources, *, exams: ExamGateway) -> Modu
     repository = Repository(resources.sessions)
     found = ResourceService(repository, FileStore(settings.academy_files_path), resources.audit)
     courses = CourseService(repository, found, resources.audit)
+    learning = EnrolmentService(repository, resources.audit)
     return Module(
         name="Academy",
         navigation=(),
@@ -33,9 +36,12 @@ def build(settings: object, resources: Resources, *, exams: ExamGateway) -> Modu
                        "resource.delete": "Deleted resource",
                        "course.create": "Created course", "course.update": "Changed course",
                        "course.publish": "Published course", "course.unpublish": "Unpublished course",
-                       "course.delete": "Deleted course", "lesson.change": "Changed lessons"},
-        handlers=[*PAGES, *RESOURCE_PAGES, *COURSE_PAGES],
-        state={"academy": Services(exams, found, courses)},
+                       "course.delete": "Deleted course", "lesson.change": "Changed lessons",
+                       "enrolment.enrol": "Enrolled in course", "enrolment.start": "Started course",
+                       "enrolment.pause": "Paused course", "enrolment.resume": "Resumed course",
+                       "enrolment.unenrol": "Left course"},
+        handlers=[*LEARNING_PAGES, *RESOURCE_PAGES, *COURSE_PAGES],
+        state={"academy": Services(exams, found, courses, learning)},
         dashboard=_dashboard,
         templates=Path(__file__).parent / "templates",
     )

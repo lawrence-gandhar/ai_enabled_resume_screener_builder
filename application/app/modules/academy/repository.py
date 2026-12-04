@@ -3,7 +3,7 @@
 from service_kit.repository import Repository as SharedRepository
 from sqlalchemy import delete, func, select, update
 
-from app.modules.academy.models import Course, Lesson, Resource
+from app.modules.academy.models import Course, Enrolment, Lesson, LessonProgress, Resource
 
 
 class Repository(SharedRepository):
@@ -37,15 +37,77 @@ class Repository(SharedRepository):
         return await self.find(Course, Course.status == "published", Course.owner_id != owner_id,
                                order=Course.created_at.desc())
 
-    async def delete_course(self, course_id: str) -> None:
-        """The lessons and the course go together or not at all."""
+    async def active_enrolment(self, learner_id: str, course_id: str) -> Enrolment | None:
+        """The learner's enrolment in the course unless they left it."""
+        found = await self.find(Enrolment, Enrolment.learner_id == learner_id, Enrolment.course_id == course_id,
+                                Enrolment.state != "unenrolled")
+        return found[0] if found else None
+
+    async def enrolment(self, learner_id: str, course_id: str) -> Enrolment | None:
+        """The learner's enrolment in the course in any state."""
+        found = await self.find(Enrolment, Enrolment.learner_id == learner_id, Enrolment.course_id == course_id)
+        return found[0] if found else None
+
+    async def enrolments_of(self, learner_id: str) -> list[Enrolment]:
+        """The learner's active enrolments, newest first."""
+        return await self.find(Enrolment, Enrolment.learner_id == learner_id, Enrolment.state != "unenrolled",
+                               order=Enrolment.created_at.desc())
+
+    async def done_lesson_ids(self, enrolment_id: str) -> set[str]:
+        rows = await self.find(LessonProgress, LessonProgress.enrolment_id == enrolment_id)
+        return {row.lesson_id for row in rows}
+
+    async def done_counts(self, enrolment_ids: list[str]) -> dict[str, int]:
+        """How many lessons each enrolment has done; one with none is absent."""
+        if not enrolment_ids:
+            return {}
+        query = (select(LessonProgress.enrolment_id, func.count()).where(LessonProgress.enrolment_id.in_(enrolment_ids))
+                 .group_by(LessonProgress.enrolment_id))
+        async with self._sessions() as session:
+            return {enrolment_id: count for enrolment_id, count in await session.execute(query)}
+
+    async def learner_counts(self, course_ids: list[str]) -> dict[str, int]:
+        """Active enrolments per course; a course with none is absent."""
+        if not course_ids:
+            return {}
+        query = (select(Enrolment.course_id, func.count())
+                 .where(Enrolment.course_id.in_(course_ids), Enrolment.state != "unenrolled")
+                 .group_by(Enrolment.course_id))
+        async with self._sessions() as session:
+            return {course_id: count for course_id, count in await session.execute(query)}
+
+    async def has_learners(self, course_id: str) -> bool:
+        return bool(await self.learner_counts([course_id]))
+
+    async def resource_in_enrolled_course(self, learner_id: str, resource_id: str) -> bool:
+        query = (select(Lesson.id).join(Enrolment, Enrolment.course_id == Lesson.course_id)
+                 .where(Lesson.resource_id == resource_id, Enrolment.learner_id == learner_id,
+                        Enrolment.state != "unenrolled").limit(1))
+        async with self._sessions() as session:
+            return await session.scalar(query) is not None
+
+    async def mark_done(self, enrolment_id: str, lesson_id: str, done: bool) -> None:
+        """Record or clear one lesson as done; doing either twice changes nothing."""
         async with self._sessions.begin() as session:
+            same = (LessonProgress.enrolment_id == enrolment_id, LessonProgress.lesson_id == lesson_id)
+            if not done:
+                await session.execute(delete(LessonProgress).where(*same))
+            elif await session.scalar(select(LessonProgress.id).where(*same)) is None:
+                session.add(LessonProgress(enrolment_id=enrolment_id, lesson_id=lesson_id))
+
+    async def delete_course(self, course_id: str) -> None:
+        """The progress, enrolments, lessons and the course go together or not at all."""
+        async with self._sessions.begin() as session:
+            enrolments = select(Enrolment.id).where(Enrolment.course_id == course_id)
+            await session.execute(delete(LessonProgress).where(LessonProgress.enrolment_id.in_(enrolments)))
+            await session.execute(delete(Enrolment).where(Enrolment.course_id == course_id))
             await session.execute(delete(Lesson).where(Lesson.course_id == course_id))
             await session.execute(delete(Course).where(Course.id == course_id))
 
     async def delete_lesson(self, course_id: str, lesson_id: str) -> None:
         """Remove a lesson and renumber the rest from 0 in one transaction."""
         async with self._sessions.begin() as session:
+            await session.execute(delete(LessonProgress).where(LessonProgress.lesson_id == lesson_id))
             await session.execute(delete(Lesson).where(Lesson.id == lesson_id))
             rest = await session.scalars(select(Lesson).where(Lesson.course_id == course_id).order_by(Lesson.position))
             for position, lesson in enumerate(rest):
