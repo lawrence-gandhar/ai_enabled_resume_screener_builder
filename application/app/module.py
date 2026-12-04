@@ -1,7 +1,8 @@
 """What a module gives the application. Modules know this contract, not each other."""
 
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Iterable
 from dataclasses import dataclass, field
+from datetime import datetime
 from typing import Protocol, TypeVar
 
 from ai_kit.llm.live import GatewayConfig
@@ -81,6 +82,105 @@ class DashboardSection:
 
 
 @dataclass(frozen=True)
+class RunningTest:
+    """A test staff may start now."""
+
+    requirement_id: str
+    title: str
+    question_count: int
+    minutes: int
+    pass_rating: int
+
+
+@dataclass(frozen=True)
+class AttemptView:
+    id: str
+    requirement_id: str
+    title: str
+    number: int
+    status: str  # open, submitted or expired
+    marks: int | None
+    total: int
+    rating_tenths: int | None
+    passed: bool
+    started_at: datetime
+    submitted_at: datetime | None
+    seconds_left: int
+
+
+@dataclass(frozen=True)
+class QuestionView:
+    """A question as the taker sees it: no answer key."""
+
+    id: str
+    position: int
+    text: str
+    options: list[str]
+    marks: int
+    chosen: int | None
+
+
+@dataclass(frozen=True)
+class ReviewItem:
+    """A marked question with where it came from. `document_name` is empty on old attempts."""
+
+    text: str
+    options: list[str]
+    correct: int
+    chosen: int | None
+    marks: int
+    passage: str
+    quote: str
+    document_name: str
+
+
+@dataclass(frozen=True)
+class StudyDocument:
+    id: str
+    name: str
+    requirement_ids: tuple[str, ...]
+
+
+class ExamGateway(Protocol):
+    """The exam flow for other modules, always for one participant."""
+
+    def staff_authenticator(self) -> Authenticator:
+        """Accepts enabled staff only, checked on every request."""
+
+    async def participant_id(self, session_id: str | None) -> str | None:
+        """Who a staff session belongs to."""
+
+    async def running_tests(self) -> list[RunningTest]: ...
+
+    async def assigned(self, participant_id: str) -> set[str]:
+        """Requirement IDs."""
+
+    async def start(self, participant_id: str, requirement_id: str) -> AttemptView:
+        """The running attempt or a new one; raises `Rejected("not_open")` when the test is not open."""
+
+    async def questions(self, participant_id: str, attempt_id: str) -> list[QuestionView] | None: ...
+
+    async def save_answer(self, participant_id: str, attempt_id: str, question_id: str, option: int) -> bool: ...
+
+    async def submit(self, participant_id: str, attempt_id: str, choices: dict[str, int]) -> AttemptView | None: ...
+
+    async def attempts(self, participant_id: str) -> list[AttemptView]:
+        """Finished attempts, newest first."""
+
+    async def attempt(self, participant_id: str, attempt_id: str) -> AttemptView | None: ...
+
+    async def review(self, participant_id: str, attempt_id: str) -> list[ReviewItem] | None:
+        """Only for the participant's own attempt once it is no longer open."""
+
+    async def documents(self, requirement_ids: Iterable[str]) -> list[StudyDocument]: ...
+
+    async def document_file(self, document_id: str) -> tuple[str, bytes] | None: ...
+
+    async def staff_members(self) -> list[tuple[str, str]]:
+        """Participant ID and name of every enabled staff member."""
+
+
+@dataclass(frozen=True)
 class Module:
     name: str
     navigation: tuple[tuple[str, str, str], ...]  # label, address, icon
@@ -92,6 +192,8 @@ class Module:
     jobs: dict[str, JobHandler] = field(default_factory=dict)  # by kind, unique across modules
     requirements: RequirementDirectory | None = None  # set by the module that owns requirements
     live: LiveSettings | None = None  # set by the module that owns the settings
+    exams: ExamGateway | None = None  # set by the module that owns the exams
+    staff_navigation: tuple[tuple[str, str, str], ...] = ()  # label, address, icon: what staff see
 
 
 @dataclass(frozen=True)

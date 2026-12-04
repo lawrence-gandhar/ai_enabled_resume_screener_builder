@@ -170,3 +170,8 @@ class AttemptQuestion(Base):
     correct: Mapped[int] = mapped_column(Integer)
     marks: Mapped[int] = mapped_column(Integer)
     chosen: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # Where the question came from, copied so staff can read it later; empty on attempts that began before this.
+    passage: Mapped[str] = mapped_column(Text, default="")
+    quote: Mapped[str] = mapped_column(Text, default="")
+    document_id: Mapped[str | None] = mapped_column(Text, nullable=True, default=None)
+    document_name: Mapped[str] = mapped_column(Text, default="")

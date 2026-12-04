@@ -27,6 +27,27 @@ class Tile:
 
 
 @dataclass(frozen=True)
+class ProgressCard:
+    """One subject's progress: figures and the ratings over time (tenths, oldest first) as a small line."""
+
+    title: str
+    attempts: int
+    latest: str
+    best: str
+    trend: list[int]
+    href: str
+
+    @property
+    def points(self) -> str:
+        """The trend as SVG polyline points in a 120 by 32 box; empty when a line cannot be drawn."""
+        if len(self.trend) < 2:
+            return ""
+        step = 120 / (len(self.trend) - 1)
+        return " ".join(f"{i * step:.1f},{30 - min(max(value, 0), 100) * 28 / 100:.1f}"
+                        for i, value in enumerate(self.trend))
+
+
+@dataclass(frozen=True)
 class Brand:
     name: str
     subtitle: str = ""

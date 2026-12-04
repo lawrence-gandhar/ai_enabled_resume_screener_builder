@@ -5,14 +5,14 @@ from jinja2 import Environment, FileSystemLoader
 
 from ui_kit import (
     COMPONENT_DIR, TEMPLATE_DIR, Action, Actions, Badge, Column, Field, NavItem, Page, Stacked, Step, Table, Tile,
-    Brand, Badge, Badges, AnswerReview, CopyText, Countdown, QuizQuestion, PickList, PickRow, QuestionCard, BatchProgress, CompareCell, CompareColumn, CompareLine, CompareMatrix, component_scripts, component_stylesheets,
+    Brand, Badge, Badges, AnswerReview, CopyText, Countdown, QuizQuestion, PickList, PickRow, QuestionCard, BatchProgress, CompareCell, CompareColumn, CompareLine, CompareMatrix, ProgressCard, component_scripts, component_stylesheets,
 )
 
 NAMES = ["layout", "sidebar", "topbar", "table", "pagination", "offcanvas", "tile", "modal",
          "form_field", "toast", "empty_state", "auth_card",
          "button", "badge", "card", "page_header", "connection_route",
          "form_section", "form_actions", "search", "page_grid",
-         "cv_document", "file_upload", "match_row", "badge_list", "pick_list", "job_progress", "section", "profile_section", "question_review", "copy_field", "quiz_question", "countdown", "answer_review", "batch_status", "verdict_badge", "compare_matrix", "compare_bar"]
+         "cv_document", "file_upload", "match_row", "badge_list", "pick_list", "job_progress", "section", "profile_section", "question_review", "copy_field", "quiz_question", "countdown", "answer_review", "batch_status", "verdict_badge", "compare_matrix", "compare_bar", "progress_card"]
 
 
 def render(source: str, **data) -> str:
@@ -322,3 +322,13 @@ def test_a_batch_lists_what_its_cvs_are_doing_and_how_many_are_not_listed():
     assert "ui-batch__activity" in html and "Working" in html and "&lt;b&gt;Ann" in html
     assert "+3 more not listed" in html
     assert "ui-batch__activity" not in render(use("batch_status") + "{{ batch_status(b) }}", b=batch())
+
+
+def test_a_progress_card_shows_the_figures_and_a_trend_line_and_escapes_text():
+    card = ProgressCard("<b>Python</b>", 3, "7.5", "9.0", [50, 75, 90], "/staff/results")
+    html = render(use("progress_card") + "{{ progress_card(c) }}", c=card)
+    assert "&lt;b&gt;Python" in html and "<b>" not in html and 'href="/staff/results"' in html
+    assert "7.5" in html and "9.0" in html and "<polyline" in html
+    assert card.points.count(",") == 3
+    assert "<polyline" not in render(use("progress_card") + "{{ progress_card(c) }}",
+                                     c=ProgressCard("x", 1, "5.0", "5.0", [50], "/r"))

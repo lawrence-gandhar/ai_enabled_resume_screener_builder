@@ -11,7 +11,7 @@ from service_kit.app import Resources
 
 from app import modules
 from app.config import Settings
-from app.module import JobHandler, LiveSettings, Module
+from app.module import ExamGateway, JobHandler, LiveSettings, Module
 from app.modules.data_management.connections.adapters.base import DatabaseAdapter
 from app.modules.data_management.connections.target import Resolver, system_resolver
 from app.modules.settings.service import Tester
@@ -39,14 +39,16 @@ def build_modules(
     live = settings_module.live
     resume = modules.resume_builder.build(settings, resources, queue=queue, embedder=embedder, model=model,
                                           vectors=vectors, model_status=model_status, live=live, saver=saver)
+    interviews = modules.interview_management.build(
+        settings, resources, requirements=resume.requirements, queue=queue, embedder=embedder, model=model,
+        vectors=document_vectors, live=live)
     # A new module is added to this list; the menu, dashboard, audit names and jobs follow from it.
     return [
         settings_module,
         modules.data_management.build(settings, resources, adapters=adapters, resolve=resolve),
         resume,
-        modules.interview_management.build(
-            settings, resources, requirements=resume.requirements, queue=queue, embedder=embedder, model=model,
-            vectors=document_vectors, live=live),
+        interviews,
+        modules.staff_learning.build(settings, resources, exams=interviews.exams, requirements=resume.requirements),
     ]
 
 
@@ -72,6 +74,11 @@ def live_settings(installed: list[Module]) -> LiveSettings:
     """The settings read live, from the one module that owns them."""
     (live,) = [module.live for module in installed if module.live is not None]
     return live
+
+
+def exam_gateway(installed: list[Module]) -> ExamGateway | None:
+    """The exam flow, from the module that owns the exams; None when no installed module does."""
+    return next((module.exams for module in installed if module.exams is not None), None)
 
 
 async def refresh_live(installed: list[Module]) -> None:

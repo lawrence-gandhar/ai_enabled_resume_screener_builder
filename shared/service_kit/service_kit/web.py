@@ -36,9 +36,16 @@ def page(request: Request, template_name: str, status_code: int = 200, **context
 
 def app_page(request: Request, template_name: str, active: str, **context) -> Template:
     """A full page inside the signed-in frame."""
-    nav = [NavItem(label, href, icon, href == active, group)
-           for label, href, icon, group in request.app.state.product.navigation]
+    product = request.app.state.product
+    items = product.staff_navigation if request.session.get("staff") else product.navigation
+    nav = [NavItem(label, href, icon, href == active, group) for label, href, icon, group in items]
     return page(request, template_name, nav=nav, actor_name=request.session.get("user"), **context)
+
+
+def pdf_response(filename: str, data: bytes) -> Response:
+    """A PDF download; the filename is stripped of anything that could break the header."""
+    safe = "".join(c for c in filename if c.isprintable() and c not in '"\\/;') or "document.pdf"
+    return Response(data, media_type="application/pdf", headers={"content-disposition": f'attachment; filename="{safe}"'})
 
 
 def when(moment: datetime | None) -> str:

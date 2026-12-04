@@ -130,7 +130,10 @@ def test_changing_keeps_the_username_and_password(run):
         await people.update("admin", row.id, {"name": "Asha R", "kind": "staff", "username": "other"})
         changed = await people.get(row.id)
         assert (changed.name, changed.kind, changed.username) == ("Asha R", "staff", "asha@x.com")
-        assert changed.password_hash == row.password_hash and changed.session_stamp == row.session_stamp
+        assert changed.password_hash == row.password_hash
+        assert changed.session_stamp != row.session_stamp  # a change of kind ends every older session
+        await people.update("admin", row.id, {"name": "Asha S", "kind": "staff"})
+        assert (await people.get(row.id)).session_stamp == changed.session_stamp  # a rename alone keeps it
         assert await errors(people.update("admin", row.id, {"name": "", "kind": "staff"})) == {
             "name": "Enter the name."}
 

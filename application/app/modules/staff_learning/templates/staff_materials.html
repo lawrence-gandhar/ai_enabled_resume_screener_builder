@@ -1,0 +1,13 @@
+{% extends "layout/layout.html" %}
+{% from "page_header/page_header.html" import page_header %}
+{% from "page_grid/page_grid.html" import page_stack %}
+{% from "card/card.html" import card %}
+{% from "table/table.html" import table %}
+{% from "empty_state/empty_state.html" import empty_state %}
+{% block content %}
+{{ page_header("Study materials", "Documents to read before you take a test.") }}
+{% call page_stack() %}
+  {% for shelf in shelves %}{% call card(shelf.title) %}{{ table(shelf.table) }}{% endcall %}
+  {% else %}{% call card() %}{{ empty_state("No study materials are available yet.", "la-book") }}{% endcall %}{% endfor %}
+{% endcall %}
+{% endblock %}

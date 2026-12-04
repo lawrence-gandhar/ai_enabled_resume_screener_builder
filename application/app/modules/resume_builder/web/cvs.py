@@ -5,7 +5,7 @@ from ai_kit.jobs import ACTIVE
 from litestar import Controller, Request, Response, get
 from litestar.response import Template
 from service_kit.auth.guards import require
-from service_kit.web import actor, app_page, page
+from service_kit.web import actor, app_page, page, pdf_response
 
 from app.modules.resume_builder.errors import message
 from app.modules.resume_builder.permissions import Permission
@@ -44,5 +44,4 @@ class CVController(Controller):
             filename, data = await services(request).cvs.pdf(actor(request), cv_id)
         except Rejected as refused:
             return Response({"code": refused.code, "message": message(refused.code)}, status_code=409)
-        return Response(data, media_type="application/pdf",
-                        headers={"content-disposition": f'attachment; filename="{filename}"'})
+        return pdf_response(filename, data)

@@ -1,0 +1,30 @@
+{% extends "layout/layout.html" %}
+{% from "page_header/page_header.html" import page_header %}
+{% from "card/card.html" import card %}
+{% from "badge/badge.html" import badge %}
+{% from "empty_state/empty_state.html" import empty_state %}
+{% block content %}
+{{ page_header("Tests", "Start a test, or pick up the one you began. You may take any test again.") }}
+{% if notice %}<div class="alert alert-warning" role="alert">{{ notice }}</div>{% endif %}
+{% call card() %}
+{% if rows %}
+<div class="ui-table" id="staff-tests">
+  <table class="table mb-0">
+    <thead><tr><th scope="col">Test</th><th scope="col">Questions</th><th scope="col">Time limit</th><th scope="col">Attempts</th><th scope="col">Best</th><th scope="col"></th></tr></thead>
+    <tbody>
+      {% for row in rows %}
+      <tr>
+        <td>{{ row.title }}{% if row.assigned %} <span class="ui-badge ui-badge--success">Assigned</span>{% endif %}</td>
+        <td>{{ row.questions }}</td><td>{{ row.minutes }}</td><td>{{ row.attempts }}</td><td>{{ row.best }}</td>
+        <td><form method="post" action="/staff/tests/{{ row.requirement_id }}/start">
+          <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+          <button type="submit" class="btn btn-sm btn-primary ui-button"><i class="las la-play"></i>Start</button>
+        </form></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}{{ empty_state("No tests are open right now.", "la-hourglass-half", "They appear here when the Admin opens them.") }}{% endif %}
+{% endcall %}
+{% endblock %}

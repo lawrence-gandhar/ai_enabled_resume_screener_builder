@@ -63,8 +63,8 @@ class AttemptService:
         await self._finish(attempt, {})
         return await self._repository.get(Attempt, attempt.id)
 
-    async def start(self, participant: Participant, requirement_id: str) -> Attempt:
-        """The running attempt if there is one, otherwise a new one."""
+    async def start(self, participant: Participant, requirement_id: str, *, unlimited: bool = False) -> Attempt:
+        """The running attempt if there is one, otherwise a new one; `unlimited` skips the admin-granted retake rule."""
         latest = await self.latest(participant.id, requirement_id)
         if latest and latest.status == "open":
             return latest
@@ -72,7 +72,7 @@ class AttemptService:
         requirement = await self._requirements.find(requirement_id)
         if setup is None or requirement is None:
             raise Rejected("not_open")
-        if latest and not latest.retake_allowed:
+        if latest and not latest.retake_allowed and not unlimited:
             raise Rejected("no_attempt")
         approved = await self._repository.find(
             Question, Question.requirement_id == requirement_id, Question.status == "approved")

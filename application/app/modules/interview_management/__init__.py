@@ -2,6 +2,7 @@
 
 from pathlib import Path
 
+from ai_kit.files import FileStore
 from ai_kit.jobs import JobQueue
 from ai_kit.llm.base import Embedder, LanguageModel
 from ai_kit.vectors import VectorStore
@@ -16,6 +17,7 @@ from app.modules.interview_management.container import build_services
 from app.modules.interview_management.exams.attempts import AttemptService
 from app.modules.interview_management.exams.marking import passed
 from app.modules.interview_management.exams.setup import SetupService
+from app.modules.interview_management.gateway import InterviewGateway
 from app.modules.interview_management.participants.assignments import AssignmentService
 from app.modules.interview_management.participants.authenticator import ParticipantAuthenticator, ParticipantChecker
 from app.modules.interview_management.repository import Repository
@@ -102,4 +104,5 @@ def build(
         dashboard=_dashboard,
         templates=Path(__file__).parent / "templates",
         jobs=services.jobs,
+        exams=InterviewGateway(services, FileStore(settings.interview_files_path)),
     )

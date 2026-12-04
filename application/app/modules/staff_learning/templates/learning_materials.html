@@ -1,0 +1,8 @@
+{% extends "layout/layout.html" %}
+{% from "page_header/page_header.html" import page_header %}
+{% from "card/card.html" import card %}
+{% from "pick_list/pick_list.html" import pick_list %}
+{% block content %}
+{{ page_header("Study materials", "Tick the documents staff may read and download. None are visible until ticked.") }}
+{% call card() %}{{ pick_list(chooser) }}{% endcall %}
+{% endblock %}

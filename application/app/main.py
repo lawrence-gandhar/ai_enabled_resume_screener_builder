@@ -19,7 +19,8 @@ from service_kit.logs import configure_logging
 from app.celery_app import create_celery_app
 from app.config import Settings, load_settings
 from app.dashboard import dashboard
-from app.installed import build_modules, job_handlers, live_settings, refresh_live
+from app.auth import StaffAdminAuthenticator, staff_checker
+from app.installed import build_modules, exam_gateway, job_handlers, live_settings, refresh_live
 from app.module import Module
 from app.modules.data_management.connections.adapters.base import DatabaseAdapter
 from app.modules.data_management.connections.target import Resolver, system_resolver
@@ -63,9 +64,12 @@ def create_app(
     state: dict = {"modules": installed, "settings": settings, "live": live_settings(installed)}
     for module in installed:
         state |= module.state
+    admin = EnvAdminAuthenticator(settings.admin_username, settings.admin_password.get_secret_value())
+    exams = exam_gateway(installed)
     return create_web_app(
         settings, resources, product(installed),
-        authenticator=EnvAdminAuthenticator(settings.admin_username, settings.admin_password.get_secret_value()),
+        authenticator=StaffAdminAuthenticator(admin, exams.staff_authenticator()) if exams else admin,
+        permissions=staff_checker() if exams else None,
         template_dirs=[APP_DIR / "templates", *(module.templates for module in installed)],
         vendor_dir=APP_DIR / "vendor",
         handlers=[dashboard, *(handler for module in installed for handler in module.handlers)],

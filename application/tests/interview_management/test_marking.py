@@ -25,6 +25,15 @@ def test_shuffled_options_keep_the_right_one_correct():
     assert positions == {0, 1, 2, 3}
 
 
+def test_draw_copies_the_source_of_each_question():
+    source = question(1)
+    source.passage, source.quote, source.document_id, source.document_name = (
+        "the passage", "a quote", "d" * 32, "guide.pdf")
+    [drawn] = draw([source], 1, random.Random(1))
+    assert (drawn["passage"], drawn["quote"], drawn["document_id"], drawn["document_name"]) == (
+        "the passage", "a quote", "d" * 32, "guide.pdf")
+
+
 def test_the_wanted_number_is_drawn_without_repeats_in_varying_order():
     bank = [question(n, marks=n + 1) for n in range(8)]
     seen = set()

@@ -27,7 +27,7 @@ def _row(participant: Participant) -> dict:
         Action(change.title(), "la-ban" if participant.enabled else "la-check", post=f"{base}/{change}",
                target="#participants-table"),
         Action("Delete", "la-trash", post=f"{base}/delete", target="#participants-table",
-               confirm="Delete this participant, their test assignments and results?"),
+               confirm="Delete this participant, their test assignments and results? Their attempts and progress are deleted too."),
     ]
     return {"name": Stacked(participant.name, participant.username), "kind": KINDS[participant.kind],
             "status": status(participant), "actions": Actions(actions)}

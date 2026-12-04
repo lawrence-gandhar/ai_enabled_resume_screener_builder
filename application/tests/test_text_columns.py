@@ -30,3 +30,19 @@ def test_no_migrated_column_has_a_length_limit_and_data_survives(database):  # n
     migrate("0006", down=True)
     with database.connect() as connection:
         assert connection.exec_driver_sql("SELECT count(*) FROM resume").scalar_one() == 1
+
+
+def test_old_attempt_questions_have_no_source(database):  # noqa: F811
+    migrate("0015")
+    with database.begin() as connection:
+        connection.exec_driver_sql(
+            "INSERT INTO interview_attempt_question (id, attempt_id, position, text, options, correct, marks) "
+            f"VALUES ('{'1' * 32}', '{'2' * 32}', 0, 'Q?', '[]', 0, 1)")
+    migrate("head")
+    with database.connect() as connection:
+        row = connection.exec_driver_sql(
+            "SELECT passage, quote, document_id, document_name FROM interview_attempt_question").one()
+    assert tuple(row) == ("", "", None, "")
+    migrate("0015", down=True)
+    with database.connect() as connection:
+        assert connection.exec_driver_sql("SELECT count(*) FROM interview_attempt_question").scalar_one() == 1
