@@ -9,3 +9,25 @@
   <div class="progress" role="progressbar" aria-valuenow="{{ percent }}" aria-valuemin="0" aria-valuemax="100" style="height: .5rem; min-width: 8rem"><div class="progress-bar" style="width: {{ percent }}%"></div></div>
   <small>{{ done }} of {{ total }} lessons &middot; {{ percent }}%</small>
 {% endmacro %}
+{% macro rating_form(form) %}
+  <form method="post" action="{{ form.action }}" class="mt-2" novalidate>
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+    <span class="form-label d-block">Your rating</span>
+    <div class="d-flex flex-wrap gap-2 align-items-start">
+      <select class="form-select w-auto" name="stars" aria-label="Stars">
+        {% if not form.stars %}<option value="" selected>Choose</option>{% endif %}
+        {% for n in (1, 2, 3, 4, 5) %}<option value="{{ n }}"{% if n == form.stars %} selected{% endif %}>{{ n }}</option>{% endfor %}
+      </select>
+      <textarea class="form-control w-auto flex-grow-1" name="comment" rows="2" placeholder="Comment (optional)" aria-label="Comment">{{ form.comment }}</textarea>
+      <button type="submit" class="btn btn-sm btn-light"><i class="las la-star"></i>Save rating</button>
+    </div>
+  </form>
+{% endmacro %}
+{% macro comment_list(lines) %}
+  {% if lines %}
+  <ul class="list-unstyled mb-0">{% for line in lines %}
+    <li class="mb-2"><strong>{{ line.name }}</strong> &middot; {{ line.stars }} of 5 &middot; <small class="text-muted">{{ line.when }}</small>
+      {% if line.comment %}<div style="white-space: pre-line">{{ line.comment }}</div>{% endif %}</li>
+  {% endfor %}</ul>
+  {% else %}<p class="mb-0 text-muted">No ratings yet.</p>{% endif %}
+{% endmacro %}

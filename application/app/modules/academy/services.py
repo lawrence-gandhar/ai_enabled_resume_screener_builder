@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from app.module import ExamGateway
 from app.modules.academy.courses.service import CourseService
 from app.modules.academy.learning.service import EnrolmentService
+from app.modules.academy.ratings.service import RatingService
 from app.modules.academy.resources.service import ResourceService
 
 
@@ -14,3 +15,4 @@ class Services:
     resources: ResourceService
     courses: CourseService
     learning: EnrolmentService
+    ratings: RatingService

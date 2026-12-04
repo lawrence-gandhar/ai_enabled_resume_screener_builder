@@ -15,6 +15,7 @@ MESSAGES = {
     "not_published": "This course is not open for enrolment.",
     "bad_state": "That is not possible in the course's current state.",
     "paused": "Resume the course before marking lessons done.",
+    "bad_stars": "Choose 1 to 5 stars.",
     "has_learners": "Learners are enrolled in this course. Unpublish it instead.",
 }
 
