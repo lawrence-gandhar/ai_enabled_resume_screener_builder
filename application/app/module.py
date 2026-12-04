@@ -181,6 +181,24 @@ class ExamGateway(Protocol):
 
 
 @dataclass(frozen=True)
+class CourseProgress:
+    """One course a staff member took part in. `state` is Enrolled, In progress, Paused, Completed or Left."""
+
+    title: str
+    author: str
+    state: str
+    done: int
+    total: int
+
+
+class LearningReport(Protocol):
+    """What the Academy reports about a learner to other modules."""
+
+    async def courses_of(self, participant_id: str) -> list[CourseProgress]:
+        """Every enrolment of the learner, left ones included, newest first."""
+
+
+@dataclass(frozen=True)
 class Module:
     name: str
     navigation: tuple[tuple[str, str, str], ...]  # label, address, icon

@@ -2,7 +2,7 @@
 
 Dataflow: [system_designs/academy/data_flow.drawio](../../system_designs/academy/data_flow.drawio)
 
-Status: approved. Phases 1 to 5 built (menu, resources, courses, the catalog, enrolment, progress and ratings); the other phases follow, each with its own plan.
+Status: approved. All six phases built (menu, resources, courses, the catalog, enrolment, progress, ratings and Admin oversight). The course domain tag is not part of them.
 
 ## Context
 [Staff Learning](../staff_learning/design.md) lets staff take tests and watch their growth. The Academy adds a learning management system on top: staff write courses and share resources, other staff enrol, learn at their own pace, and rate what helped. It replaces the earlier idea of an "Academic" module with admin-made courses: here staff are the authors.
@@ -37,7 +37,7 @@ Items marked (my call) were chosen by the builder and need your approval with th
 - A resource is private to its owner until it is attached to a published course or marked **Shared** in Resources. Downloads check this on every request. (my call)
 
 ### Courses
-- A course has a title, a description, an optional domain and a status (Draft or Published). Only the author edits it. Draft courses never show in the Catalog.
+- A course has a title, a description and a status (Draft or Published). Only the author edits it. Draft courses never show in the Catalog.
 - Lessons are ordered and can be moved. A lesson is a note (text), a resource (file or link), or both.
 - Editing a published course is allowed. Completed lessons stay counted; a new lesson lowers the percentage until done. (my call)
 - Unpublishing hides the course from the Catalog. Enrolled staff keep access to it. (my call)
@@ -61,7 +61,7 @@ Items marked (my call) were chosen by the builder and need your approval with th
 - Admin does not create courses; staff do. (my call)
 
 ### Domains
-A course may be tagged with one Staff Learning domain by its ID. This is a plain stored ID with no link between modules, so later reporting can join learning with test growth. The tag is deferred to the Admin reporting phase: choosing a domain needs a new cross-module contract and nothing reads it before then, so phase 3 courses carry no domain.
+The course domain tag is left out of the six phases and will be handled in the owner's next planned phase.
 
 ## Rules for data
 - Database text columns are `TEXT` with no length limit. IDs come from `new_id`. No foreign key to other modules' rows (participants, domains, documents); staff are referred to by participant ID.

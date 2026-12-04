@@ -60,7 +60,10 @@ def test_academy_needs_a_sign_in(admin, web, address):  # noqa: F811
     assert reply.status_code == 303 and reply.headers["location"].startswith("/login")
 
 
-def test_the_admin_menu_and_dashboard_have_no_academy(admin, web):  # noqa: F811
+def test_the_admin_menu_has_academy_courses_but_not_the_staff_pages(admin, web):  # noqa: F811
     sign_in(web, "admin", ADMIN_PASSWORD)
     page = get(web, "/").text
-    assert 'href="/academy' not in page and "<details" not in page and "Academy" not in page
+    assert 'href="/academy/admin/courses"' in page
+    for staff_only in ("/academy/created", "/academy/catalog", "/academy/resources"):
+        assert f'href="{staff_only}"' not in page
+    assert 'href="/academy"' not in page and "<details" not in page

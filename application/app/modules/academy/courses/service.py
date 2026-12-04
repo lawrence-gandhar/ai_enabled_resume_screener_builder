@@ -71,6 +71,8 @@ class CourseService:
         course = await self._owned_course(owner_id, course_id)
         if course is None:
             return None
+        if course.locked:
+            raise Rejected("locked")
         if not await self._repository.lesson_counts([course_id]):
             raise Rejected("no_lessons")
         return await self._set_status(who, course, "published", "course.publish")

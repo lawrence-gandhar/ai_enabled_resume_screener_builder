@@ -53,6 +53,18 @@ class Repository(SharedRepository):
         return await self.find(Enrolment, Enrolment.learner_id == learner_id, Enrolment.state != "unenrolled",
                                order=Enrolment.created_at.desc())
 
+    async def all_courses(self) -> list[Course]:
+        """Every course, newest first."""
+        return await self.find(Course, order=Course.created_at.desc())
+
+    async def enrolments_for_course(self, course_id: str) -> list[Enrolment]:
+        """Every enrolment in the course in any state, oldest first."""
+        return await self.find(Enrolment, Enrolment.course_id == course_id, order=Enrolment.created_at)
+
+    async def enrolments_all(self, learner_id: str) -> list[Enrolment]:
+        """The learner's enrolments in any state, newest first."""
+        return await self.find(Enrolment, Enrolment.learner_id == learner_id, order=Enrolment.created_at.desc())
+
     async def done_lesson_ids(self, enrolment_id: str) -> set[str]:
         rows = await self.find(LessonProgress, LessonProgress.enrolment_id == enrolment_id)
         return {row.lesson_id for row in rows}

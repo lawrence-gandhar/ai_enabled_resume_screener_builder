@@ -10,7 +10,7 @@ from tests.interview_management.test_portal import SECRET
 from tests.staff_learning.test_staff_web import begin, document, finish, post, prepare
 from tests.test_staff_auth import ADMIN_PASSWORD, admin, get, sign_in, staff, web  # noqa: F401
 
-COURSES = "Courses appear here once the Academic module is added"
+COURSES = "This person has not enrolled in any course yet."
 
 
 def as_admin(web):  # noqa: F811

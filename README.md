@@ -8,7 +8,7 @@ One web application, running in Docker, made of modules:
 | Resume Builder | Analyzes PDF CVs, rates the CVs you choose against requirements and generates tailored CVs |
 | Interview Management | Stores PDF documents, writes interview questions from them, and manages the people invited to tests |
 | Staff Learning | Lets staff take tests as often as they like, see their growth by domain and download study materials; the Admin follows each person's progress |
-| Academy | Staff-made courses and resources for staff to learn from. Staff have the Academy menu, a working **Resources** page (add a PDF or a link, edit, share, delete, download, and read what others shared), and **Created Courses** and **Catalog** (create a course of ordered lessons, publish it, read other staff's courses), and **My Learning** (enrol, start, pause, resume and leave a course, mark lessons done and follow progress), and **ratings** (stars and comments on courses and the resources used in them; averages for all, comments for the author) |
+| Academy | Staff-made courses and resources for staff to learn from. Staff have the Academy menu, a working **Resources** page (add a PDF or a link, edit, share, delete, download, and read what others shared), and **Created Courses** and **Catalog** (create a course of ordered lessons, publish it, read other staff's courses), and **My Learning** (enrol, start, pause, resume and leave a course, mark lessons done and follow progress), and **ratings** (stars and comments on courses and the resources used in them; averages for all, comments for the author), plus the Admin's **Courses** oversight pages |
 | Settings | Sets the AI gateway, upload limits and the portal's link address from the browser, without a Docker restart |
 
 The modules share one Admin sign-in, menu, dashboard and audit log. Test takers use a separate portal. In Data Management, choosing tables,
@@ -319,7 +319,7 @@ Admin, with the username and password the Admin gave them on the **Participants*
 
 | Role | Signs in at | Sees |
 |---|---|---|
-| Admin | The Admin app | Everything, plus **Domains**, **Study materials** and **Staff progress** under Staff Learning |
+| Admin | The Admin app | Everything, plus **Domains**, **Study materials** and **Staff progress** under Staff Learning, and **Courses** under Academy |
 | Staff | The Admin app | Only their own menu: **Dashboard**, **Tests**, **My results** and an **Academy** dropdown (**My Learning**, **Catalog**, **Created Courses**, **Resources**). No Admin page opens for them |
 | Candidate | The test portal | Only their assigned tests. A candidate cannot sign in to the Admin app |
 
@@ -370,8 +370,19 @@ Admin, with the username and password the Admin gave them on the **Participants*
    for each person with first, latest and change in rating, monthly averages, their domains and every
    finished attempt. The **Dashboard** adds Staff Learning tiles (staff members, staff tests taken, staff passed,
    average rating this month) and the organisation's average rating by month.
-8. **Courses** are not available yet. They arrive with the [Academy](docs/academy/design.md), which is designed but not built; until then the Admin's page for a
-   person shows an empty Courses section.
+8. **Courses** (Admin): the person's page has a **Courses** card listing the courses they enrolled in with the
+   author, their state (Enrolled, In progress, Paused, Completed or Left) and `done of total` lessons; with none it says
+   "This person has not enrolled in any course yet." The data comes from the [Academy](docs/academy/design.md) through a
+   contract, so Staff Learning never imports it.
+9. **Academy courses** (Admin): **Academy > Courses** lists every course with its author, status (Draft, Published, or
+   **Unpublished by Admin**), lessons, learners and rating. A course's page shows its learners with state and progress,
+   every rating comment with the rater's name (plain text, escaped, line breaks kept) and the lesson titles. **Unpublish**
+   makes a published course a draft and locks it: its author cannot publish it again (the page tells them to ask an
+   administrator), it leaves the Catalog, and enrolled learners keep reading it. **Republish** unlocks it and publishes it
+   again; repeating either is harmless. Both are recorded in **Audit log** ("Unpublished course (Admin)", "Republished
+   course (Admin)"). Only the Admin can open these pages; staff get 403. The **Dashboard** has an Academy section with
+   Courses, Published courses, Learners (enrolments not left) and Completions. The course domain tag is left out of the
+   Academy and will be handled in a later phase.
 
 Deleting a participant also deletes their attempts, so their staff progress goes with them.
 
@@ -509,6 +520,6 @@ docker stop rs-throwaway
 | `shared/ui_kit/` | Reusable components, one folder each with its template and CSS |
 | `shared/service_kit/` | Settings, logging, audit, login, web setup, data access and paging |
 | `shared/ai_kit/` | Model client, PDF reading, text vectors, file storage, background jobs, and `graph/`: the batch kit (retry, pause, per-item workers, checkpoints, runner) |
-| `docs/` | [Architecture](docs/architecture.md), and each module's design and plans. [Staff Learning](docs/staff_learning/design.md) is built; see the Staff Learning section above. The [Academy](docs/academy/design.md) (staff-made courses) is designed; phases 1 to 5 (the menu, Resources, courses, enrolment with progress, and ratings) are built |
+| `docs/` | [Architecture](docs/architecture.md), and each module's design and plans. [Staff Learning](docs/staff_learning/design.md) is built; see the Staff Learning section above. The [Academy](docs/academy/design.md) (staff-made courses) is built, all six phases (the menu, Resources, courses, enrolment with progress, ratings, and Admin oversight) |
 | `system_designs/` | System and data flow diagrams |
 | `.claude/skills/git-workflow/` | Rules for commits, commit messages, branches and merges |

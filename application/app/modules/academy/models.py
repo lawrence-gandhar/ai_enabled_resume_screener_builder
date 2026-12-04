@@ -36,6 +36,7 @@ class Course(Base):
     title: Mapped[str] = mapped_column(Text)
     description: Mapped[str] = mapped_column(Text, default="")
     status: Mapped[str] = mapped_column(Text, default="draft")  # "draft" or "published"
+    locked: Mapped[bool] = mapped_column(Boolean, default=False)  # set when an administrator unpublished it
     created_at: Mapped[datetime] = created()
     updated_at: Mapped[datetime] = updated()
 

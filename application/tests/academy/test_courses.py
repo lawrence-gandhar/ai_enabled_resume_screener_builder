@@ -2,6 +2,7 @@ import pytest
 from ai_kit.errors import Rejected
 
 from app.modules.academy.errors import message
+from app.modules.academy.models import Course
 
 PDF = b"%PDF-1.4 x"
 
@@ -278,3 +279,22 @@ def test_a_course_with_learners_cannot_be_deleted_and_can_once_they_leave(run):
         assert await s.repository.done_lesson_ids(enrolment.id) == set()
 
     run(scenario)
+
+
+def test_an_author_cannot_republish_a_locked_course(run):
+    async def scenario(s):
+        made = (await s.courses.create("a", "Ann", "T", "")).id
+        await lesson(s, made, "one")
+        await s.courses.publish("a", "Ann", made)
+        await s.admin.unpublish("root", made)
+        with pytest.raises(Rejected) as error:
+            await s.courses.publish("a", "Ann", made)
+        assert error.value.code == "locked"
+        course = await s.repository.get(Course, made)
+        assert (course.status, course.locked) == ("draft", True)
+
+    run(scenario)
+
+
+def test_the_locked_code_has_its_own_message():
+    assert message("locked") == "An administrator unpublished this course. Ask them to republish it."

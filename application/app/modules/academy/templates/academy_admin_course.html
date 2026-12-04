@@ -1,0 +1,40 @@
+{% extends "layout/layout.html" %}
+{% from "page_header/page_header.html" import page_header %}
+{% from "page_grid/page_grid.html" import page_stack %}
+{% from "card/card.html" import card %}
+{% from "empty_state/empty_state.html" import empty_state %}
+{% from "academy_actions.html" import post_button, comment_list with context %}
+{% block content %}
+{{ page_header(title, subtitle) }}
+{% call page_stack() %}
+  {% if notice %}<div class="alert alert-success" role="status">{{ notice }}</div>{% endif %}
+  {% call card("About this course") %}
+    <div class="p-3">
+      <p class="mb-1">By {{ course.author }} <span class="badge text-bg-light">{{ course.status }}</span></p>
+      <p style="white-space: pre-line">{{ course.description }}</p>
+      <p class="mb-2">Rating: {{ course.rating }}</p>
+      <a class="btn btn-light" href="{{ back }}">Back</a>
+      {% if course.action %}{{ post_button(course.action, course.action_label, course.action_icon) }}{% endif %}
+    </div>
+  {% endcall %}
+  {% call card("Learners") %}
+    {% if course.learners %}
+    <div class="ui-table"><table class="table mb-0">
+      <thead><tr><th scope="col">Name</th><th scope="col">State</th><th scope="col">Progress</th></tr></thead>
+      <tbody>{% for row in course.learners %}
+        <tr><td>{{ row.name }}</td><td><span class="badge text-bg-light">{{ row.state }}</span></td><td>{{ row.done }} of {{ row.total }}</td></tr>
+      {% endfor %}</tbody>
+    </table></div>
+    {% else %}{{ empty_state("Nobody has enrolled yet.", "la-user-graduate") }}{% endif %}
+  {% endcall %}
+  {% call card("Ratings") %}
+    <div class="p-3">{{ comment_list(course.comments) }}</div>
+  {% endcall %}
+  {% call card("Lessons") %}
+    <div class="p-3">
+      {% if course.lessons %}<ol class="mb-0">{% for lesson in course.lessons %}<li>{{ lesson }}</li>{% endfor %}</ol>
+      {% else %}<p class="mb-0 text-muted">This course has no lessons yet.</p>{% endif %}
+    </div>
+  {% endcall %}
+{% endcall %}
+{% endblock %}

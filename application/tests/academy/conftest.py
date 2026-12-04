@@ -8,6 +8,7 @@ from service_kit.audit.service import AuditService
 from service_kit.db import Base, create_engine_and_sessions
 
 from app.config import load_settings
+from app.modules.academy.admin.service import AdminService
 from app.modules.academy import models as academy_models  # noqa: F401  (registers the tables)
 from app.modules.academy.courses.service import CourseService
 from app.modules.academy.learning.service import EnrolmentService
@@ -31,7 +32,13 @@ def run(settings_values, tmp_path):
                 folder = tmp_path / "academy-files"
                 files = FileStore(folder)
                 resources = ResourceService(repository, files, audit)
+                staff = []
+
+                async def staff_members():
+                    return list(staff)
+
                 return await scenario(SimpleNamespace(
+                    staff=staff, admin=AdminService(repository, audit, SimpleNamespace(staff_members=staff_members)),
                     repository=repository, audit=audit, files=files, folder=folder, resources=resources,
                     courses=CourseService(repository, resources, audit),
                     learning=EnrolmentService(repository, audit),

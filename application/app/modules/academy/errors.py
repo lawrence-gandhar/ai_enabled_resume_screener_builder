@@ -16,6 +16,7 @@ MESSAGES = {
     "bad_state": "That is not possible in the course's current state.",
     "paused": "Resume the course before marking lessons done.",
     "bad_stars": "Choose 1 to 5 stars.",
+    "locked": "An administrator unpublished this course. Ask them to republish it.",
     "has_learners": "Learners are enrolled in this course. Unpublish it instead.",
 }
 

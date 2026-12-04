@@ -138,7 +138,8 @@ class StaffProgressController(Controller):
                         cards=present.cards(await found.progress.by_domain(participant_id),
                                             f"{present.STAFF}/{participant_id}"),
                         growth_tiles=present.growth_tiles(growth), monthly=present.monthly_table(growth),
-                        attempts=present.attempts_table(await found.exams.attempts(participant_id)))
+                        attempts=present.attempts_table(await found.exams.attempts(participant_id)),
+                        courses=await found.learning.courses_of(participant_id))
 
 
 PAGES = [DomainController, MaterialController, StaffProgressController]

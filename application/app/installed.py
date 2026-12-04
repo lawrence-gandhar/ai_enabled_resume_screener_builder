@@ -42,14 +42,16 @@ def build_modules(
     interviews = modules.interview_management.build(
         settings, resources, requirements=resume.requirements, queue=queue, embedder=embedder, model=model,
         vectors=document_vectors, live=live)
+    academy = modules.academy.build(settings, resources, exams=interviews.exams)
     # A new module is added to this list; the menu, dashboard, audit names and jobs follow from it.
     return [
         settings_module,
         modules.data_management.build(settings, resources, adapters=adapters, resolve=resolve),
         resume,
         interviews,
-        modules.staff_learning.build(settings, resources, exams=interviews.exams, requirements=resume.requirements),
-        modules.academy.build(settings, resources, exams=interviews.exams),
+        modules.staff_learning.build(settings, resources, exams=interviews.exams, requirements=resume.requirements,
+                                     learning=modules.academy.report(academy)),
+        academy,
     ]
 
 

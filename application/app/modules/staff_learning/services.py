@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 
-from app.module import ExamGateway
+from app.module import ExamGateway, LearningReport
 from app.modules.staff_learning.domains.service import DomainService
 from app.modules.staff_learning.materials.service import MaterialService
 from app.modules.staff_learning.progress.service import ProgressService
@@ -14,3 +14,4 @@ class Services:
     domains: DomainService
     progress: ProgressService
     materials: MaterialService
+    learning: LearningReport
