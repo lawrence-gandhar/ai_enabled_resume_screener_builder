@@ -104,3 +104,40 @@ def test_upgrading_to_head_creates_the_academy_resource_table(tmp_path, monkeypa
         assert "academy_resource" not in inspect(engine).get_table_names()
     finally:
         engine.dispose()
+
+
+def test_upgrading_to_head_creates_the_academy_course_tables(tmp_path, monkeypatch):
+    from pathlib import Path
+
+    from alembic import command
+    from alembic.config import Config
+    from sqlalchemy import create_engine, inspect
+
+    url = f"sqlite:///{tmp_path}/academy.db"
+    monkeypatch.setenv("DATABASE_URL", url)
+    config = Config(str(Path(__file__).parents[1] / "alembic.ini"))
+    command.upgrade(config, "0019")
+    engine = create_engine(url)
+    try:
+        found = inspect(engine)
+        course = {c["name"]: str(c["type"]) for c in found.get_columns("academy_course")}
+        lesson = {c["name"]: str(c["type"]) for c in found.get_columns("academy_lesson")}
+        keys = found.get_foreign_keys("academy_lesson")
+        indexed = {tuple(i["column_names"]) for i in found.get_indexes("academy_lesson")}
+    finally:
+        engine.dispose()
+    assert set(course) == {"id", "owner_id", "title", "description", "status", "created_at", "updated_at"}
+    assert {n for n, k in course.items() if k == "TEXT"} == {"id", "owner_id", "title", "description", "status"}
+    assert set(lesson) == {"id", "course_id", "position", "title", "note", "resource_id"}
+    assert {n for n, k in lesson.items() if k == "TEXT"} == {"id", "course_id", "title", "note", "resource_id"}
+    assert lesson["position"] == "INTEGER"
+    assert [(k["constrained_columns"], k["referred_table"], k["options"].get("ondelete")) for k in keys] == [
+        (["course_id"], "academy_course", "CASCADE")]
+    assert ("course_id",) in indexed
+    command.downgrade(config, "0018")
+    engine = create_engine(url)
+    try:
+        tables = set(inspect(engine).get_table_names())
+    finally:
+        engine.dispose()
+    assert "academy_resource" in tables and not {"academy_course", "academy_lesson"} & tables

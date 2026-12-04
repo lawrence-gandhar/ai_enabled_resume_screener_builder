@@ -1,0 +1,20 @@
+{% extends "layout/layout.html" %}
+{% from "page_header/page_header.html" import page_header %}
+{% from "page_grid/page_grid.html" import page_stack %}
+{% from "card/card.html" import card %}
+{% from "empty_state/empty_state.html" import empty_state %}
+{% block content %}
+{{ page_header(title, subtitle) }}
+{% call page_stack() %}
+  {% call card() %}
+    {% if courses %}
+    <div class="ui-table"><table class="table mb-0">
+      <thead><tr><th scope="col">Course</th><th scope="col">Author</th><th scope="col">Description</th><th scope="col">Lessons</th></tr></thead>
+      <tbody>{% for item in courses %}
+        <tr><td><a href="{{ item.view }}">{{ item.title }}</a></td><td>{{ item.author }}</td><td>{{ item.description }}</td><td>{{ item.lessons }}</td></tr>
+      {% endfor %}</tbody>
+    </table></div>
+    {% else %}{{ empty_state(empty, "la-th-list") }}{% endif %}
+  {% endcall %}
+{% endcall %}
+{% endblock %}

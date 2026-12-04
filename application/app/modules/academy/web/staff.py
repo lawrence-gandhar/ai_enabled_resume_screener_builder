@@ -46,13 +46,5 @@ class AcademyController(Controller):
     async def my_learning(self, request: Request) -> Template:
         return _page(request, MY_LEARNING)
 
-    @get("/catalog")
-    async def catalog(self, request: Request) -> Template:
-        return _page(request, CATALOG)
-
-    @get("/created")
-    async def created(self, request: Request) -> Template:
-        return _page(request, CREATED)
-
 
 PAGES = [AcademyController]

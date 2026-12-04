@@ -2,7 +2,7 @@
 
 Dataflow: [system_designs/academy/data_flow.drawio](../../system_designs/academy/data_flow.drawio)
 
-Status: approved. Phases 1 and 2 built (menu, resources); the other phases follow, each with its own plan.
+Status: approved. Phases 1 to 3 built (menu, resources, courses and the catalog); the other phases follow, each with its own plan.
 
 ## Context
 [Staff Learning](../staff_learning/design.md) lets staff take tests and watch their growth. The Academy adds a learning management system on top: staff write courses and share resources, other staff enrol, learn at their own pace, and rate what helped. It replaces the earlier idea of an "Academic" module with admin-made courses: here staff are the authors.
@@ -61,7 +61,7 @@ Items marked (my call) were chosen by the builder and need your approval with th
 - Admin does not create courses; staff do. (my call)
 
 ### Domains
-A course may be tagged with one Staff Learning domain by its ID. This is a plain stored ID with no link between modules, so later reporting can join learning with test growth.
+A course may be tagged with one Staff Learning domain by its ID. This is a plain stored ID with no link between modules, so later reporting can join learning with test growth. The tag is deferred to the Admin reporting phase: choosing a domain needs a new cross-module contract and nothing reads it before then, so phase 3 courses carry no domain.
 
 ## Rules for data
 - Database text columns are `TEXT` with no length limit. IDs come from `new_id`. No foreign key to other modules' rows (participants, domains, documents); staff are referred to by participant ID.
