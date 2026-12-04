@@ -7,6 +7,7 @@ One web application, running in Docker, made of modules:
 | Data Management | Stores PostgreSQL connections, with encrypted passwords |
 | Resume Builder | Analyzes PDF CVs, rates the CVs you choose against requirements and generates tailored CVs |
 | Interview Management | Stores PDF documents, writes interview questions from them, and manages the people invited to tests |
+| Staff Learning | Lets staff take tests as often as they like, see their growth by domain and download study materials; the Admin follows each person's progress |
 | Settings | Sets the AI gateway, upload limits and the portal's link address from the browser, without a Docker restart |
 
 The modules share one Admin sign-in, menu, dashboard and audit log. Test takers use a separate portal. In Data Management, choosing tables,
@@ -308,6 +309,53 @@ passwords cross the network in the clear. To open it:
 
 Leave the Admin page (`WEB_BIND`) on this computer.
 
+## Staff Learning
+
+Staff of the company learn and test themselves in the Admin app. Staff sign in on the same page as the
+Admin, with the username and password the Admin gave them on the **Participants** page.
+
+**Roles and what each sees**
+
+| Role | Signs in at | Sees |
+|---|---|---|
+| Admin | The Admin app | Everything, plus **Domains**, **Study materials** and **Staff progress** under Staff Learning |
+| Staff | The Admin app | Only their own menu: **Dashboard**, **Tests**, **My results**, **Study materials**. No Admin page opens for them |
+| Candidate | The test portal | Only their assigned tests. A candidate cannot sign in to the Admin app |
+
+1. **Make someone staff:** on **Participants**, edit a candidate and choose **Staff** (or add the person as
+   Staff). Changing the kind signs the person out of any session they had. Staff who are disabled or deleted are
+   signed out on their next request.
+2. **Domains** group tests. Every requirement is a domain already. Add subject domains on **Domains**
+   (name, optional description), rename or delete them, and choose the tests under each. Requirement
+   domains cannot be renamed or deleted.
+3. **Tests:** staff see every test that is open, whether assigned to them or not (assigned ones first),
+   and press **Start**. Staff can **retake without limit**. Each retake is a new attempt; earlier
+   results never change.
+4. **Review:** once an attempt is closed (submitted or timed out) staff see each question with their
+   answer, the correct answer, and the passage and quote it came from. None of this is sent to the browser while the
+   attempt is open.
+5. **Dashboard:** tests taken, passed, average and best rating, and a card for each domain the person has
+   attempted with the best and latest rating and a small trend.
+6. **Study materials:** documents are hidden from staff until the Admin ticks them on **Study
+   materials** and presses save. Only documents linked to a test can be shown. Staff download them from their own
+   **Study materials** page; the visible mark is checked on every download.
+7. **Staff progress** (Admin): a list of staff with tests taken, passed, average, best and growth, and a page
+   for each person with first, latest and change in rating, monthly averages, their domains and every
+   finished attempt. The **Dashboard** adds Staff Learning tiles (staff members, staff tests taken, staff passed,
+   average rating this month) and the organisation's average rating by month.
+8. **Courses** are not available yet. They arrive with the Academic module; until then the Admin's page for a
+   person shows an empty Courses section.
+
+Deleting a participant also deletes their attempts, so their staff progress goes with them.
+
+The Admin's staff views and the organisation average include **enabled staff only**: disabling an account hides that person's
+history from them, but the attempts are kept. A domain's progress card counts only requirements that still exist, while the
+totals, growth and attempts table keep attempts of deleted requirements.
+
+**Upgrading:** migrations 0016 and 0017 run automatically on upgrade. 0016 adds the passage, quote and document
+name to stored questions; attempts made before it show **Source not recorded** in the review. 0017
+creates the domain tables.
+
 ## Add a database connection
 
 Open **Connections**, choose **Add connection**, fill in the form, **Test connection**, then save.
@@ -428,10 +476,10 @@ docker stop rs-throwaway
 | Path | Contents |
 |---|---|
 | `application/app/` | Sign-in wiring, menu, dashboard and worker |
-| `application/app/modules/<module>/` | One module each; modules never import each other |
+| `application/app/modules/<module>/` | One module each (Data Management, Resume Builder, Interview Management, Staff Learning, Settings); modules never import each other |
 | `shared/ui_kit/` | Reusable components, one folder each with its template and CSS |
 | `shared/service_kit/` | Settings, logging, audit, login, web setup, data access and paging |
 | `shared/ai_kit/` | Model client, PDF reading, text vectors, file storage, background jobs, and `graph/`: the batch kit (retry, pause, per-item workers, checkpoints, runner) |
-| `docs/` | [Architecture](docs/architecture.md), and each module's design and plans. [Staff Learning](docs/staff_learning/design.md) is designed but not built yet |
+| `docs/` | [Architecture](docs/architecture.md), and each module's design and plans. [Staff Learning](docs/staff_learning/design.md) is built; see the Staff Learning section above |
 | `system_designs/` | System and data flow diagrams |
 | `.claude/skills/git-workflow/` | Rules for commits, commit messages, branches and merges |

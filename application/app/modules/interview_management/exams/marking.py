@@ -15,7 +15,9 @@ def draw(questions: list[Question], count: int, rng: random.Random) -> list[dict
         if not keeps_order(options):
             rng.shuffle(order)
         drawn.append({"text": question.text, "options": [options[i] for i in order],
-                      "correct": order.index(question.correct), "marks": question.marks})
+                      "correct": order.index(question.correct), "marks": question.marks,
+                      "passage": question.passage, "quote": question.quote,
+                      "document_id": question.document_id, "document_name": question.document_name})
     return drawn
 
 

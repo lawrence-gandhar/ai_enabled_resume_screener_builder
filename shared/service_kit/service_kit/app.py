@@ -66,6 +66,7 @@ class Product:
     login: LoginPage
     sign_in_target: str = "session"  # what the audit log says was signed in to
     return_to: str = ""  # addresses a sign-in may return to; empty means none
+    staff_navigation: tuple[tuple[str, str, str, str], ...] = ()  # the menu a staff session sees instead
     # Keys and their limits for one attempt. The first is the account's own; the rest are shared.
     login_limits: Callable[[str, str], list[tuple[str, int]]] = by_address
 

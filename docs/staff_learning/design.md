@@ -16,7 +16,7 @@ An Academic module (a learning center with courses for staff) comes later. It is
 - Staff can see tests that are running and take any of them, assigned or not.
 - Staff retake as many times as they want. Earlier results never change.
 - A domain is a subject or a requirement.
-- This is a new module, `staff_learning`. Shared code that both it and Interview Management need moves to a new `shared/exam_kit` package.
+- This is a new module, `staff_learning`. The attempt stack stays in `interview_management`; `staff_learning` reaches it only through `ExamGateway` (see Reuse).
 - Candidates stay on the isolated test portal.
 - The Admin monitors each staff member's progress and overall growth, including courses taken and learning completed from the learning portal (courses part waits for the Academic design).
 
@@ -37,7 +37,7 @@ An Academic module (a learning center with courses for staff) comes later. It is
 Admin ─┐
 Staff ─┴─→ web :8000 (one sign-in, role decides menu) ─┐
 Candidates ─→ portal :8001 (unchanged, assignment links) ─┴─→ PostgreSQL, Redis
-both use shared/exam_kit for attempts, marking, running tests, downloads
+staff_learning ──ExamGateway (app/module.py)──→ interview_management (attempts, marking, running tests, documents)
 ```
 
 ## Behaviour
@@ -88,15 +88,18 @@ Unchanged: marks are the sum for correct answers, rating is marks ÷ total × 10
 - New tables: domain, domain membership (test to domain), and a per-document staff-visible flag. No foreign key to other modules' rows (requirements, participants), as already done in Interview Management.
 - Deleting a participant still deletes their attempts (existing rule). The Admin is warned on the confirmation, since staff progress goes with them. (my call)
 
-## Reuse: what moves into `shared/exam_kit`
-| Moves or is added | Why |
-|---|---|
-| Attempt flow (start, answer, submit, settle), taking a participant id and a retake policy instead of an assignment | Staff have no assignment and retake freely; candidates keep today's rule |
-| Marking (draw, score, passed, rating) | Used by both |
-| Running-tests lookup, for one requirement and for all | A list of all running tests does not exist yet |
-| Document download response | No download exists for interview documents |
+## Reuse: the `ExamGateway`
+The attempt stack (flow, marking, running tests, documents) stays in `interview_management`. It implements `ExamGateway`, defined in `app/module.py` next to `RequirementDirectory`; `staff_learning` receives it in `build` and never imports the other module. Only `pdf_response` was added to `service_kit.web`, since both modules send PDFs.
 
-Interview Management switches to exam_kit with no change in behaviour; its tests must pass before and after. `staff_learning` calls Interview Management's data only through exam_kit and the existing requirement directory; modules still do not import each other.
+| The gateway offers | Why |
+|---|---|
+| Start, answer, submit and review an attempt for a participant id, with unlimited retakes for staff | Staff have no assignment; candidates keep today's rule |
+| Running tests, for one requirement and for all | A list of all running tests did not exist |
+| A participant's attempts (`AttemptView`) and the review items (`ReviewItem`) | Progress and review are computed in `staff_learning` |
+| Documents for requirements and their files (`StudyDocument`) | Study materials |
+| `staff_members` | The Admin's staff list |
+
+Interview Management behaves as before; its tests pass unchanged.
 
 ## Security
 - Staff pages are guarded by a staff permission set; Admin has all. One permission checker serves both roles.
@@ -110,3 +113,8 @@ Page layout using ui_kit components (new components get their own folder and CSS
 
 ## Not in this design
 The Academic module (courses), and so the courses-taken and learning-completed numbers the Admin wants to see. Staff-to-candidate conversion by import. Email. Certificates.
+
+## Changes made while building
+- The participant's session stamp is replaced whenever the kind changes (candidate to staff or back), so a session from before the change is refused.
+- The audit log has labels for the new actions: Created domain, Renamed domain, Deleted domain, Changed domain tests and Changed study materials.
+- The Admin's page for a person has a Courses placeholder: "Courses appear here once the Academic module is added".

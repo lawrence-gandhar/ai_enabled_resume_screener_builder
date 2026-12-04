@@ -1,0 +1,18 @@
+{% extends "layout/layout.html" %}
+{% from "page_header/page_header.html" import page_header %}
+{% from "page_grid/page_grid.html" import page_stack %}
+{% from "tile/tile.html" import tile_grid %}
+{% from "progress_card/progress_card.html" import progress_card_grid %}
+{% from "card/card.html" import card %}
+{% from "table/table.html" import table %}
+{% from "empty_state/empty_state.html" import empty_state %}
+{% block content %}
+{% call page_header(title, summary) %}<a class="btn btn-light ui-button" href="/learning/staff"><i class="las la-arrow-left"></i>Staff progress</a>{% endcall %}
+{% call page_stack() %}
+  {{ tile_grid(tiles) }}
+  {% if cards %}{{ progress_card_grid(cards) }}{% endif %}
+  {% call card("Growth") %}{{ tile_grid(growth_tiles) }}{{ table(monthly) }}{% endcall %}
+  {% call card("Finished tests") %}{{ table(attempts) }}{% endcall %}
+  {% call card("Courses") %}{{ empty_state("Courses appear here once the Academic module is added", "la-graduation-cap") }}{% endcall %}
+{% endcall %}
+{% endblock %}

@@ -1,0 +1,8 @@
+{% extends "layout/layout.html" %}
+{% from "page_header/page_header.html" import page_header %}
+{% from "card/card.html" import card %}
+{% from "table/table.html" import table %}
+{% block content %}
+{{ page_header("Staff progress", "How each staff member is doing. Growth is the latest rating minus the first.") }}
+{% call card() %}{{ table(table_data) }}{% endcall %}
+{% endblock %}

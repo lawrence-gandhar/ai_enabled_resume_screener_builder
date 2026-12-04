@@ -1,0 +1,8 @@
+{% extends "layout/layout.html" %}
+{% from "page_header/page_header.html" import page_header %}
+{% from "card/card.html" import card %}
+{% from "empty_state/empty_state.html" import empty_state %}
+{% block content %}
+{{ page_header("Not found") }}
+{% call card() %}{{ empty_state("This page does not exist for your account.", "la-question-circle") }}{% endcall %}
+{% endblock %}

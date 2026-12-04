@@ -1,7 +1,7 @@
 """One dashboard for the whole system; each module supplies its own section."""
 
 from litestar import Request, get
-from litestar.response import Template
+from litestar.response import Redirect, Template
 from service_kit.audit.presenter import activity_table
 from service_kit.auth.guards import require
 from service_kit.health import run_checks
@@ -12,7 +12,9 @@ CHECK_NAMES = {"database": "Application database", "redis": "Job queue"}
 
 
 @get("/", guards=[require("view_dashboard", "dashboard")])
-async def dashboard(request: Request) -> Template:
+async def dashboard(request: Request) -> Template | Redirect:
+    if request.session.get("staff"):
+        return Redirect("/staff", status_code=303)
     state = request.app.state
     sections = [await module.dashboard(request) for module in state.modules]
     checks = await run_checks(state.health_checks)

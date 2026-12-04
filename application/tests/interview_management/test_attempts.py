@@ -76,6 +76,15 @@ def wrong(row) -> int:
     return (row.correct + 1) % 4
 
 
+def test_a_started_attempt_stores_the_source(exam):
+    async def scenario(e):
+        _, rows = await e.start()
+        assert [(r.passage, r.quote, r.document_id, r.document_name) for r in rows] == [
+            ("p", "q", None, "guide.pdf")] * 3
+
+    exam(scenario)
+
+
 def test_a_started_attempt_has_its_own_deadline_and_copy(exam):
     async def scenario(e):
         attempt, rows = await e.start()
@@ -219,6 +228,37 @@ def test_one_attempt_unless_another_is_allowed(exam):
             await e.attempts.allow_retake("admin", attempt.id)
         assert (await e.actions()).count("test.retake") == 1
         assert len(await e.s.repository.find(Attempt)) == 2
+
+    exam(scenario)
+
+
+def test_start_refuses_a_second_attempt_by_default(exam):
+    async def scenario(e):
+        attempt, _ = await e.start()
+        await e.attempts.submit(e.asha.id, attempt.id, {})
+        with pytest.raises(Rejected, match="no_attempt"):
+            await e.attempts.start(e.asha, "a")
+
+    exam(scenario)
+
+
+def test_unlimited_start_makes_attempt_two_and_three_and_leaves_one_unchanged(exam):
+    async def scenario(e):
+        async def snapshot(attempt_id):
+            row = await e.finished(attempt_id)
+            chosen = [r.chosen for r in await e.attempts.questions(attempt_id)]
+            return row.marks, row.rating_tenths, row.submitted_at, row.status, chosen
+
+        first, rows = await e.start()
+        await e.attempts.submit(e.asha.id, first.id, {rows[0].id: rows[0].correct})
+        before = await snapshot(first.id)
+        numbers = []
+        for _ in range(2):
+            attempt = await e.attempts.start(e.asha, "a", unlimited=True)
+            numbers.append(attempt.number)
+            await e.attempts.submit(e.asha.id, attempt.id, {})
+        assert numbers == [2, 3]
+        assert await snapshot(first.id) == before
 
     exam(scenario)
 

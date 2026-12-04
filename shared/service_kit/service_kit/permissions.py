@@ -12,6 +12,7 @@ class Actor:
     name: str
     is_admin: bool = False
     session_id: str = ""  # what the session keeps; empty means the name
+    staff: bool = False  # signed in as staff: drives the menu only, the checker decides access
 
 
 class PermissionChecker(Protocol):

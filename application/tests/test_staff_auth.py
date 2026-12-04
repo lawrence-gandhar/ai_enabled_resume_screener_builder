@@ -1,0 +1,145 @@
+"""One sign-in for the Admin and for staff; staff reach nothing of the Admin's."""
+
+from html import unescape
+
+import pytest
+from litestar.stores.memory import MemoryStore
+from litestar.testing import TestClient
+from service_kit.auth.limiter import MemoryLoginLimiter
+from service_kit.db import Base
+from sqlalchemy import create_engine
+
+from app.main import create_app
+from tests.interview_management.conftest import world  # noqa: F401  (fixture)
+from tests.interview_management.test_portal import SECRET, Admin, ok
+from tests.resume_builder.fakes import MemoryVectorStore
+
+ADMIN_PASSWORD = "correct-horse-battery"
+ADMIN_ONLY = ["/interview/results", "/audit", "/settings"]
+
+
+@pytest.fixture
+def admin(world):  # noqa: F811
+    Base.metadata.create_all(create_engine(world.settings.database_url.get_secret_value().replace("+aiosqlite", "")))
+    return Admin(world)
+
+
+@pytest.fixture
+def web(admin, world):  # noqa: F811
+    app = create_app(world.settings, stores={"sessions": MemoryStore()}, limiter=MemoryLoginLimiter(),
+                     health_checks={"database": ok, "redis": ok}, queue=world.queue, embedder=world.embedder,
+                     model=world.model, vectors=MemoryVectorStore(), model_status=world.model,
+                     document_vectors=world.vectors)
+    with TestClient(app) as client:
+        yield client
+
+
+def staff(admin, username="sam"):
+    data = {"name": username.title(), "username": username, "kind": "staff", "password": SECRET}
+    return admin(lambda s: s.participants.create("admin", data))[0]
+
+
+def sign_in(web, username, password):
+    web.get("/login")
+    data = {"username": username, "password": password, "_csrf_token": web.cookies.get("app_csrftoken")}
+    return web.post("/login", data=data, follow_redirects=False)
+
+
+def get(web, path):
+    return web.get(path, follow_redirects=False)
+
+
+def test_staff_signs_in_and_sees_only_staff_menu(admin, web):
+    staff(admin)
+    assert sign_in(web, "sam", SECRET).status_code == 303
+    hrefs = {href for _, href, _, _ in web.app.state.product.staff_navigation}
+    assert not hrefs & {"/", "/audit", "/connections", "/people", "/requirements", "/settings", "/interview/results"}
+    assert get(web, "/login").status_code == 303  # signed in: sent on, never shown the sign-in page
+    for admin_entry in ("/connections", "/people", "/requirements", "/audit", "/interview/participants"):
+        assert get(web, admin_entry).status_code == 403
+
+
+@pytest.mark.parametrize("path", ADMIN_ONLY)
+def test_staff_gets_403_on_interview_results_audit_and_settings(admin, web, path):
+    staff(admin)
+    sign_in(web, "sam", SECRET)
+    assert get(web, path).status_code == 403
+
+
+def test_candidate_cannot_sign_in_and_message_matches_wrong_password(admin, web):
+    admin.participant("asha")
+    wrong = sign_in(web, "admin", "not-the-password")
+    candidate = sign_in(web, "asha", SECRET)
+    assert candidate.status_code == wrong.status_code == 401
+    assert "Incorrect username or password" in candidate.text and "Incorrect username or password" in wrong.text
+
+
+def test_staff_changed_to_candidate_is_refused_on_next_request(admin, web):
+    row = staff(admin)
+    sign_in(web, "sam", SECRET)
+    assert get(web, "/interview/results").status_code == 403
+    admin(lambda s: s.participants.update("admin", row.id, {"name": "Sam", "kind": "candidate"}))
+    assert get(web, "/interview/results").status_code == 303
+    assert get(web, "/interview/results").headers["location"].startswith("/login")
+
+
+def test_disabled_staff_is_refused_on_next_request(admin, web):
+    row = staff(admin)
+    sign_in(web, "sam", SECRET)
+    assert get(web, "/interview/results").status_code == 403
+    admin(lambda s: s.participants.set_enabled("admin", row.id, False))
+    assert get(web, "/interview/results").headers["location"].startswith("/login")
+    assert sign_in(web, "sam", SECRET).status_code == 401
+
+
+def test_deleted_staff_is_refused_on_next_request(admin, web):
+    row = staff(admin)
+    sign_in(web, "sam", SECRET)
+    admin(lambda s: s.participants.delete("admin", row.id))
+    assert get(web, "/interview/results").headers["location"].startswith("/login")
+
+
+def test_admin_login_and_menu_unchanged(admin, web):
+    staff(admin)
+    assert sign_in(web, "admin", ADMIN_PASSWORD).headers["location"] == "/"
+    page = web.get("/").text
+    for entry in ("/connections", "/audit", "/interview/results", "/settings"):
+        assert f'href="{entry}"' in page
+    assert get(web, "/interview/results").status_code == 200
+
+
+def test_staff_root_redirects_to_staff_dashboard(admin, web):
+    staff(admin)
+    sign_in(web, "sam", SECRET)
+    reply = get(web, "/")
+    assert reply.status_code == 303 and reply.headers["location"] == "/staff"
+
+
+def test_without_an_exam_module_the_gateway_is_none():
+    from app.installed import exam_gateway
+
+    assert exam_gateway([]) is None
+
+
+def test_a_flip_of_kind_never_revives_an_old_session(admin, web):
+    row = staff(admin)
+    sign_in(web, "sam", SECRET)
+    admin(lambda s: s.participants.update("admin", row.id, {"name": "Sam", "kind": "candidate"}))
+    assert get(web, "/staff").headers["location"].startswith("/login")
+    admin(lambda s: s.participants.update("admin", row.id, {"name": "Sam", "kind": "staff"}))
+    assert get(web, "/staff").status_code == 303 and get(web, "/staff").headers["location"].startswith("/login")
+    assert sign_in(web, "sam", SECRET).status_code == 303
+
+
+def test_a_candidate_made_staff_can_sign_in_at_the_admin_app(admin, web):
+    row = admin.participant("asha")
+    assert sign_in(web, "asha", SECRET).status_code == 401
+    admin(lambda s: s.participants.update("admin", row.id, {"name": "Asha", "kind": "staff"}))
+    assert sign_in(web, "asha", SECRET).status_code == 303
+    assert get(web, "/staff").status_code == 200
+
+
+def test_the_participant_delete_confirmation_warns_that_progress_goes_too(admin, web):
+    staff(admin)
+    sign_in(web, "admin", ADMIN_PASSWORD)
+    assert "Their attempts and progress are deleted too" in unescape(web.get("/interview/participants").text)

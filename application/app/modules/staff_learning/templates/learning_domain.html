@@ -1,0 +1,24 @@
+{% extends "layout/layout.html" %}
+{% from "page_header/page_header.html" import page_header %}
+{% from "page_grid/page_grid.html" import page_stack %}
+{% from "card/card.html" import card %}
+{% from "pick_list/pick_list.html" import pick_list %}
+{% from "form_field/form_field.html" import form_field %}
+{% from "form_actions/form_actions.html" import form_actions %}
+{% block content %}
+{% call page_header(title, summary) %}
+  <a class="btn btn-light ui-button" href="/learning/domains"><i class="las la-arrow-left"></i>Domains</a>
+  <button type="button" class="btn btn-light ui-button" hx-post="/learning/domains/{{ key }}/delete" hx-swap="none" hx-confirm="Delete this domain? The tests stay."><i class="las la-trash"></i>Delete</button>
+{% endcall %}
+{% call page_stack() %}
+  {% call card("Details") %}
+  <form method="post" action="/learning/domains/{{ key }}" novalidate class="p-3">
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+    {% if errors %}<div class="alert alert-danger" role="alert">Fix the highlighted fields.</div>{% endif %}
+    {% for field in fields %}{{ form_field(field) }}{% endfor %}
+    {% call form_actions() %}<button type="submit" class="btn btn-primary ui-button">Save changes</button>{% endcall %}
+  </form>
+  {% endcall %}
+  {% call card("Tests in this domain") %}{{ pick_list(chooser) }}{% endcall %}
+{% endcall %}
+{% endblock %}

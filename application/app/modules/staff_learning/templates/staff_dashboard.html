@@ -1,0 +1,12 @@
+{% extends "layout/layout.html" %}
+{% from "page_header/page_header.html" import page_header %}
+{% from "tile/tile.html" import tile_grid %}
+{% from "progress_card/progress_card.html" import progress_card_grid %}
+{% from "empty_state/empty_state.html" import empty_state %}
+{% from "card/card.html" import card %}
+{% block content %}
+{{ page_header("Dashboard", "How your tests are going.") }}
+{{ tile_grid(tiles) }}
+{% if cards %}{{ progress_card_grid(cards) }}
+{% else %}{% call card() %}{{ empty_state("You have not finished a test yet.", "la-poll", "Your progress appears here after your first test.") }}{% endcall %}{% endif %}
+{% endblock %}

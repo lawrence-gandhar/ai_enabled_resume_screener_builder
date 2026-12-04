@@ -84,7 +84,9 @@ class ParticipantService:
         values = _details(data, errors)
         if errors:
             raise Rejected(errors=errors)
-        await self._repository.change(Participant, row.id, **values)
+        # A change of kind must never revive a session from before it.
+        stamp = {"session_stamp": new_id()} if values["kind"] != row.kind else {}
+        await self._repository.change(Participant, row.id, **values, **stamp)
         await self._log(actor, "update", row)
 
     async def reset_password(self, actor: str, participant_id: str, data: dict[str, str]) -> str:

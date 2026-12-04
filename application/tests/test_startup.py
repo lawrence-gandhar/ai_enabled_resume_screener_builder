@@ -52,3 +52,23 @@ def test_the_worker_does_not_start(worker_environment, clashing_modules):
 def test_the_worker_starts_and_listens_for_the_unchanged_task_name(worker_environment):
     worker = importlib.import_module("app.worker")
     assert "jobs.run" in worker.celery_app.tasks
+
+
+def test_upgrading_to_head_creates_the_staff_learning_tables_and_source_columns(tmp_path, monkeypatch):
+    from pathlib import Path
+
+    from alembic import command
+    from alembic.config import Config
+    from sqlalchemy import create_engine, inspect
+
+    url = f"sqlite:///{tmp_path}/upgraded.db"
+    monkeypatch.setenv("DATABASE_URL", url)
+    command.upgrade(Config(str(Path(__file__).parents[1] / "alembic.ini")), "head")
+    engine = create_engine(url)
+    try:
+        tables = set(inspect(engine).get_table_names())
+        columns = {c["name"] for c in inspect(engine).get_columns("interview_attempt_question")}
+    finally:
+        engine.dispose()
+    assert {"staff_domain", "staff_domain_test", "staff_document_visible"} <= tables
+    assert {"passage", "quote", "document_id", "document_name"} <= columns
