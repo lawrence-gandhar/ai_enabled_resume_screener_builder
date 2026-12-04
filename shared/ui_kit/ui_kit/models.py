@@ -61,6 +61,7 @@ class NavItem:
     icon: str
     active: bool = False
     group: str = ""  # heading shown above the first link of a group
+    menu_icon: str = ""  # when set, the group is a dropdown titled `group` with this icon; its items are consecutive
 
 
 @dataclass(frozen=True)

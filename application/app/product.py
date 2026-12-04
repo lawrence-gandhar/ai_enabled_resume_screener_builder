@@ -22,6 +22,7 @@ def product(modules: list[Module]) -> Product:
         cookie_prefix="app",
         navigation=tuple(navigation),
         staff_navigation=tuple(staff_navigation),
+        staff_menus={module.name: module.staff_menu_icon for module in modules if module.staff_menu_icon},
         audit_actions=actions,
         login=LoginPage("Connect your data and find the strongest candidates, with the evidence for every score.",
                         "Your data and CVs", "Best candidates",

@@ -7,7 +7,7 @@
 {% from "page_grid/page_grid.html" import page_stack %}
 {% block content %}
 {{ page_header("Dashboard", "Everything in the system at a glance.") }}
-{% for section in sections %}
+{% for section in sections if section.tiles or section.panels %}
   {% call section_block(section.title) %}
     {{ tile_grid(section.tiles) }}
     {% for panel in section.panels %}

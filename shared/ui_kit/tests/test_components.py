@@ -145,6 +145,51 @@ def test_sidebar_shows_each_group_heading_once():
     assert html.count(">First<") == 1 and html.count(">Second<") == 1 and html.count("ui-sidebar__group") == 2
 
 
+def _menu(*active):
+    """Home, a three-page dropdown called Academy, then Z; `active` lists the hrefs that are current."""
+    hrefs = ("/a", "/b", "/c")
+    return [NavItem("Home", "/", "la-home"),
+            *[NavItem(h[1:].upper(), h, "la-star", h in active, "Academy", "la-graduation-cap") for h in hrefs],
+            NavItem("Z", "/z", "la-star")]
+
+
+def _sidebar(items):
+    return render(use("sidebar") + "{{ sidebar(items, brand) }}", items=items, brand=Brand("P"))
+
+
+def test_sidebar_dropdown_wraps_its_items_in_one_details():
+    html = _sidebar(_menu())
+    assert html.count("<details") == 1 and html.count("<summary") == 1
+    assert html.count("Academy") == 1 and "ui-sidebar__group" not in html
+    inside = html.split("<details", 1)[1].split("</details>", 1)[0]
+    assert all(f'href="{h}"' in inside for h in ("/a", "/b", "/c"))
+    assert 'href="/"' not in inside and 'href="/z"' not in inside
+    assert 'href="/"' in html.split("<details", 1)[0] and 'href="/z"' in html.split("</details>", 1)[1]
+
+
+@pytest.mark.parametrize("current", ["/a", "/b", "/c"])
+def test_sidebar_dropdown_is_open_when_any_child_is_active(current):
+    opening = _sidebar(_menu(current)).split("<details", 1)[1].split(">", 1)[0]
+    assert "open" in opening
+
+
+def test_sidebar_dropdown_is_closed_when_no_child_is_active():
+    assert "open" not in _sidebar(_menu()).split("<details", 1)[1].split(">", 1)[0]
+
+
+def test_sidebar_two_adjacent_dropdowns_get_separate_details():
+    items = [NavItem("A", "/a", "la-star", False, "One", "la-x"), NavItem("B", "/b", "la-star", True, "Two", "la-y")]
+    html = _sidebar(items)
+    assert html.count("<details") == 2 and html.count("</details>") == 2
+    first = html.split("<details")[1]
+    assert "open" not in first.split(">", 1)[0] and "open" in html.split("<details")[2].split(">", 1)[0]
+
+
+def test_sidebar_escapes_dropdown_text():
+    html = _sidebar([NavItem("<i>x</i>", "/a", "la-star", False, "<b>y</b>", "la-x")])
+    assert "<b>y</b>" not in html and "&lt;b&gt;y&lt;/b&gt;" in html and "&lt;i&gt;x&lt;/i&gt;" in html
+
+
 def test_profile_section_shows_rows_badges_and_actions():
     rows = [{"primary": "Python", "secondary": "5 years", "lines": ["<b>line</b>"], "badge": Badge("From BA", "warning"),
              "actions": Actions([Action("Hide", "la-eye-slash", post="/x", target="#r")])}]

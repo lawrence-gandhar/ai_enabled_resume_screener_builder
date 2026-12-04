@@ -37,8 +37,11 @@ def page(request: Request, template_name: str, status_code: int = 200, **context
 def app_page(request: Request, template_name: str, active: str, **context) -> Template:
     """A full page inside the signed-in frame."""
     product = request.app.state.product
-    items = product.staff_navigation if request.session.get("staff") else product.navigation
-    nav = [NavItem(label, href, icon, href == active, group) for label, href, icon, group in items]
+    staff = bool(request.session.get("staff"))
+    items = product.staff_navigation if staff else product.navigation
+    menus = product.staff_menus if staff else {}
+    nav = [NavItem(label, href, icon, href == active, group, menus.get(group, ""))
+           for label, href, icon, group in items]
     return page(request, template_name, nav=nav, actor_name=request.session.get("user"), **context)
 
 

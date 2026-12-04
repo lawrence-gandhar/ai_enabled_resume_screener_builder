@@ -7,3 +7,9 @@
 .ui-layout .ui-sidebar__link:hover { background: #1d3062; color: #fff; }
 .ui-layout .ui-sidebar__link--active { background: #26407f; color: #fff; }
 .ui-sidebar__group { margin: 1.1rem 0 0.3rem; padding: 0 0.7rem; color: #8493bd; font-size: 0.75rem; font-weight: 600; }
+.ui-sidebar__menu > summary { cursor: pointer; list-style: none; }
+.ui-sidebar__menu > summary::-webkit-details-marker { display: none; }
+.ui-sidebar__chevron { margin-left: auto; font-size: 0.9rem; transition: transform 0.15s; }
+.ui-sidebar__menu[open] > summary .ui-sidebar__chevron { transform: rotate(180deg); }
+.ui-sidebar__sub { display: flex; flex-direction: column; gap: 0.15rem; padding-left: 1.6rem; }
+.ui-layout .ui-sidebar__link--sub { padding: 0.45rem 0.7rem; font-size: 0.92rem; }
