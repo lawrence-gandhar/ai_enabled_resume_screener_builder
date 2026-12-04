@@ -8,7 +8,7 @@ Status: draft for approval. No product code is written until this is approved an
 
 Staff are part of the same organisation as the Admin. They need their own area to take tests, check the questions after a test, download study material, retake as often as they like, and watch their progress per domain. Tests and results already exist in [Interview Management](../interview_management/design.md); this module adds the staff side on top and does not change any stored result.
 
-An Academic module (a learning center with courses for staff) comes later. It is not designed here; this design only keeps a clean place for it to attach.
+The Academy (staff-made courses) is built; see [its design](../academy/design.md). It is not designed here; this design only kept a clean place for it to attach.
 
 ## Decided by you
 - Admin and staff share one app and one sign-in. The role gives each its own menu, permissions and dashboard.
@@ -18,7 +18,7 @@ An Academic module (a learning center with courses for staff) comes later. It is
 - A domain is a subject or a requirement.
 - This is a new module, `staff_learning`. The attempt stack stays in `interview_management`; `staff_learning` reaches it only through `ExamGateway` (see Reuse).
 - Candidates stay on the isolated test portal.
-- The Admin monitors each staff member's progress and overall growth, including courses taken and learning completed from the learning portal (courses part waits for the Academic design).
+- The Admin monitors each staff member's progress and overall growth, including courses taken and learning completed from the learning portal (the person page shows their courses from the [Academy](../academy/design.md)).
 
 ## Approaches
 | Approach | Trade-off | Result |
@@ -75,7 +75,7 @@ Items marked (my call) were chosen by the builder and need your approval with th
 - **Study materials:** mark documents visible or hidden to staff.
 - **Staff progress:** a read-only list of staff: tests taken, passed, average, best, and growth (latest rating minus first, and the trend by month). Opening a person shows what that person sees (summary, a card per domain, every attempt) plus the growth chart. (my call)
 - **Overall growth:** the Admin dashboard section shows staff count, tests taken, and the organisation's average rating by month, so growth across all staff is visible. (my call)
-- **Courses and learning completed:** a "Courses" section on each person's page is reserved. It stays empty, saying courses appear once the Academic module exists, because courses and completion are not designed yet. When Academic is designed, it supplies the data through its own contract. (my call)
+- **Courses and learning completed:** a "Courses" section on each person's page lists the person's courses with state and progress. The [Academy](../academy/design.md) supplies the data through its own contract; with none it says the person has not enrolled in any course yet. (my call)
 - Assigning tests and changing participant type reuse the existing Participants pages.
 
 ### Marks and rating
@@ -112,9 +112,9 @@ Interview Management behaves as before; its tests pass unchanged.
 Page layout using ui_kit components (new components get their own folder and CSS); exact permission names; migration numbering (next after 0015); trend chart style.
 
 ## Not in this design
-The Academic module (courses), and so the courses-taken and learning-completed numbers the Admin wants to see. Staff-to-candidate conversion by import. Email. Certificates.
+The courses-taken and learning-completed numbers now come from the [Academy](../academy/design.md), which is built. Staff-to-candidate conversion by import. Email. Certificates.
 
 ## Changes made while building
 - The participant's session stamp is replaced whenever the kind changes (candidate to staff or back), so a session from before the change is refused.
 - The audit log has labels for the new actions: Created domain, Renamed domain, Deleted domain, Changed domain tests and Changed study materials.
-- The Admin's page for a person has a Courses placeholder: "Courses appear here once the Academic module is added".
+- The Admin's page for a person has a Courses card fed by the [Academy](../academy/design.md): "This person has not enrolled in any course yet." when empty.

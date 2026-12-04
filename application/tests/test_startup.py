@@ -220,3 +220,40 @@ def test_upgrading_to_head_creates_the_academy_rating_table(tmp_path, monkeypatc
     finally:
         engine.dispose()
     assert "academy_enrolment" in tables and "academy_rating" not in tables
+
+
+def test_upgrading_to_head_adds_the_academy_course_locked_column(tmp_path, monkeypatch):
+    from pathlib import Path
+
+    from alembic import command
+    from alembic.config import Config
+    from sqlalchemy import create_engine, inspect, text
+
+    url = f"sqlite:///{tmp_path}/academy.db"
+    monkeypatch.setenv("DATABASE_URL", url)
+    config = Config(str(Path(__file__).parents[1] / "alembic.ini"))
+    command.upgrade(config, "0021")
+    engine = create_engine(url)
+    try:
+        with engine.begin() as connection:
+            connection.execute(text("INSERT INTO academy_course (id, owner_id, title, description, status, created_at,"
+                                    " updated_at) VALUES ('c1', 'o', 'T', '', 'published', '2026-01-01', '2026-01-01')"))
+    finally:
+        engine.dispose()
+    command.upgrade(config, "0022")
+    engine = create_engine(url)
+    try:
+        columns = {c["name"]: c for c in inspect(engine).get_columns("academy_course")}
+        with engine.connect() as connection:
+            locked = connection.execute(text("SELECT locked FROM academy_course")).scalar()
+    finally:
+        engine.dispose()
+    assert "locked" in columns and not columns["locked"]["nullable"]
+    assert not locked
+    command.downgrade(config, "0021")
+    engine = create_engine(url)
+    try:
+        columns = {c["name"] for c in inspect(engine).get_columns("academy_course")}
+    finally:
+        engine.dispose()
+    assert "locked" not in columns and "status" in columns

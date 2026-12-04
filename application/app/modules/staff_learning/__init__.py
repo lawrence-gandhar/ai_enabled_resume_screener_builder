@@ -6,7 +6,7 @@ from pathlib import Path
 from litestar import Request
 from service_kit.app import Resources
 
-from app.module import DashboardSection, ExamGateway, Module, RequirementDirectory
+from app.module import DashboardSection, ExamGateway, LearningReport, Module, RequirementDirectory
 from app.modules.staff_learning.domains.service import DomainService
 from app.modules.staff_learning.materials.service import MaterialService
 from app.modules.staff_learning.presenters.overview import section as overview
@@ -23,7 +23,7 @@ async def _dashboard(request: Request) -> DashboardSection:
 
 
 def build(settings: object, resources: Resources, *, exams: ExamGateway,
-          requirements: RequirementDirectory) -> Module:
+          requirements: RequirementDirectory, learning: LearningReport) -> Module:
     repository = Repository(resources.sessions)
     domains = DomainService(repository, requirements, resources.audit)
     return Module(
@@ -37,7 +37,8 @@ def build(settings: object, resources: Resources, *, exams: ExamGateway,
                        "material.visibility": "Changed study materials"},
         handlers=[*ADMIN_PAGES, *PAGES],
         state={"learning": Services(exams, domains, ProgressService(exams, domains),
-                                    MaterialService(exams, repository, domains, resources.audit))},
+                                    MaterialService(exams, repository, domains, resources.audit),
+                                    learning)},
         dashboard=_dashboard,
         templates=Path(__file__).parent / "templates",
     )
