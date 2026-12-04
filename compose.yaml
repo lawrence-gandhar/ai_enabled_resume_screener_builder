@@ -104,6 +104,7 @@ services:
     volumes:
       - resume_files:/data/resumes
       - interview_files:/data/interview
+      - academy_files:/data/academy
     ports:
       - "${WEB_BIND:-0.0.0.0}:${WEB_PORT:-8000}:8000"
     depends_on:
@@ -173,3 +174,4 @@ volumes:
   redis_data:
   resume_files:
   interview_files:
+  academy_files:

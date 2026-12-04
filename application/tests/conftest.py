@@ -17,4 +17,5 @@ def settings_values(tmp_path) -> dict:
         "cookie_secure": False,
         "files_dir": str(tmp_path / "files"),
         "interview_files_dir": str(tmp_path / "interview-files"),
+        "academy_files_dir": str(tmp_path / "academy-files"),
     }

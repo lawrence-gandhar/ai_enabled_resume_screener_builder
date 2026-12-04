@@ -8,7 +8,7 @@ One web application, running in Docker, made of modules:
 | Resume Builder | Analyzes PDF CVs, rates the CVs you choose against requirements and generates tailored CVs |
 | Interview Management | Stores PDF documents, writes interview questions from them, and manages the people invited to tests |
 | Staff Learning | Lets staff take tests as often as they like, see their growth by domain and download study materials; the Admin follows each person's progress |
-| Academy | Staff-made courses and resources for staff to learn from. Phase 1 gives staff the Academy menu with empty pages; courses, resources, enrolment and ratings come in later phases |
+| Academy | Staff-made courses and resources for staff to learn from. Staff have the Academy menu and a working **Resources** page (add a PDF or a link, edit, share, delete, download, and read what others shared); courses, enrolment and ratings come in later phases |
 | Settings | Sets the AI gateway, upload limits and the portal's link address from the browser, without a Docker restart |
 
 The modules share one Admin sign-in, menu, dashboard and audit log. Test takers use a separate portal. In Data Management, choosing tables,
@@ -339,8 +339,11 @@ Admin, with the username and password the Admin gave them on the **Participants*
    attempted with the best and latest rating and a small trend.
 6. **Study materials:** documents are hidden from staff until the Admin ticks them on **Study
    materials** and presses save. Only documents linked to a test can be shown. Staff reach them from **Academy > Resources**,
-   which links to the **Study materials** page; the visible mark is checked on every download. The four Academy pages are
-   empty for now.
+   which still links to the **Study materials** page; the visible mark is checked on every download. On the same page a
+   staff member adds a PDF file or a web link as a resource, edits, shares or deletes it, and downloads files. A
+   resource is private until shared; shared ones show under **Shared by others** (read and download only), and
+   unsharing takes effect on the next request. Files live in the `academy_files` volume. The other three Academy pages
+   are empty for now.
 7. **Staff progress** (Admin): a list of staff with tests taken, passed, average, best and growth, and a page
    for each person with first, latest and change in rating, monthly averages, their domains and every
    finished attempt. The **Dashboard** adds Staff Learning tiles (staff members, staff tests taken, staff passed,
@@ -434,6 +437,7 @@ changed afterwards in Settings.
 | `ANALYSIS_CONCURRENCY` | CVs analyzed or rated at the same time, 1 to 32 (first-start default 2; then in Settings) |
 | `MAX_UPLOAD_MB`, `MAX_PAGES` | Size of one PDF (1 to 100, default 100); pages in a CV (first-start defaults) |
 | `INTERVIEW_MAX_PAGES` | Pages in an interview document (first-start default) |
+| `ACADEMY_FILES_DIR` | Folder for the PDF files staff add as Academy resources (default `/data/academy`, the `academy_files` volume) |
 
 ## Back up and upgrade
 
@@ -443,6 +447,7 @@ Back up the database and the uploaded files before an upgrade:
 docker compose exec -T postgres pg_dump -U postgres resume_screener > ../backup.sql
 docker compose cp web:/data/resumes ../resume-files-backup
 docker compose cp web:/data/interview ../interview-files-backup
+docker compose cp web:/data/academy ../academy-files-backup
 ```
 
 The copies contain personal data. Keep them out of the repository and delete them when no longer
@@ -482,6 +487,6 @@ docker stop rs-throwaway
 | `shared/ui_kit/` | Reusable components, one folder each with its template and CSS |
 | `shared/service_kit/` | Settings, logging, audit, login, web setup, data access and paging |
 | `shared/ai_kit/` | Model client, PDF reading, text vectors, file storage, background jobs, and `graph/`: the batch kit (retry, pause, per-item workers, checkpoints, runner) |
-| `docs/` | [Architecture](docs/architecture.md), and each module's design and plans. [Staff Learning](docs/staff_learning/design.md) is built; see the Staff Learning section above. The [Academy](docs/academy/design.md) (staff-made courses) is designed; phase 1, the menu and empty pages, is built |
+| `docs/` | [Architecture](docs/architecture.md), and each module's design and plans. [Staff Learning](docs/staff_learning/design.md) is built; see the Staff Learning section above. The [Academy](docs/academy/design.md) (staff-made courses) is designed; phases 1 and 2 (the menu and Resources) are built |
 | `system_designs/` | System and data flow diagrams |
 | `.claude/skills/git-workflow/` | Rules for commits, commit messages, branches and merges |

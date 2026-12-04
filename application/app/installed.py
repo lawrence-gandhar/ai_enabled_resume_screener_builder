@@ -49,7 +49,7 @@ def build_modules(
         resume,
         interviews,
         modules.staff_learning.build(settings, resources, exams=interviews.exams, requirements=resume.requirements),
-        modules.academy.build(settings, resources),
+        modules.academy.build(settings, resources, exams=interviews.exams),
     ]
 
 

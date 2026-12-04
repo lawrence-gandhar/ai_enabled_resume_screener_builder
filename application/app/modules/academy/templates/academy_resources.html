@@ -1,0 +1,67 @@
+{% extends "layout/layout.html" %}
+{% from "page_header/page_header.html" import page_header %}
+{% from "page_grid/page_grid.html" import page_stack %}
+{% from "card/card.html" import card %}
+{% from "empty_state/empty_state.html" import empty_state %}
+{% from "form_field/form_field.html" import form_field %}
+{% from "form_actions/form_actions.html" import form_actions %}
+{% macro open_or_download(item) %}
+  {% if item.open %}<a class="btn btn-sm btn-light" href="{{ item.open }}" target="_blank" rel="noopener noreferrer"><i class="las la-external-link-alt"></i>Open</a>
+  {% elif item.download %}<a class="btn btn-sm btn-light" href="{{ item.download }}"><i class="las la-download"></i>Download</a>{% endif %}
+{% endmacro %}
+{% block content %}
+{{ page_header("Resources", subtitle) }}
+{% call page_stack() %}
+  {% if error %}<div class="alert alert-danger" role="alert">{{ error }}</div>{% endif %}
+  {% call card("My resources") %}
+    {% if mine %}
+    <div class="ui-table"><table class="table mb-0">
+      <thead><tr><th scope="col">Title</th><th scope="col">Description</th><th scope="col">Shared</th><th scope="col">Added</th><th scope="col"></th></tr></thead>
+      <tbody>{% for item in mine %}
+        <tr><td>{{ item.title }} <span class="badge text-bg-light">{{ item.kind }}</span></td><td>{{ item.description }}</td><td>{{ item.shared }}</td><td>{{ item.added }}</td>
+          <td><div class="ui-table__actions">
+            <a class="btn btn-sm btn-light" href="{{ item.edit }}"><i class="las la-pen"></i>Edit</a>
+            {{ open_or_download(item) }}
+            <form method="post" action="{{ item.delete }}" class="d-inline" onsubmit="return confirm('Delete this resource?')">
+              <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+              <button type="submit" class="btn btn-sm btn-light"><i class="las la-trash"></i>Delete</button>
+            </form></div></td></tr>
+      {% endfor %}</tbody>
+    </table></div>
+    {% else %}{{ empty_state(empty, "la-folder-open") }}{% endif %}
+  {% endcall %}
+  {% call card("Shared by others") %}
+    {% if others %}
+    <div class="ui-table"><table class="table mb-0">
+      <thead><tr><th scope="col">Title</th><th scope="col">Description</th><th scope="col">Author</th><th scope="col"></th></tr></thead>
+      <tbody>{% for item in others %}
+        <tr><td>{{ item.title }} <span class="badge text-bg-light">{{ item.kind }}</span></td><td>{{ item.description }}</td><td>{{ item.author }}</td>
+          <td><div class="ui-table__actions">{{ open_or_download(item) }}</div></td></tr>
+      {% endfor %}</tbody>
+    </table></div>
+    {% else %}{{ empty_state("Nobody has shared a resource yet.", "la-share-alt") }}{% endif %}
+  {% endcall %}
+  {% call card("Add a file") %}
+  <form method="post" action="/academy/resources/file" enctype="multipart/form-data" novalidate class="p-3">
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+    {% for field in file_fields %}{{ form_field(field) }}{% endfor %}
+    <div class="ui-field">
+      <label class="form-label ui-field__label" for="file">PDF file</label>
+      <input class="form-control" id="file" name="file" type="file" accept="application/pdf,.pdf">
+      <div class="ui-field__help">{{ upload_hint }}</div>
+    </div>
+    {% call form_actions() %}<button type="submit" class="btn btn-primary ui-button"><i class="las la-upload"></i>Add file</button>{% endcall %}
+  </form>
+  {% endcall %}
+  {% call card("Add a link") %}
+  <form method="post" action="/academy/resources/link" novalidate class="p-3">
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+    {% for field in link_fields %}{{ form_field(field) }}{% endfor %}
+    {% call form_actions() %}<button type="submit" class="btn btn-primary ui-button"><i class="las la-link"></i>Add link</button>{% endcall %}
+  </form>
+  {% endcall %}
+  {% call card("From the Admin") %}
+    <p>Documents the Admin released for you to read before a test: <a href="/staff/materials">Study materials</a>.</p>
+  {% endcall %}
+{% endcall %}
+{% endblock %}
