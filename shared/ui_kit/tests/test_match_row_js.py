@@ -11,14 +11,14 @@ BROWSER = next(filter(None, map(shutil.which, ("google-chrome", "chromium", "chr
 
 # htmx draws the new region right after htmx:afterSwap, and settles only later.
 PAGE = """<!doctype html><body>
-<div id="region"><details id="row" class="ui-match" open></details></div>
+<div id="region"><table><tbody id="rows"><tr><td><button class="ui-match__toggle" aria-expanded="true" aria-controls="row"></button></td></tr><tr id="row" class="ui-match__detail"></tr></tbody></table></div>
 <script>{script}</script>
 <script>
   const fire = (name) => document.body.dispatchEvent(new CustomEvent(name, {{bubbles: true}}));
   fire("htmx:beforeSwap");
-  document.getElementById("region").innerHTML = '<details id="row" class="ui-match"></details>';
+  document.getElementById("region").innerHTML = '<table><tbody><tr><td><button class="ui-match__toggle" aria-expanded="false" aria-controls="row"></button></td></tr><tr id="row" class="ui-match__detail" hidden></tr></tbody></table>';
   fire("htmx:afterSwap");
-  document.body.dataset.open = document.getElementById("row").open;
+  document.body.dataset.open = !document.getElementById("row").hidden;
 </script></body>"""
 
 

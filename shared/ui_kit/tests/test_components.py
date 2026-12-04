@@ -154,7 +154,7 @@ def test_profile_section_shows_rows_badges_and_actions():
     assert "Nothing listed" in render(use("profile_section") + '{{ profile_section("Skills", []) }}')
 
 
-def test_match_row_shows_every_verdict_and_cv():
+def test_match_table_shows_every_verdict_and_cv():
     def verdict(name, value):
         return {"criterion": name, "kind": "must", "verdict": value, "quote": f"<i>{name}</i>"}
 
@@ -162,10 +162,10 @@ def test_match_row_shows_every_verdict_and_cv():
     cv = {"resume_id": "r1", "filename": "asha.pdf", "score": 8, "unchecked": 1, "recommended": True,
           "verdicts": verdicts}
     candidate = {"person_id": "p1", "name": "Asha", "score": 9, "unchecked": 1, "verdicts": verdicts, "cvs": [cv]}
-    source = '{% from "match_row/match_row.html" import match_row %}{% call(cv) match_row(c, 1) %}do {{ cv.resume_id }}{% endcall %}'
+    source = '{% from "match_row/match_row.html" import match_table %}{% call(p, cv) match_table([c], 1) %}do {{ p.person_id }} {{ cv.resume_id }}{% endcall %}'
     html = render(source, c=candidate)
     for text in ('id="match-p1"', 'id="cv-r1"', "Asha", "Combined", "provisional", "asha.pdf", "Recommended",
-                 "✓", "Met", "~", "Partial", "✗", "Not met", "?", "Not checked", "do r1", "/people/p1", "&lt;i&gt;A"):
+                 "✓", "Met", "~", "Partial", "✗", "Not met", "?", "Not checked", "do p1 r1", "ui-dot--success", "ui-dot--warning", "ui-dot--danger", "ui-dot--neutral", "/people/p1", "&lt;i&gt;A"):
         assert text in html
     assert "match_row/match_row.js" in " ".join(component_scripts())
 
@@ -301,12 +301,15 @@ def test_the_compare_bar_starts_disabled_and_submits_the_ticked_people():
     assert "disabled" in html and "Compare selected" in html
 
 
-def test_a_match_row_can_offer_a_tick_box_to_compare():
+TABLE = use("match_row").replace("import match_row", "import match_table")
+
+
+def test_a_match_table_can_offer_a_tick_box_to_compare():
     from types import SimpleNamespace
     candidate = SimpleNamespace(person_id="p1", name="Asha", score=8, unchecked=0, verdicts=[], cvs=[])
-    html = render(use("match_row") + "{% call(cv) match_row(c, 1, pick=True) %}{% endcall %}", c=candidate)
+    html = render(TABLE + "{% call(p, cv) match_table([c], 1, pick=True) %}{% endcall %}", c=candidate)
     assert 'type="checkbox"' in html and 'form="compare-form"' in html and 'name="people" value="p1"' in html
-    plain = render(use("match_row") + "{% call(cv) match_row(c, 1) %}{% endcall %}", c=candidate)
+    plain = render(TABLE + "{% call(p, cv) match_table([c], 1) %}{% endcall %}", c=candidate)
     assert "checkbox" not in plain
 
 
