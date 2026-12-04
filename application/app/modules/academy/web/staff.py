@@ -18,9 +18,9 @@ class Shelf:
 
 MY_LEARNING = Shelf(PATH, "My Learning", "Courses you have enrolled in.", "You have not enrolled in any course yet.",
                     "la-book-reader")
-CATALOG = Shelf(f"{PATH}/catalog", "Catalog", "Courses created by other staff.", "No courses are published yet.",
+CATALOG = Shelf(f"{PATH}/catalog", "Course Catalog", "Courses created by other staff.", "No courses are published yet.",
                 "la-th-list")
-CREATED = Shelf(f"{PATH}/created", "Created Courses", "Courses you have created.",
+CREATED = Shelf(f"{PATH}/created", "Create Course", "Courses you have created.",
                 "You have not created any course yet.", "la-chalkboard-teacher")
 RESOURCES = Shelf(f"{PATH}/resources", "Resources", "Files and links you share for others to read.",
                   "You have not added any resource yet.", "la-folder-open")

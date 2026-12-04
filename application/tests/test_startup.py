@@ -257,3 +257,85 @@ def test_upgrading_to_head_adds_the_academy_course_locked_column(tmp_path, monke
     finally:
         engine.dispose()
     assert "locked" not in columns and "status" in columns
+
+
+def _course_rows(url, query):
+    from sqlalchemy import create_engine, text
+
+    engine = create_engine(url)
+    try:
+        with engine.connect() as connection:
+            return connection.execute(text(query)).all()
+    finally:
+        engine.dispose()
+
+
+def _config_at_0022(tmp_path, monkeypatch):
+    from pathlib import Path
+
+    from alembic import command
+    from alembic.config import Config
+    from sqlalchemy import create_engine, text
+
+    url = f"sqlite:///{tmp_path}/academy.db"
+    monkeypatch.setenv("DATABASE_URL", url)
+    config = Config(str(Path(__file__).parents[1] / "alembic.ini"))
+    command.upgrade(config, "0022")
+    engine = create_engine(url)
+    try:
+        with engine.begin() as connection:
+            for cid, status, locked in (("c1", "draft", 0), ("c2", "published", 0), ("c3", "published", 1)):
+                connection.execute(text(
+                    "INSERT INTO academy_course (id, owner_id, title, description, status, locked, created_at,"
+                    f" updated_at) VALUES ('{cid}', 'o', 'T', '', '{status}', {locked}, '2026-01-01', '2026-01-01')"))
+    finally:
+        engine.dispose()
+    return url, config
+
+
+def test_upgrading_to_head_adds_categories_and_statuses_and_maps_courses(tmp_path, monkeypatch):
+    from alembic import command
+    from sqlalchemy import create_engine, inspect
+
+    from app.modules.academy.statuses.seed import SEED_STATUSES
+
+    url, config = _config_at_0022(tmp_path, monkeypatch)
+    command.upgrade(config, "0023")
+    statuses = {r[0]: r[1] for r in _course_rows(url, "SELECT key, id FROM academy_course_status")}
+    categories = _course_rows(url, "SELECT id, name, parent_id FROM academy_category")
+    courses = {r[0]: r[1:] for r in _course_rows(url, "SELECT id, status_id, category_id, locked FROM academy_course")}
+    engine = create_engine(url)
+    try:
+        columns = {c["name"] for c in inspect(engine).get_columns("academy_course")}
+    finally:
+        engine.dispose()
+    assert set(statuses) == {row[0] for row in SEED_STATUSES}
+    assert [(c[1], c[2]) for c in categories] == [("General", "")]
+    general = categories[0][0]
+    assert courses["c1"] == (statuses["draft"], general, 0)
+    assert courses["c2"] == (statuses["approved"], general, 0)
+    assert courses["c3"] == (statuses["unpublished"], general, 1)
+    assert "status" not in columns and {"status_id", "category_id"} <= columns
+
+
+def test_downgrading_to_0022_restores_the_status_text(tmp_path, monkeypatch):
+    from alembic import command
+
+    url, config = _config_at_0022(tmp_path, monkeypatch)
+    command.upgrade(config, "0023")
+    command.downgrade(config, "0022")
+    rows = {r[0]: r[1:] for r in _course_rows(url, "SELECT id, status, locked FROM academy_course")}
+    assert rows == {"c1": ("draft", 0), "c2": ("published", 0), "c3": ("draft", 1)}
+
+
+def test_migration_seed_matches_the_app_seed():
+    import importlib.util
+    from pathlib import Path
+
+    from app.modules.academy.statuses.seed import SEED_STATUSES
+
+    path = Path(__file__).parents[1] / "migrations" / "versions" / "0023_academy_categories_statuses.py"
+    spec = importlib.util.spec_from_file_location("migration_0023", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    assert tuple(tuple(row) for row in module.STATUSES) == tuple(tuple(row) for row in SEED_STATUSES)

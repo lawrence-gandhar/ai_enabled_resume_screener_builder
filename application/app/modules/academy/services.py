@@ -4,10 +4,12 @@ from dataclasses import dataclass
 
 from app.module import ExamGateway
 from app.modules.academy.admin.service import AdminService
+from app.modules.academy.categories.service import CategoryService
 from app.modules.academy.courses.service import CourseService
 from app.modules.academy.learning.service import EnrolmentService
 from app.modules.academy.ratings.service import RatingService
 from app.modules.academy.resources.service import ResourceService
+from app.modules.academy.statuses.service import StatusService
 
 
 @dataclass(frozen=True)
@@ -18,3 +20,5 @@ class Services:
     learning: EnrolmentService
     ratings: RatingService
     admin: AdminService
+    statuses: StatusService
+    categories: CategoryService

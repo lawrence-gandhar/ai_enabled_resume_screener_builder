@@ -5,12 +5,12 @@ from dataclasses import dataclass
 from service_kit.web import when
 from ui_kit import Field
 
+from app.modules.academy.categories.service import CategoryChoice
 from app.modules.academy.courses.service import CourseView, LessonView
-from app.modules.academy.models import Course, Resource
+from app.modules.academy.models import Course, CourseStatus, Resource
 
 PATH = "/academy/courses"
 CREATED = "/academy/created"
-STATUS = {"draft": "Draft", "published": "Published"}
 CREATED_NOTICES = {"created": "Course created.", "deleted": "Course deleted."}
 EDIT_NOTICES = {"saved": "Saved.", "published": "Published.", "unpublished": "Unpublished."}
 FORMER = "Former staff member"
@@ -22,28 +22,31 @@ class Row:
     description: str
     author: str
     status: str
+    status_tone: str
     lessons: int
     view: str
     edit: str
+    category: str = ""
     learners: int = 0
     enrolled: bool = False
     enrol: str = ""
     rating: str = ""
 
 
-def row(course: Course, lessons: int, author: str = "", learners: int = 0, enrolled: bool = False,
-        rating: str = "") -> Row:
-    return Row(course.title, course.description, author, STATUS[course.status], lessons, f"{PATH}/{course.id}",
-               f"{PATH}/{course.id}/edit", learners, enrolled, f"{PATH}/{course.id}/enrol", rating)
+def row(course: Course, status: CourseStatus, lessons: int, author: str = "", learners: int = 0,
+        enrolled: bool = False, rating: str = "", category: str = "") -> Row:
+    return Row(course.title, course.description, author, status.label, status.tone, lessons, f"{PATH}/{course.id}",
+               f"{PATH}/{course.id}/edit", category, learners, enrolled, f"{PATH}/{course.id}/enrol", rating)
 
 
-def mine(courses: list[tuple[Course, int]]) -> list[Row]:
-    return [row(course, count) for course, count in courses]
+def mine(courses: list[tuple[Course, int]], statuses: dict[str, CourseStatus], labels: dict[str, str]) -> list[Row]:
+    return [row(course, statuses[course.status_id], count, category=labels.get(course.category_id, ""))
+            for course, count in courses]
 
 
-def catalog(courses: list[tuple[Course, int]], names: dict[str, str], learners: dict[str, int],
-            enrolled: set[str], ratings: dict) -> list[Row]:
-    return [row(course, count, names.get(course.owner_id, FORMER), learners.get(course.id, 0), course.id in enrolled,
+def catalog(courses: list[tuple[Course, int]], statuses: dict[str, CourseStatus], names: dict[str, str],
+            learners: dict[str, int], enrolled: set[str], ratings: dict) -> list[Row]:
+    return [row(course, statuses[course.status_id], count, names.get(course.owner_id, FORMER), learners.get(course.id, 0), course.id in enrolled,
                 ratings[course.id].text)
             for course, count in courses]
 
@@ -86,8 +89,10 @@ def choices(resources: list[Resource]) -> list[Choice]:
     return [Choice(resource.id, resource.title) for resource in resources]
 
 
-def course_fields(values: dict) -> list[Field]:
+def course_fields(values: dict, categories: list[CategoryChoice]) -> list[Field]:
     return [Field("title", "Title", "text", str(values.get("title", "")), required=True),
+            Field("category_id", "Category", "select", str(values.get("category_id", "")), required=True,
+                  options=[(choice.id, choice.label) for choice in categories]),
             Field("description", "Description", "textarea", str(values.get("description", "")))]
 
 
@@ -100,11 +105,12 @@ class Page:
     description: str
     author: str
     status: str
-    published: bool
+    status_tone: str
+    in_catalog: bool
     created: str
 
 
 def page(view: CourseView, author: str) -> Page:
     course = view.course
-    return Page(course.id, course.title, course.description, author, STATUS[course.status],
-                course.status == "published", when(course.created_at))
+    return Page(course.id, course.title, course.description, author, view.status.label, view.status.tone,
+                view.status.in_catalog, when(course.created_at))

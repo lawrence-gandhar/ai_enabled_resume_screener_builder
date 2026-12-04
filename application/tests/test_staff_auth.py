@@ -8,8 +8,11 @@ from litestar.testing import TestClient
 from service_kit.auth.limiter import MemoryLoginLimiter
 from service_kit.db import Base
 from sqlalchemy import create_engine
+from sqlalchemy.orm import Session
 
 from app.main import create_app
+from app.modules.academy.models import Category, CourseStatus
+from app.modules.academy.statuses.seed import SEED_STATUSES
 from tests.interview_management.conftest import world  # noqa: F401  (fixture)
 from tests.interview_management.test_portal import SECRET, Admin, ok
 from tests.resume_builder.fakes import MemoryVectorStore
@@ -20,7 +23,14 @@ ADMIN_ONLY = ["/interview/results", "/audit", "/settings"]
 
 @pytest.fixture
 def admin(world):  # noqa: F811
-    Base.metadata.create_all(create_engine(world.settings.database_url.get_secret_value().replace("+aiosqlite", "")))
+    engine = create_engine(world.settings.database_url.get_secret_value().replace("+aiosqlite", ""))
+    Base.metadata.create_all(engine)
+    with Session(engine) as session:  # the Academy's statuses come from its migration, which these tests skip
+        session.add_all([CourseStatus(key=key, label=label, tone=tone, sort=sort, in_catalog=in_catalog,
+                                      author_can_edit=author_can_edit, is_initial=is_initial)
+                         for key, label, tone, sort, in_catalog, author_can_edit, is_initial in SEED_STATUSES])
+        session.add(Category(name="General"))
+        session.commit()
     return Admin(world)
 
 

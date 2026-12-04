@@ -2,6 +2,7 @@
 <nav class="ui-sidebar" aria-label="Main">
   <a class="ui-sidebar__brand" href="/"><span class="ui-sidebar__mark"><i class="las {{ brand.icon }}"></i></span>
     <span>{{ brand.name }}<small>{{ brand.subtitle }}</small></span></a>
+  <div class="ui-sidebar__scroll">
   {% for item in items %}
   {% if item.menu_icon %}
   {% if loop.first or loop.previtem.group != item.group or not loop.previtem.menu_icon %}
@@ -22,5 +23,6 @@
      {% if item.active %}aria-current="page"{% endif %}><i class="las {{ item.icon }}"></i>{{ item.label }}</a>
   {% endif %}
   {% endfor %}
+  </div>
 </nav>
 {% endmacro %}

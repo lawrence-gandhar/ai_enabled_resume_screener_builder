@@ -9,7 +9,7 @@ from app.modules.academy.models import Rating
 async def published_with_resource(s, owner="a"):
     """A published course by `owner` whose one lesson uses a resource of `owner`; returns (course_id, resource_id)."""
     resource = (await s.resources.add_link(owner, "Ann", "R", "", "https://example.com")).id
-    course = (await s.courses.create(owner, "Ann", "C", "")).id
+    course = (await s.courses.create(owner, "Ann", "C", "", s.general)).id
     await s.courses.add_lesson(owner, "Ann", course, "L", "n", resource)
     await s.courses.publish(owner, "Ann", course)
     return course, resource
@@ -109,7 +109,7 @@ def test_a_resource_cannot_be_rated_by_its_owner_nor_through_a_course_without_a_
         assert await s.ratings.rate_resource("b", "Bob", "missing", resource, 5, "") is None
         assert await s.ratings.rate_resource("b", "Bob", course, "missing", 5, "") is None
         # a learner of another course that does not use the resource cannot rate it through the first course
-        elsewhere = (await s.courses.create("d", "Dee", "E", "")).id
+        elsewhere = (await s.courses.create("d", "Dee", "E", "", s.general)).id
         await s.courses.add_lesson("d", "Dee", elsewhere, "L", "n", "")
         await s.courses.publish("d", "Dee", elsewhere)
         await s.learning.enrol("c", "Cy", elsewhere)

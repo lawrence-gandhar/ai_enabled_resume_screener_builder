@@ -29,7 +29,7 @@ def test_the_admin_sees_every_course_with_author_status_learners_and_rating(sam)
     as_admin(sam)
     page = get(sam, ADMIN).text
     assert "Python" in page and "Draft one" in page and f"{ADMIN}/{cid}" in page
-    assert "Sam" in page and "Published" in page and "Draft" in page
+    assert "Sam" in page and "Approved" in page and "Draft" in page
     assert "4.0 (1)" in page and "Unpublish" in page and "Lessons" in page and "Learners" in page
 
 
@@ -51,7 +51,7 @@ def test_the_admin_unpublishes_a_course_and_it_leaves_the_catalog_and_the_author
     switch(sam, "sam")
     refused = post(sam, f"{COURSES}/{cid}/publish")
     assert refused.status_code == 200 and "An administrator unpublished this course." in refused.text
-    assert "Draft" in get(sam, "/academy/created").text
+    assert "Unpublished" in get(sam, "/academy/created").text
     assert post(sam, f"{ADMIN}/{cid}/unpublish").status_code == 403
 
 
@@ -198,7 +198,7 @@ def test_the_admin_cannot_lock_or_republish_a_plain_draft_by_hand(sam):
     as_admin(sam)
     assert post(sam, f"{ADMIN}/{cid}/republish").status_code == 303
     page = get(sam, f"{ADMIN}/{cid}").text
-    assert "Draft" in page and "Published" not in page.split("About this course")[1].split("Learners")[0]
+    assert "Draft" in page and "Approved" not in page.split("About this course")[1].split("Learners")[0]
     assert post(sam, f"{ADMIN}/{cid}/unpublish").status_code == 303
     assert "Unpublished by Admin" not in get(sam, f"{ADMIN}/{cid}").text
     switch(sam, "sam")

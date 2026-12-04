@@ -1,4 +1,5 @@
 {% extends "layout/layout.html" %}
+{% from "badge/badge.html" import badge %}
 {% from "page_header/page_header.html" import page_header %}
 {% from "page_grid/page_grid.html" import page_stack %}
 {% from "card/card.html" import card %}
@@ -10,7 +11,7 @@
   {% if notice %}<div class="alert alert-success" role="status">{{ notice }}</div>{% endif %}
   {% call card("About this course") %}
     <div class="p-3">
-      <p class="mb-1">By {{ course.author }} <span class="badge text-bg-light">{{ course.status }}</span></p>
+      <p class="mb-1">By {{ course.author }} {{ badge({"label": course.status, "tone": course.status_tone}) }}</p>
       <p style="white-space: pre-line">{{ course.description }}</p>
       <p class="mb-2">Rating: {{ course.rating }}</p>
       <a class="btn btn-light" href="{{ back }}">Back</a>

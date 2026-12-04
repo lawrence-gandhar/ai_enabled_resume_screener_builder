@@ -1,4 +1,5 @@
 {% extends "layout/layout.html" %}
+{% from "badge/badge.html" import badge %}
 {% from "page_header/page_header.html" import page_header %}
 {% from "page_grid/page_grid.html" import page_stack %}
 {% from "card/card.html" import card %}
@@ -12,9 +13,9 @@
   {% call card("My courses") %}
     {% if courses %}
     <div class="ui-table"><table class="table mb-0">
-      <thead><tr><th scope="col">Title</th><th scope="col">Status</th><th scope="col">Lessons</th><th scope="col"></th></tr></thead>
+      <thead><tr><th scope="col">Title</th><th scope="col">Category</th><th scope="col">Status</th><th scope="col">Lessons</th><th scope="col"></th></tr></thead>
       <tbody>{% for item in courses %}
-        <tr><td><a href="{{ item.view }}">{{ item.title }}</a></td><td><span class="badge text-bg-light">{{ item.status }}</span></td><td>{{ item.lessons }}</td>
+        <tr><td><a href="{{ item.view }}">{{ item.title }}</a></td><td>{{ item.category }}</td><td>{{ badge({"label": item.status, "tone": item.status_tone}) }}</td><td>{{ item.lessons }}</td>
           <td><div class="ui-table__actions"><a class="btn btn-sm btn-light" href="{{ item.edit }}"><i class="las la-pen"></i>Edit</a></div></td></tr>
       {% endfor %}</tbody>
     </table></div>

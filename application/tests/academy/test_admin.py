@@ -2,10 +2,11 @@ from datetime import datetime, timedelta, timezone
 
 from app.modules.academy.models import Course, Rating
 from app.module import CourseProgress
+from tests.academy.conftest import status_key
 
 
 async def published(s, owner="a", title="C", lessons=2):
-    course = (await s.courses.create(owner, "Ann", title, "")).id
+    course = (await s.courses.create(owner, "Ann", title, "", s.general)).id
     for number in range(lessons):
         await s.courses.add_lesson(owner, "Ann", course, f"L{number}", "n", "")
     await s.courses.publish(owner, "Ann", course)
@@ -16,7 +17,7 @@ def test_courses_lists_every_course_with_author_lessons_learners_and_rating(run)
     async def scenario(s):
         s.staff.append(("a", "Ann"))
         first = await published(s)
-        draft = (await s.courses.create("gone", "Gus", "Draft", "")).id
+        draft = (await s.courses.create("gone", "Gus", "Draft", "", s.general)).id
         await s.learning.enrol("b", "Bob", first)
         await s.learning.enrol("c", "Cy", first)
         await s.learning.unenrol("c", "Cy", first)
@@ -37,10 +38,10 @@ def test_unpublish_hides_the_course_and_locks_it_and_republish_restores_it(run):
         course = await published(s)
         assert len(await s.courses.catalog("z")) == 1
         done = await s.admin.unpublish("root", course)
-        assert (done.status, done.locked) == ("draft", True)
+        assert (await status_key(s, done), done.locked) == ("unpublished", True)
         assert await s.courses.catalog("z") == []
         back = await s.admin.republish("root", course)
-        assert (back.status, back.locked) == ("published", False)
+        assert (await status_key(s, back), back.locked) == ("approved", False)
         assert len(await s.courses.catalog("z")) == 1
 
     run(scenario)
@@ -51,10 +52,10 @@ def test_unpublish_and_republish_are_idempotent_and_unknown_ids_give_none(run):
         course = await published(s)
         await s.admin.unpublish("root", course)
         again = await s.admin.unpublish("root", course)
-        assert (again.status, again.locked) == ("draft", True)
+        assert (await status_key(s, again), again.locked) == ("unpublished", True)
         await s.admin.republish("root", course)
         again = await s.admin.republish("root", course)
-        assert (again.status, again.locked) == ("published", False)
+        assert (await status_key(s, again), again.locked) == ("approved", False)
         assert await s.admin.unpublish("root", "nope") is None
         assert await s.admin.republish("root", "nope") is None
 
@@ -140,7 +141,7 @@ def test_overview_counts_courses_published_learners_and_completions(run):
         empty = await s.admin.overview()
         assert (empty.courses, empty.published, empty.learners, empty.completions) == (0, 0, 0, 0)
         course = await published(s, lessons=1)
-        await s.courses.create("a", "Ann", "Draft", "")
+        await s.courses.create("a", "Ann", "Draft", "", s.general)
         lesson_id = (await s.repository.lessons_of(course))[0].id
         for learner in ("b", "c", "d"):
             await s.learning.enrol(learner, learner, course)
@@ -169,14 +170,14 @@ def test_admin_actions_are_audited_with_the_admin_as_actor(run):
 
 def test_unpublish_and_republish_leave_a_course_in_the_wrong_state_alone(run):
     async def scenario(s):
-        draft = (await s.courses.create("a", "Ann", "Plain", "")).id
+        draft = (await s.courses.create("a", "Ann", "Plain", "", s.general)).id
         same = await s.admin.unpublish("root", draft)
-        assert (same.status, same.locked) == ("draft", False)
+        assert (await status_key(s, same), same.locked) == ("draft", False)
         same = await s.admin.republish("root", draft)  # no lessons: must not bypass the author's check
-        assert (same.status, same.locked) == ("draft", False)
+        assert (await status_key(s, same), same.locked) == ("draft", False)
         live = await published(s)
         same = await s.admin.republish("root", live)
-        assert (same.status, same.locked) == ("published", False)
+        assert (await status_key(s, same), same.locked) == ("approved", False)
         await s.admin.unpublish("root", live)
         await s.admin.unpublish("root", live)
         events = [(e.action, e.target) for e in await s.audit.recent(50) if e.action.startswith("course.admin")]

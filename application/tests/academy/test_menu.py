@@ -67,3 +67,20 @@ def test_the_admin_menu_has_academy_courses_but_not_the_staff_pages(admin, web):
     for staff_only in ("/academy/created", "/academy/catalog", "/academy/resources"):
         assert f'href="{staff_only}"' not in page
     assert 'href="/academy"' not in page and "<details" not in page
+
+
+def test_the_academy_menu_labels_come_in_order(admin, web):  # noqa: F811
+    staff(admin)
+    sign_in(web, "sam", SECRET)
+    page = get(web, "/staff").text
+    labels = ("My Learning", "Course Catalog", "Create Course", "Resources")
+    positions = [page.index(f">{label}<") if f">{label}<" in page else page.index(label) for label in labels]
+    assert positions == sorted(positions)
+
+
+def test_old_menu_labels_are_gone(admin, web):  # noqa: F811
+    staff(admin)
+    sign_in(web, "sam", SECRET)
+    page = get(web, "/staff").text
+    assert "Created Courses" not in page
+    assert page.replace("Course Catalog", "").count("Catalog") == 0

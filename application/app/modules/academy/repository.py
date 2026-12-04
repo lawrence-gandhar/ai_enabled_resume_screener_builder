@@ -3,7 +3,7 @@
 from service_kit.repository import Repository as SharedRepository
 from sqlalchemy import delete, func, select, update
 
-from app.modules.academy.models import Course, Enrolment, Lesson, LessonProgress, Rating, Resource
+from app.modules.academy.models import Category, Course, CourseStatus, Enrolment, Lesson, LessonProgress, Rating, Resource
 
 
 class Repository(SharedRepository):
@@ -26,16 +26,44 @@ class Repository(SharedRepository):
     async def resource_in_use(self, resource_id: str) -> bool:
         return bool(await self.find(Lesson, Lesson.resource_id == resource_id))
 
-    async def resource_in_published_course(self, resource_id: str) -> bool:
+    async def categories(self) -> list[Category]:
+        """Every category, parents first by their sort and name, each followed by its children."""
+        everything = await self.find(Category)
+        key = lambda c: (c.sort, c.name)
+        tops = sorted((c for c in everything if not c.parent_id), key=key)
+        known = {c.id for c in tops}
+        ordered = []
+        for top in tops:
+            ordered.append(top)
+            ordered += sorted((c for c in everything if c.parent_id == top.id), key=key)
+        ordered += sorted((c for c in everything if c.parent_id and c.parent_id not in known), key=key)
+        return ordered
+
+    async def status_map(self) -> dict[str, CourseStatus]:
+        """Every course status by ID, active or not."""
+        return {status.id: status for status in await self.find(CourseStatus)}
+
+    async def resource_in_catalog_course(self, resource_id: str) -> bool:
         query = (select(Lesson.id).join(Course, Course.id == Lesson.course_id)
-                 .where(Lesson.resource_id == resource_id, Course.status == "published").limit(1))
+                 .join(CourseStatus, CourseStatus.id == Course.status_id)
+                 .where(Lesson.resource_id == resource_id, CourseStatus.in_catalog.is_(True)).limit(1))
         async with self._sessions() as session:
             return await session.scalar(query) is not None
 
     async def catalog(self, owner_id: str) -> list[Course]:
-        """Published courses of other people, newest first."""
-        return await self.find(Course, Course.status == "published", Course.owner_id != owner_id,
-                               order=Course.created_at.desc())
+        """Courses of other people whose status is in the catalog, newest first."""
+        query = (select(Course).join(CourseStatus, CourseStatus.id == Course.status_id)
+                 .where(CourseStatus.in_catalog.is_(True), Course.owner_id != owner_id)
+                 .order_by(Course.created_at.desc()))
+        async with self._sessions() as session:
+            return list(await session.scalars(query))
+
+    async def catalog_visible(self, course_id: str) -> bool:
+        """Whether the course's status is in the catalog."""
+        query = (select(Course.id).join(CourseStatus, CourseStatus.id == Course.status_id)
+                 .where(Course.id == course_id, CourseStatus.in_catalog.is_(True)))
+        async with self._sessions() as session:
+            return await session.scalar(query) is not None
 
     async def active_enrolment(self, learner_id: str, course_id: str) -> Enrolment | None:
         """The learner's enrolment in the course unless they left it."""
