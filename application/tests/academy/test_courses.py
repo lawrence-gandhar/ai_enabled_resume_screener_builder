@@ -3,6 +3,7 @@ from ai_kit.errors import Rejected
 
 from app.modules.academy.errors import message
 from app.modules.academy.models import Course
+from tests.academy.conftest import status_key
 
 PDF = b"%PDF-1.4 x"
 
@@ -22,8 +23,8 @@ async def positions(s, course_id):
 
 def test_create_makes_a_draft_the_author_can_view_and_nobody_else_can(run):
     async def scenario(s):
-        made = await s.courses.create("a", "Ann", "  Python  ", " intro ")
-        assert (made.owner_id, made.title, made.description, made.status) == ("a", "Python", "intro", "draft")
+        made = await s.courses.create("a", "Ann", "  Python  ", " intro ", s.general)
+        assert (made.owner_id, made.title, made.description, await status_key(s, made)) == ("a", "Python", "intro", "draft")
         view = await s.courses.view("a", made.id)
         assert view.course.id == made.id and view.lessons == []
         assert await s.courses.view("b", made.id) is None
@@ -37,7 +38,7 @@ def test_create_makes_a_draft_the_author_can_view_and_nobody_else_can(run):
 def test_create_refuses_an_empty_title(run):
     async def scenario(s):
         with pytest.raises(Rejected) as error:
-            await s.courses.create("a", "Ann", "   ", "d")
+            await s.courses.create("a", "Ann", "   ", "d", s.general)
         assert error.value.code == "bad_course_title"
         assert await s.courses.mine("a") == []
 
@@ -46,18 +47,18 @@ def test_create_refuses_an_empty_title(run):
 
 def test_only_the_author_can_update_publish_unpublish_or_delete(run):
     async def scenario(s):
-        made = await s.courses.create("a", "Ann", "T", "d")
+        made = await s.courses.create("a", "Ann", "T", "d", s.general)
         await lesson(s, made.id, "L1")
-        assert await s.courses.update("b", "Bob", made.id, "X", "x") is None
+        assert await s.courses.update("b", "Bob", made.id, "X", "x", s.general) is None
         assert await s.courses.publish("b", "Bob", made.id) is None
         assert await s.courses.unpublish("b", "Bob", made.id) is None
         assert await s.courses.delete("b", "Bob", made.id) is False
         kept = (await s.courses.view("a", made.id)).course
-        assert (kept.title, kept.description, kept.status) == ("T", "d", "draft")
-        changed = await s.courses.update("a", "Ann", made.id, "T2", "d2")
+        assert (kept.title, kept.description, await status_key(s, kept)) == ("T", "d", "draft")
+        changed = await s.courses.update("a", "Ann", made.id, "T2", "d2", s.general)
         assert (changed.title, changed.description) == ("T2", "d2")
-        assert (await s.courses.publish("a", "Ann", made.id)).status == "published"
-        assert (await s.courses.unpublish("a", "Ann", made.id)).status == "draft"
+        assert await status_key(s, await s.courses.publish("a", "Ann", made.id)) == "approved"
+        assert await status_key(s, await s.courses.unpublish("a", "Ann", made.id)) == "draft"
         assert await s.courses.delete("a", "Ann", made.id) is True
         assert await s.courses.view("a", made.id) is None
 
@@ -66,7 +67,7 @@ def test_only_the_author_can_update_publish_unpublish_or_delete(run):
 
 def test_lessons_keep_their_order_through_add_delete_and_move(run):
     async def scenario(s):
-        made = (await s.courses.create("a", "Ann", "T", "")).id
+        made = (await s.courses.create("a", "Ann", "T", "", s.general)).id
         first, second, third = [await lesson(s, made, name) for name in ("one", "two", "three")]
         assert await titles(s, made) == ["one", "two", "three"] and await positions(s, made) == [0, 1, 2]
         assert await s.courses.move_lesson("a", "Ann", made, third.id, "up") is True
@@ -83,7 +84,7 @@ def test_lessons_keep_their_order_through_add_delete_and_move(run):
 
 def test_moving_the_first_lesson_up_or_the_last_down_changes_nothing(run):
     async def scenario(s):
-        made = (await s.courses.create("a", "Ann", "T", "")).id
+        made = (await s.courses.create("a", "Ann", "T", "", s.general)).id
         first, last = await lesson(s, made, "one"), await lesson(s, made, "two")
         assert await s.courses.move_lesson("a", "Ann", made, first.id, "up") is True
         assert await s.courses.move_lesson("a", "Ann", made, last.id, "down") is True
@@ -94,7 +95,7 @@ def test_moving_the_first_lesson_up_or_the_last_down_changes_nothing(run):
 
 def test_a_lesson_needs_a_title_and_a_note_or_a_resource(run):
     async def scenario(s):
-        made = (await s.courses.create("a", "Ann", "T", "")).id
+        made = (await s.courses.create("a", "Ann", "T", "", s.general)).id
         link = await s.resources.add_link("a", "Ann", "Site", "", "https://x.org")
         for title, note, resource in (("", "n", ""), ("  ", "", link.id), ("T", "  ", "")):
             with pytest.raises(Rejected) as error:
@@ -113,7 +114,7 @@ def test_a_lesson_needs_a_title_and_a_note_or_a_resource(run):
 
 def test_a_lesson_refuses_a_resource_that_belongs_to_someone_else(run):
     async def scenario(s):
-        made = (await s.courses.create("a", "Ann", "T", "")).id
+        made = (await s.courses.create("a", "Ann", "T", "", s.general)).id
         theirs = await s.resources.add_link("b", "Bob", "Site", "", "https://x.org")
         await s.resources.update("b", "Bob", theirs.id, "Site", "", "https://x.org", True)
         mine = await lesson(s, made, "ok")
@@ -130,7 +131,7 @@ def test_a_lesson_refuses_a_resource_that_belongs_to_someone_else(run):
 
 def test_a_lesson_accepts_the_authors_own_file_and_link_resources(run):
     async def scenario(s):
-        made = (await s.courses.create("a", "Ann", "T", "")).id
+        made = (await s.courses.create("a", "Ann", "T", "", s.general)).id
         file = await s.resources.add_file("a", "Ann", "F", "", "f.pdf", PDF, 5)
         link = await s.resources.add_link("a", "Ann", "L", "", "https://x.org")
         one = await lesson(s, made, "file", note="", resource_id=file.id)
@@ -145,8 +146,8 @@ def test_a_lesson_accepts_the_authors_own_file_and_link_resources(run):
 
 def test_a_lesson_id_from_another_course_is_not_found(run):
     async def scenario(s):
-        mine = (await s.courses.create("a", "Ann", "T", "")).id
-        other = (await s.courses.create("a", "Ann", "U", "")).id
+        mine = (await s.courses.create("a", "Ann", "T", "", s.general)).id
+        other = (await s.courses.create("a", "Ann", "U", "", s.general)).id
         foreign = await lesson(s, other, "x")
         assert await s.courses.update_lesson("a", "Ann", mine, foreign.id, "Y", "n", "") is None
         assert await s.courses.delete_lesson("a", "Ann", mine, foreign.id) is False
@@ -159,7 +160,7 @@ def test_a_lesson_id_from_another_course_is_not_found(run):
 
 def test_publishing_needs_a_lesson_and_the_last_lesson_of_a_published_course_stays(run):
     async def scenario(s):
-        made = (await s.courses.create("a", "Ann", "T", "")).id
+        made = (await s.courses.create("a", "Ann", "T", "", s.general)).id
         with pytest.raises(Rejected) as empty:
             await s.courses.publish("a", "Ann", made)
         assert empty.value.code == "no_lessons"
@@ -177,12 +178,12 @@ def test_publishing_needs_a_lesson_and_the_last_lesson_of_a_published_course_sta
 
 def test_catalog_lists_only_published_courses_of_other_people_with_lesson_counts(run):
     async def scenario(s):
-        live = (await s.courses.create("a", "Ann", "Live", "d")).id
+        live = (await s.courses.create("a", "Ann", "Live", "d", s.general)).id
         await lesson(s, live, "one")
         await lesson(s, live, "two")
         await s.courses.publish("a", "Ann", live)
-        await s.courses.create("a", "Ann", "Draft", "")
-        newer = (await s.courses.create("c", "Cy", "Newer", "")).id
+        await s.courses.create("a", "Ann", "Draft", "", s.general)
+        newer = (await s.courses.create("c", "Cy", "Newer", "", s.general)).id
         await lesson(s, newer, "x", owner="c")
         await s.courses.publish("c", "Cy", newer)
         assert [(c.id, n) for c, n in await s.courses.catalog("b")] == [(newer, 1), (live, 2)]
@@ -195,7 +196,7 @@ def test_catalog_lists_only_published_courses_of_other_people_with_lesson_counts
 
 def test_unpublishing_takes_a_course_out_of_the_catalog_and_hides_it_again(run):
     async def scenario(s):
-        made = (await s.courses.create("a", "Ann", "T", "")).id
+        made = (await s.courses.create("a", "Ann", "T", "", s.general)).id
         await lesson(s, made, "one")
         await s.courses.publish("a", "Ann", made)
         assert await s.courses.view("b", made) is not None
@@ -207,8 +208,8 @@ def test_unpublishing_takes_a_course_out_of_the_catalog_and_hides_it_again(run):
 
 def test_deleting_a_course_deletes_its_lessons(run):
     async def scenario(s):
-        made = (await s.courses.create("a", "Ann", "T", "")).id
-        other = (await s.courses.create("a", "Ann", "U", "")).id
+        made = (await s.courses.create("a", "Ann", "T", "", s.general)).id
+        other = (await s.courses.create("a", "Ann", "U", "", s.general)).id
         await lesson(s, made, "one")
         await lesson(s, other, "keep")
         await s.courses.delete("a", "Ann", made)
@@ -220,8 +221,8 @@ def test_deleting_a_course_deletes_its_lessons(run):
 
 def test_each_change_is_audited_with_the_actor_label(run):
     async def scenario(s):
-        made = (await s.courses.create("a", "Ann", "T", "")).id
-        await s.courses.update("a", "Ann", made, "T2", "")
+        made = (await s.courses.create("a", "Ann", "T", "", s.general)).id
+        await s.courses.update("a", "Ann", made, "T2", "", s.general)
         added = await lesson(s, made, "one")
         await s.courses.update_lesson("a", "Ann", made, added.id, "one", "n2", "")
         await lesson(s, made, "two")
@@ -247,7 +248,7 @@ def test_the_new_codes_have_their_own_messages():
 
 def test_an_enrolled_learner_can_still_view_an_unpublished_course_until_they_leave(run):
     async def scenario(s):
-        made = (await s.courses.create("a", "Ann", "T", "")).id
+        made = (await s.courses.create("a", "Ann", "T", "", s.general)).id
         await lesson(s, made, "L1")
         await s.courses.publish("a", "Ann", made)
         await s.learning.enrol("b", "Bob", made)
@@ -262,7 +263,7 @@ def test_an_enrolled_learner_can_still_view_an_unpublished_course_until_they_lea
 
 def test_a_course_with_learners_cannot_be_deleted_and_can_once_they_leave(run):
     async def scenario(s):
-        made = (await s.courses.create("a", "Ann", "T", "")).id
+        made = (await s.courses.create("a", "Ann", "T", "", s.general)).id
         added = await lesson(s, made, "L1")
         await s.courses.publish("a", "Ann", made)
         enrolment = await s.learning.enrol("b", "Bob", made)
@@ -283,7 +284,7 @@ def test_a_course_with_learners_cannot_be_deleted_and_can_once_they_leave(run):
 
 def test_an_author_cannot_republish_a_locked_course(run):
     async def scenario(s):
-        made = (await s.courses.create("a", "Ann", "T", "")).id
+        made = (await s.courses.create("a", "Ann", "T", "", s.general)).id
         await lesson(s, made, "one")
         await s.courses.publish("a", "Ann", made)
         await s.admin.unpublish("root", made)
@@ -291,7 +292,7 @@ def test_an_author_cannot_republish_a_locked_course(run):
             await s.courses.publish("a", "Ann", made)
         assert error.value.code == "locked"
         course = await s.repository.get(Course, made)
-        assert (course.status, course.locked) == ("draft", True)
+        assert (await status_key(s, course), course.locked) == ("unpublished", True)
 
     run(scenario)
 

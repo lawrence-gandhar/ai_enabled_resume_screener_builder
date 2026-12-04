@@ -7,7 +7,7 @@ from app.modules.academy.learning.service import label
 
 async def published(s, lessons=2, owner="a", title="C"):
     """A published course by `owner` with `lessons` lessons; returns (course_id, [lesson ids])."""
-    course = (await s.courses.create(owner, "Ann", title, "")).id
+    course = (await s.courses.create(owner, "Ann", title, "", s.general)).id
     ids = [(await s.courses.add_lesson(owner, "Ann", course, f"L{i}", "n", "")).id for i in range(lessons)]
     if ids:
         await s.courses.publish(owner, "Ann", course)
@@ -50,7 +50,7 @@ def test_an_author_cannot_enrol_in_their_own_course_nor_anyone_in_a_draft_or_unp
     async def scenario(s):
         course, _ = await published(s)
         assert await code(s.learning.enrol("a", "Ann", course)) == "own_course"
-        draft = (await s.courses.create("a", "Ann", "D", "")).id
+        draft = (await s.courses.create("a", "Ann", "D", "", s.general)).id
         assert await code(s.learning.enrol("b", "Bob", draft)) == "not_published"
         await s.courses.unpublish("a", "Ann", course)
         assert await code(s.learning.enrol("b", "Bob", course)) == "not_published"

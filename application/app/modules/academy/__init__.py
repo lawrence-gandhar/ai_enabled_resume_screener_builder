@@ -8,12 +8,14 @@ from service_kit.app import Resources
 
 from app.module import DashboardSection, ExamGateway, LearningReport, Module
 from app.modules.academy.admin.service import AdminService
+from app.modules.academy.categories.service import CategoryService
 from app.modules.academy.courses.service import CourseService
 from app.modules.academy.learning.service import EnrolmentService
 from app.modules.academy.ratings.service import RatingService
 from app.modules.academy.repository import Repository
 from app.modules.academy.resources.service import ResourceService
 from app.modules.academy.services import Services
+from app.modules.academy.statuses.service import StatusService
 from app.modules.academy.presenters.admin import PATH as ADMIN_PATH, tiles
 from app.modules.academy.web.admin import PAGES as ADMIN_PAGES
 from app.modules.academy.web.courses import PAGES as COURSE_PAGES
@@ -35,7 +37,9 @@ def report(module: Module) -> LearningReport:
 def build(settings: object, resources: Resources, *, exams: ExamGateway) -> Module:
     repository = Repository(resources.sessions)
     found = ResourceService(repository, FileStore(settings.academy_files_path), resources.audit)
-    courses = CourseService(repository, found, resources.audit)
+    statuses = StatusService(repository)
+    categories = CategoryService(repository)
+    courses = CourseService(repository, found, statuses, categories, resources.audit)
     learning = EnrolmentService(repository, resources.audit)
     ratings = RatingService(repository, resources.audit)
     return Module(
@@ -55,7 +59,7 @@ def build(settings: object, resources: Resources, *, exams: ExamGateway) -> Modu
                        "course.admin_republish": "Republished course (Admin)"},
         handlers=[*ADMIN_PAGES, *RATING_PAGES, *LEARNING_PAGES, *RESOURCE_PAGES, *COURSE_PAGES],
         state={"academy": Services(exams, found, courses, learning, ratings,
-                                         AdminService(repository, resources.audit, exams))},
+                                         AdminService(repository, resources.audit, exams, statuses), statuses, categories)},
         dashboard=_dashboard,
         templates=Path(__file__).parent / "templates",
     )

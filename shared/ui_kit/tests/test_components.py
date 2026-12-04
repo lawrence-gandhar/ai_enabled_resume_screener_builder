@@ -377,3 +377,18 @@ def test_a_progress_card_shows_the_figures_and_a_trend_line_and_escapes_text():
     assert card.points.count(",") == 3
     assert "<polyline" not in render(use("progress_card") + "{{ progress_card(c) }}",
                                      c=ProgressCard("x", 1, "5.0", "5.0", [50], "/r"))
+
+
+def test_sidebar_scrolls_between_pinned_brand_with_a_thin_scrollbar():
+    css = (COMPONENT_DIR / "sidebar" / "sidebar.css").read_text()
+    tokens = (COMPONENT_DIR.parent / "tokens" / "tokens.css").read_text()
+    scroll = re.search(r"\.ui-sidebar__scroll\s*\{[^}]*\}", css).group(0)
+    assert "overflow-y: auto" in scroll and "min-height: 0" in scroll
+    assert "scrollbar-width: thin" in scroll and "scrollbar-color" in scroll
+    rules = [line for line in css.splitlines() if "scroll" in line]
+    assert any("::-webkit-scrollbar" in line and "width: 4px" in line for line in rules)
+    assert not re.search(r"#[0-9a-fA-F]{3,8}\b", "\n".join(rules))
+    assert "var(--ui-scroll-thumb" in "\n".join(rules)
+    assert "--ui-scroll-thumb:" in tokens and "--ui-scroll-thumb-hover:" in tokens
+    html = (COMPONENT_DIR / "sidebar" / "sidebar.html").read_text()
+    assert html.index("ui-sidebar__brand") < html.index("ui-sidebar__scroll")

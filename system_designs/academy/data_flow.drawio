@@ -16,10 +16,10 @@
         <mxCell id="res" value="Resources&lt;br&gt;PDF or link, private until shared or attached" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" parent="1" vertex="1">
           <mxGeometry x="240" y="-40" width="230" height="60" as="geometry" />
         </mxCell>
-        <mxCell id="course" value="Created Courses&lt;br&gt;ordered lessons, Draft or Published" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" parent="1" vertex="1">
+        <mxCell id="course" value="Create Course&lt;br&gt;ordered lessons, status from the status table" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" parent="1" vertex="1">
           <mxGeometry x="240" y="50" width="230" height="60" as="geometry" />
         </mxCell>
-        <mxCell id="catalog" value="Catalog&lt;br&gt;published courses by other staff" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" parent="1" vertex="1">
+        <mxCell id="catalog" value="Course Catalog&lt;br&gt;approved courses by other staff" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" parent="1" vertex="1">
           <mxGeometry x="240" y="150" width="230" height="60" as="geometry" />
         </mxCell>
         <mxCell id="learn" value="My Learning&lt;br&gt;enrol, start, pause, resume, unenrol,&lt;br&gt;mark lessons done" style="rounded=1;whiteSpace=wrap;html=1;fontStyle=1;fillColor=#d5e8d4;strokeColor=#82b366;" parent="1" vertex="1">
@@ -95,6 +95,80 @@
               <mxPoint x="830" y="365" />
             </Array>
           </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram name="Academy - Categories and Review" id="ac-review">
+    <mxGraphModel dx="1364" dy="1243" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="0" pageScale="1" pageWidth="827" pageHeight="1169" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="p_legend" value="Phase 7 (built): solid green&lt;br&gt;Phases 8-9 (planned): dashed grey" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" parent="1" vertex="1">
+          <mxGeometry x="0" y="-120" width="260" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="p_staff" value="Staff (author)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" parent="1" vertex="1">
+          <mxGeometry x="0" y="40" width="140" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="p_create" value="Create Course&lt;br&gt;category picker, Draft" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" parent="1" vertex="1">
+          <mxGeometry x="240" y="40" width="200" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="p_submit" value="Submit&lt;br&gt;Draft to Submitted" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;dashed=1;" parent="1" vertex="1">
+          <mxGeometry x="500" y="40" width="200" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="p_review" value="Review&lt;br&gt;Admin or a reviewer" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;dashed=1;" parent="1" vertex="1">
+          <mxGeometry x="760" y="40" width="200" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="p_approved" value="Approved&lt;br&gt;in_catalog status" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;dashed=1;" parent="1" vertex="1">
+          <mxGeometry x="1020" y="40" width="200" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="p_catalog" value="Course Catalog&lt;br&gt;courses whose status has in_catalog" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" parent="1" vertex="1">
+          <mxGeometry x="1280" y="40" width="230" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="t_cat" value="academy_category&lt;br&gt;id, name, parent_id, active, sort (built, phase 7)" style="shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=8;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" parent="1" vertex="1">
+          <mxGeometry x="240" y="240" width="260" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="t_status" value="academy_course_status&lt;br&gt;key, label, tone, sort, flags (built, phase 7)" style="shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=8;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" parent="1" vertex="1">
+          <mxGeometry x="540" y="240" width="260" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="t_trans" value="academy_status_transition&lt;br&gt;from, to, who may (planned)" style="shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=8;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;dashed=1;" parent="1" vertex="1">
+          <mxGeometry x="840" y="240" width="260" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="t_event" value="academy_review_event&lt;br&gt;course, status change, feedback (planned)" style="shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=8;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;dashed=1;" parent="1" vertex="1">
+          <mxGeometry x="540" y="380" width="260" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="t_rev" value="academy_course_reviewer&lt;br&gt;course, reviewer (planned)" style="shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=8;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;dashed=1;" parent="1" vertex="1">
+          <mxGeometry x="840" y="380" width="260" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="e1" value="" style="endArrow=classic;html=1;" parent="1" source="p_staff" target="p_create" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e2" value="" style="endArrow=classic;html=1;dashed=1;" parent="1" source="p_create" target="p_submit" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e3" value="" style="endArrow=classic;html=1;dashed=1;" parent="1" source="p_submit" target="p_review" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e4" value="" style="endArrow=classic;html=1;dashed=1;" parent="1" source="p_review" target="p_approved" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e5" value="" style="endArrow=classic;html=1;" parent="1" source="p_approved" target="p_catalog" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e6" value="picks" style="endArrow=classic;html=1;" parent="1" source="p_create" target="t_cat" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e7" value="starts in is_initial" style="endArrow=classic;html=1;" parent="1" source="p_create" target="t_status" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e8" value="between" style="endArrow=classic;html=1;dashed=1;" parent="1" source="t_trans" target="t_status" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e9" value="records" style="endArrow=classic;html=1;dashed=1;" parent="1" source="p_review" target="t_event" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e10" value="assigned" style="endArrow=classic;html=1;dashed=1;" parent="1" source="p_review" target="t_rev" edge="1">
+          <mxGeometry relative="1" as="geometry" />
         </mxCell>
       </root>
     </mxGraphModel>

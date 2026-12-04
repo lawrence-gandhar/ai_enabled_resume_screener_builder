@@ -1,8 +1,12 @@
-"""The Academy's Created Courses, Catalog and course pages, through the real application."""
+"""The Academy's Create Course, Course Catalog and course pages, through the real application."""
 
 import re
 
 import pytest
+from sqlalchemy import create_engine
+from sqlalchemy.orm import Session
+
+from app.modules.academy.models import Category
 
 from tests.academy.test_resources_web import BASE as RESOURCES, add_file, add_link, only_id, post, switch
 from tests.interview_management.conftest import world  # noqa: F401  (fixture)
@@ -20,8 +24,28 @@ def sam(admin, web):  # noqa: F811
     return web
 
 
+def options(page):
+    """The category picker's (id, label) options on a page."""
+    select = re.search(r'<select[^>]*name="category_id".*?</select>', page, re.S).group(0)
+    return re.findall(r'<option value="([^"]*)"( selected)?>([^<]*)</option>', select)
+
+
+def general(web):
+    """The seeded General category's ID, read from the Create Course picker."""
+    return next(value for value, _, label in options(get(web, "/academy/created").text) if label == "General")
+
+
+def add_category(admin, name, parent_id="", active=True):  # noqa: F811
+    engine = create_engine(admin.world.settings.database_url.get_secret_value().replace("+aiosqlite", ""))
+    with Session(engine) as session:
+        category = Category(name=name, parent_id=parent_id, active=active)
+        session.add(category)
+        session.commit()
+        return category.id
+
+
 def make(web, title="Python", description="Learn it"):
-    reply = post(web, COURSES, {"title": title, "description": description})
+    reply = post(web, COURSES, {"title": title, "description": description, "category_id": general(web)})
     assert reply.status_code == 303
     return reply.headers["location"].removesuffix("/edit").rsplit("/", 1)[1]
 
@@ -35,7 +59,7 @@ def lesson_ids(web, cid):
 
 
 def test_a_staff_member_creates_a_course_adds_lessons_and_publishes_it(sam):
-    reply = post(sam, COURSES, {"title": "Python", "description": "Learn it"})
+    reply = post(sam, COURSES, {"title": "Python", "description": "Learn it", "category_id": general(sam)})
     assert reply.status_code == 303 and reply.headers["location"].endswith("/edit")
     cid = reply.headers["location"].removesuffix("/edit").rsplit("/", 1)[1]
     created = get(sam, "/academy/created").text
@@ -48,8 +72,8 @@ def test_a_staff_member_creates_a_course_adds_lessons_and_publishes_it(sam):
     assert page.index("First") < page.index("Second") and "Draft" in page
     assert post(sam, f"{COURSES}/{cid}/publish").headers["location"] == f"{COURSES}/{cid}/edit?notice=published"
     page = get(sam, f"{COURSES}/{cid}/edit?notice=published").text
-    assert "Published" in page and "Published." in page
-    assert "Published" in get(sam, "/academy/created").text
+    assert "Approved" in page and "Published." in page
+    assert "Approved" in get(sam, "/academy/created").text
 
 
 def test_a_draft_is_invisible_to_others_and_published_shows_in_the_catalog(sam):
@@ -202,12 +226,13 @@ def test_notes_and_titles_are_escaped_and_line_breaks_survive(sam):
 
 
 def test_creating_and_editing_a_course_need_a_title_and_deleting_works(sam):
-    bad = post(sam, COURSES, {"title": " ", "description": ""})
+    bad = post(sam, COURSES, {"title": " ", "description": "", "category_id": general(sam)})
     assert bad.status_code == 200 and "Give the course a title." in bad.text
     cid = make(sam)
-    bad = post(sam, f"{COURSES}/{cid}", {"title": "", "description": ""})
+    bad = post(sam, f"{COURSES}/{cid}", {"title": "", "description": "", "category_id": general(sam)})
     assert bad.status_code == 200 and "Give the course a title." in bad.text
-    ok = post(sam, f"{COURSES}/{cid}", {"title": "Renamed", "description": "New text"})
+    ok = post(sam, f"{COURSES}/{cid}", {"title": "Renamed", "description": "New text",
+                                         "category_id": general(sam)})
     assert ok.headers["location"] == f"{COURSES}/{cid}/edit?notice=saved"
     assert "Renamed" in get(sam, f"{COURSES}/{cid}/edit").text
     reply = post(sam, f"{COURSES}/{cid}/delete")
@@ -242,7 +267,7 @@ def test_course_actions_appear_in_the_audit_log_with_labels(admin, web):  # noqa
     staff(admin, "sam")
     sign_in(web, "sam", SECRET)
     cid = make(web)
-    post(web, f"{COURSES}/{cid}", {"title": "Python", "description": "x"})
+    post(web, f"{COURSES}/{cid}", {"title": "Python", "description": "x", "category_id": general(web)})
     lesson(web, cid)
     post(web, f"{COURSES}/{cid}/publish")
     post(web, f"{COURSES}/{cid}/unpublish")
@@ -254,3 +279,58 @@ def test_course_actions_appear_in_the_audit_log_with_labels(admin, web):  # noqa
                   "Changed lessons"):
         assert label in page
     assert "Sam" in page
+
+
+def test_create_course_page_offers_only_selectable_categories(admin, sam):  # noqa: F811
+    tech = add_category(admin, "Tech")
+    add_category(admin, "Python", tech)
+    add_category(admin, "Retired", active=False)
+    labels = [label for _, _, label in options(get(sam, "/academy/created").text)]
+    assert labels == ["General", "Tech / Python"]
+
+
+def test_creating_a_course_without_a_category_shows_the_message(sam):
+    bad = post(sam, COURSES, {"title": "Kept title", "description": "Kept text"})
+    assert bad.status_code == 200 and "Choose an active category for the course." in bad.text
+    assert "Kept title" in bad.text and "Kept text" in bad.text
+    assert "Kept title" not in get(sam, "/academy/created").text
+
+
+def test_creating_in_an_inactive_category_shows_the_message_and_keeps_the_values(admin, sam):  # noqa: F811
+    off = add_category(admin, "Off", active=False)
+    bad = post(sam, COURSES, {"title": "Kept title", "description": "Kept text", "category_id": off})
+    assert bad.status_code == 200 and "Choose an active category for the course." in bad.text
+    assert "Kept title" in bad.text and "Kept text" in bad.text
+    assert "Kept title" not in get(sam, "/academy/created").text
+
+
+def test_my_courses_shows_each_status_with_its_label_and_category(admin, sam):  # noqa: F811
+    tech = add_category(admin, "Tech")
+    python = add_category(admin, "Python", tech)
+    post(sam, COURSES, {"title": "Draft one", "description": "", "category_id": python})
+    live = make(sam, "Live one")
+    lesson(sam, live)
+    post(sam, f"{COURSES}/{live}/publish")
+    rows = re.findall(r"<tr>.*?</tr>", get(sam, "/academy/created").text, re.S)
+    draft = next(row for row in rows if "Draft one" in row)
+    approved = next(row for row in rows if "Live one" in row)
+    assert "Tech / Python" in draft and "Draft" in draft
+    assert "General" in approved and "Approved" in approved
+
+
+def test_edit_page_preselects_the_current_category(admin, sam):  # noqa: F811
+    other = add_category(admin, "Other")
+    cid = make(sam)
+    post(sam, f"{COURSES}/{cid}", {"title": "Python", "description": "", "category_id": other})
+    selected = [label for _, chosen, label in options(get(sam, f"{COURSES}/{cid}/edit").text) if chosen]
+    assert selected == ["Other"]
+
+
+def test_a_hand_made_post_with_a_foreign_category_id_gets_the_message_not_a_500(sam):
+    bad = post(sam, COURSES, {"title": "T", "description": "", "category_id": "not-a-category"})
+    assert bad.status_code == 200 and "Choose an active category for the course." in bad.text
+    cid = make(sam)
+    bad = post(sam, f"{COURSES}/{cid}", {"title": "T", "description": "", "category_id": "not-a-category"})
+    assert bad.status_code == 200 and "Choose an active category for the course." in bad.text
+    missing = post(sam, f"{COURSES}/{cid}", {"title": "T", "description": ""})
+    assert missing.status_code == 200 and "Choose an active category for the course." in missing.text

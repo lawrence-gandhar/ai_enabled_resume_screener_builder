@@ -1,4 +1,5 @@
 {% extends "layout/layout.html" %}
+{% from "badge/badge.html" import badge %}
 {% from "page_header/page_header.html" import page_header %}
 {% from "page_grid/page_grid.html" import page_stack %}
 {% from "card/card.html" import card %}
@@ -23,7 +24,7 @@
   {% call card("Course") %}
   <form method="post" action="{{ base }}" novalidate class="p-3">
     <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
-    <p>Status: <span class="badge text-bg-light">{{ course.status }}</span></p>
+    <p>Status: {{ badge({"label": course.status, "tone": course.status_tone}) }}</p>
     {% for field in fields %}{{ form_field(field) }}{% endfor %}
     {% call form_actions() %}
       <button type="submit" class="btn btn-primary ui-button"><i class="las la-save"></i>Save</button>
@@ -32,7 +33,7 @@
     {% endcall %}
   </form>
   <div class="p-3 pt-0">
-    {% if course.published %}{{ post_button(base ~ "/unpublish", "Unpublish", "la-eye-slash") }}
+    {% if course.in_catalog %}{{ post_button(base ~ "/unpublish", "Unpublish", "la-eye-slash") }}
     {% else %}{{ post_button(base ~ "/publish", "Publish", "la-eye") }}{% endif %}
     <form method="post" action="{{ base }}/delete" class="d-inline" onsubmit="return confirm('Delete this course and its lessons?')">
       <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">

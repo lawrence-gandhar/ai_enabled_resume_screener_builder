@@ -8,7 +8,7 @@ One web application, running in Docker, made of modules:
 | Resume Builder | Analyzes PDF CVs, rates the CVs you choose against requirements and generates tailored CVs |
 | Interview Management | Stores PDF documents, writes interview questions from them, and manages the people invited to tests |
 | Staff Learning | Lets staff take tests as often as they like, see their growth by domain and download study materials; the Admin follows each person's progress |
-| Academy | Staff-made courses and resources for staff to learn from. Staff have the Academy menu, a working **Resources** page (add a PDF or a link, edit, share, delete, download, and read what others shared), and **Created Courses** and **Catalog** (create a course of ordered lessons, publish it, read other staff's courses), and **My Learning** (enrol, start, pause, resume and leave a course, mark lessons done and follow progress), and **ratings** (stars and comments on courses and the resources used in them; averages for all, comments for the author), plus the Admin's **Courses** oversight pages |
+| Academy | Staff-made courses and resources for staff to learn from. Staff have the Academy menu, a working **Resources** page (add a PDF or a link, edit, share, delete, download, and read what others shared), and **Create Course** and **Course Catalog** (create a course of ordered lessons in a category, publish it, read other staff's courses), and **My Learning** (enrol, start, pause, resume and leave a course, mark lessons done and follow progress), and **ratings** (stars and comments on courses and the resources used in them; averages for all, comments for the author), plus the Admin's **Courses** oversight pages |
 | Settings | Sets the AI gateway, upload limits and the portal's link address from the browser, without a Docker restart |
 
 The modules share one Admin sign-in, menu, dashboard and audit log. Test takers use a separate portal. In Data Management, choosing tables,
@@ -320,7 +320,7 @@ Admin, with the username and password the Admin gave them on the **Participants*
 | Role | Signs in at | Sees |
 |---|---|---|
 | Admin | The Admin app | Everything, plus **Domains**, **Study materials** and **Staff progress** under Staff Learning, and **Courses** under Academy |
-| Staff | The Admin app | Only their own menu: **Dashboard**, **Tests**, **My results** and an **Academy** dropdown (**My Learning**, **Catalog**, **Created Courses**, **Resources**). No Admin page opens for them |
+| Staff | The Admin app | Only their own menu: **Dashboard**, **Tests**, **My results** and an **Academy** dropdown (**My Learning**, **Course Catalog**, **Create Course**, **Resources**). No Admin page opens for them |
 | Candidate | The test portal | Only their assigned tests. A candidate cannot sign in to the Admin app |
 
 1. **Make someone staff:** on **Participants**, edit a candidate and choose **Staff** (or add the person as
@@ -345,10 +345,11 @@ Admin, with the username and password the Admin gave them on the **Participants*
    unsharing takes effect on the next request. Files live in the `academy_files` volume. A resource used by a lesson of a
    **published** course also becomes readable by that course's readers, and goes private again when the course is
    unpublished or the lesson removed; a resource used by any lesson cannot be deleted (the page says why).
-   **Academy > Created Courses** lists your courses (Draft or Published) with a **New course** form; the edit page
-   changes the title and description, adds, edits, reorders and deletes lessons (a note, a resource of your own, or
+   **Academy > Create Course** lists your courses with their category and status (a coloured badge) and a **New course** form
+   with a required **Category** picker; the edit page
+   changes the title, category and description, adds, edits, reorders and deletes lessons (a note, a resource of your own, or
    both), and publishes or unpublishes the course (it needs at least one lesson). Other staff see only published
-   courses, in **Academy > Catalog** (author, description, lesson count), and open them read-only; a draft is 404 to
+   courses, in **Academy > Course Catalog** (author, description, lesson count), and open them read-only; a draft is 404 to
    everyone but its author. The Catalog also shows each course's learners and an **Enrol** button (or an **Enrolled**
    link). **Academy > My Learning** lists the courses you are enrolled in with their state (Enrolled, In progress, Paused
    or Completed), a progress bar and `done of total lessons`; **Open** shows the course and **Leave** unenrols you. On
@@ -374,15 +375,24 @@ Admin, with the username and password the Admin gave them on the **Participants*
    author, their state (Enrolled, In progress, Paused, Completed or Left) and `done of total` lessons; with none it says
    "This person has not enrolled in any course yet." The data comes from the [Academy](docs/academy/design.md) through a
    contract, so Staff Learning never imports it.
-9. **Academy courses** (Admin): **Academy > Courses** lists every course with its author, status (Draft, Published, or
-   **Unpublished by Admin**), lessons, learners and rating. A course's page shows its learners with state and progress,
+9. **Academy courses** (Admin): **Academy > Courses** lists every course with its author, status (for example Draft, Approved
+   or **Unpublished**, from the status table), lessons, learners and rating. A course's page shows its learners with state and progress,
    every rating comment with the rater's name (plain text, escaped, line breaks kept) and the lesson titles. **Unpublish**
-   makes a published course a draft and locks it: its author cannot publish it again (the page tells them to ask an
-   administrator), it leaves the Catalog, and enrolled learners keep reading it. **Republish** unlocks it and publishes it
+   moves an approved course to the Unpublished status and locks it: its author cannot publish it again (the page tells them to ask an
+   administrator), it leaves the Course Catalog, and enrolled learners keep reading it. **Republish** unlocks it and publishes it
    again; repeating either is harmless. Both are recorded in **Audit log** ("Unpublished course (Admin)", "Republished
    course (Admin)"). Only the Admin can open these pages; staff get 403. The **Dashboard** has an Academy section with
    Courses, Published courses, Learners (enrolments not left) and Completions. The course domain tag is left out of the
    Academy and will be handled in a later phase.
+10. **Categories and statuses** (Academy phase 7): every course has a category. Categories are data (table
+   `academy_category`, one level of parent and child); the picker lists the active ones, a child as "Parent / Child", and a
+   parent that has children is only a grouping, never selectable, even when all its children are inactive. A deactivated
+   category stays on the courses that already have it but takes no new ones; an unknown, inactive or missing category
+   shows "Choose an active category for the course." and keeps what you typed. Statuses are data too (table
+   `academy_course_status`: key, label, badge tone, sort and the flags `in_catalog`, `author_can_edit`, `is_initial`);
+   the seeded set is Draft, Submitted, In review, Changes requested, On hold, Approved and Unpublished, and the Catalog
+   shows the courses whose status has `in_catalog`. Review and approval (submitting, reviewers, feedback) come in later
+   phases. The sidebar scrolls on a short window, with a thin scrollbar.
 
 Deleting a participant also deletes their attempts, so their staff progress goes with them.
 
@@ -392,7 +402,8 @@ totals, growth and attempts table keep attempts of deleted requirements.
 
 **Upgrading:** migrations 0016 and 0017 run automatically on upgrade. 0016 adds the passage, quote and document
 name to stored questions; attempts made before it show **Source not recorded** in the review. 0017
-creates the domain tables.
+creates the domain tables. Migration 0023 (Academy) creates the category and status tables, seeds the seven statuses and a
+"General" category, and maps every existing course onto a status and into General.
 
 ## Add a database connection
 

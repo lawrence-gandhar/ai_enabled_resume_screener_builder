@@ -1,4 +1,4 @@
-"""The staff's course pages: Created Courses, the Catalog, reading a course and editing it."""
+"""The staff's course pages: Create Course, the Course Catalog, reading a course and editing it."""
 
 from ai_kit.errors import Rejected
 from litestar import Controller, Request, get, post
@@ -6,6 +6,7 @@ from litestar.response import Redirect, Template
 from service_kit.auth.guards import require
 from service_kit.web import app_page
 
+from app.modules.academy.categories.service import CategoryChoice
 from app.modules.academy.errors import message
 from app.modules.academy.permissions import Permission
 from app.modules.academy.presenters import courses as present, learning as learn, ratings as rate
@@ -22,6 +23,11 @@ def _missing():
 
 def _edit_address(course_id: str, notice: str = "saved") -> Redirect:
     return Redirect(f"{PATH}/{course_id}/edit?notice={notice}", status_code=303)
+
+
+def _course_values(form) -> dict:
+    return {"title": _text(form, "title"), "description": _text(form, "description"),
+            "category_id": _text(form, "category_id")}
 
 
 def _lesson_values(form) -> dict:
@@ -44,7 +50,7 @@ async def course_page(request: Request, course_id: str, error: str = "", notice:
                     subtitle=CATALOG.subtitle, course=present.page(found, author),
                     lessons=present.lessons(found), own=own, error=error, notice=notice, base=base,
                     learner=standing, **await course_ratings(request, me, found, names),
-                    can_enrol=not own and standing is None and found.course.status == "published",
+                    can_enrol=not own and standing is None and found.status.in_catalog,
                     edit=f"{base}/edit", back=CREATED.address if own else CATALOG.address)
 
 
@@ -59,9 +65,11 @@ class CourseController(Controller):
     async def _created(self, request: Request, error: str = "", notice: str = "", values: dict | None = None) -> Template:
         me = await _me(request)
         owned = await services(request).courses.mine(me) if me else []
+        categories = services(request).categories
         return app_page(request, "academy_courses.html", CREATED.address, title=CREATED.title,
                         subtitle=CREATED.subtitle, empty=CREATED.empty, notice=notice, error=error,
-                        courses=present.mine(owned), fields=present.course_fields(values or {}))
+                        courses=present.mine(owned, await services(request).statuses.map(), await categories.labels()),
+                        fields=present.course_fields(values or {}, await categories.choices()))
 
     @get("/catalog")
     async def catalog(self, request: Request) -> Template:
@@ -74,12 +82,12 @@ class CourseController(Controller):
         ratings = await services(request).ratings.summaries("course", [course.id for course, _ in found])
         return app_page(request, "academy_catalog.html", CATALOG.address, title=CATALOG.title,
                         subtitle=CATALOG.subtitle, empty=CATALOG.empty,
-                        courses=present.catalog(found, names, counts, mine, ratings))
+                        courses=present.catalog(found, await services(request).statuses.map(), names, counts, mine, ratings))
 
     @post("/courses", status_code=200)
     async def create(self, request: Request) -> Redirect | Template:
         form = await request.form()
-        values = {"title": _text(form, "title"), "description": _text(form, "description")}
+        values = _course_values(form)
         me = await _me(request)
         if me is None:
             raise _missing()
@@ -105,18 +113,26 @@ class CourseController(Controller):
         if found is None or found.course.owner_id != me:
             raise _missing()
         mine = await services(request).resources.mine(me)
-        values = values or {"title": found.course.title, "description": found.course.description}
+        values = values or {"title": found.course.title, "description": found.course.description,
+                            "category_id": found.course.category_id}
+        categories = services(request).categories
+        choices = await categories.choices()
+        current = values["category_id"]
+        if current and current not in {choice.id for choice in choices}:
+            label = (await categories.labels()).get(current)
+            if label:
+                choices.append(CategoryChoice(current, label))  # kept in the list although deactivated
         rows = present.lessons(found)
         return app_page(request, "academy_course_edit.html", CREATED.address, title="Edit course",
                         subtitle=CREATED.subtitle, error=error, notice=notice, course=present.page(found, ""),
-                        fields=present.course_fields(values), lessons=rows, resources=present.choices(mine),
+                        fields=present.course_fields(values, choices), lessons=rows, resources=present.choices(mine),
                         new=lesson_values or {}, failed=failed_lesson, base=f"{PATH}/{course_id}",
                         back=CREATED.address)
 
     @post("/courses/{course_id:str}", status_code=200)
     async def update(self, request: Request, course_id: str) -> Redirect | Template:
         form = await request.form()
-        values = {"title": _text(form, "title"), "description": _text(form, "description")}
+        values = _course_values(form)
         me = await _me(request)
         if me is None:
             raise _missing()

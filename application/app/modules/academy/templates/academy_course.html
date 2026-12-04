@@ -1,4 +1,5 @@
 {% extends "layout/layout.html" %}
+{% from "badge/badge.html" import badge %}
 {% from "page_header/page_header.html" import page_header %}
 {% from "page_grid/page_grid.html" import page_stack %}
 {% from "card/card.html" import card %}
@@ -10,10 +11,10 @@
   {% if notice %}<div class="alert alert-success" role="status">{{ notice }}</div>{% endif %}
   {% call card("About this course") %}
     <div class="p-3">
-      <p class="mb-1">By {{ course.author }}{% if own %} <span class="badge text-bg-light">{{ course.status }}</span>{% endif %}</p>
+      <p class="mb-1">By {{ course.author }}{% if own %} {{ badge({"label": course.status, "tone": course.status_tone}) }}{% endif %}</p>
       <p style="white-space: pre-line">{{ course.description }}</p>
       <p class="mb-2">Rating: {{ rating.average }}</p>
-      {% if learner and not course.published %}<p class="text-muted">The author has unpublished this course; you can keep learning from it.</p>{% endif %}
+      {% if learner and not course.in_catalog %}<p class="text-muted">The author has unpublished this course; you can keep learning from it.</p>{% endif %}
       <a class="btn btn-light" href="{{ back }}">Back</a>
       {% if can_enrol %}{{ post_button(base ~ "/enrol", "Enrol", "la-user-plus") }}{% endif %}
       {% if own %}<a class="btn btn-sm btn-light" href="{{ edit }}"><i class="las la-pen"></i>Edit</a>{% endif %}

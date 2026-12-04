@@ -26,6 +26,34 @@ class Resource(Base):
     updated_at: Mapped[datetime] = updated()
 
 
+class Category(Base):
+    """A course category; one level of nesting through parent_id, empty for a top-level category."""
+
+    __tablename__ = "academy_category"
+
+    id: Mapped[str] = primary_id()
+    parent_id: Mapped[str] = mapped_column(Text, default="", index=True)
+    name: Mapped[str] = mapped_column(Text)
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+    sort: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class CourseStatus(Base):
+    """A step in the course approval flow; the flags say what the status means for catalog and author."""
+
+    __tablename__ = "academy_course_status"
+
+    id: Mapped[str] = primary_id()
+    key: Mapped[str] = mapped_column(Text, unique=True)
+    label: Mapped[str] = mapped_column(Text)
+    tone: Mapped[str] = mapped_column(Text)
+    sort: Mapped[int] = mapped_column(Integer, default=0)
+    in_catalog: Mapped[bool] = mapped_column(Boolean, default=False)
+    author_can_edit: Mapped[bool] = mapped_column(Boolean, default=False)
+    is_initial: Mapped[bool] = mapped_column(Boolean, default=False)
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+
+
 class Course(Base):
     """A course a staff member writes: ordered lessons, a draft until published. The owner is a participant ID."""
 
@@ -35,7 +63,8 @@ class Course(Base):
     owner_id: Mapped[str] = mapped_column(Text, index=True)
     title: Mapped[str] = mapped_column(Text)
     description: Mapped[str] = mapped_column(Text, default="")
-    status: Mapped[str] = mapped_column(Text, default="draft")  # "draft" or "published"
+    category_id: Mapped[str] = mapped_column(Text, default="")  # a Category ID, empty for none
+    status_id: Mapped[str] = mapped_column(Text)  # a CourseStatus ID
     locked: Mapped[bool] = mapped_column(Boolean, default=False)  # set when an administrator unpublished it
     created_at: Mapped[datetime] = created()
     updated_at: Mapped[datetime] = updated()

@@ -55,7 +55,7 @@ class EnrolmentService:
         existing = await self._repository.enrolment(learner_id, course_id)
         if existing is not None and existing.state != "unenrolled":
             return existing
-        if course.status != "published":
+        if not await self._repository.catalog_visible(course_id):
             raise Rejected("not_published")
         if existing is None:
             try:
