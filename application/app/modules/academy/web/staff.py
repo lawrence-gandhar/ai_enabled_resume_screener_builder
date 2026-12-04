@@ -54,9 +54,5 @@ class AcademyController(Controller):
     async def created(self, request: Request) -> Template:
         return _page(request, CREATED)
 
-    @get("/resources")
-    async def resources(self, request: Request) -> Template:
-        return _page(request, RESOURCES, admin_materials=True)
-
 
 PAGES = [AcademyController]

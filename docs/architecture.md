@@ -9,7 +9,7 @@ Admin ───────→ web (one sign-in, menu, dashboard, audit)
              ├── module: Resume Builder ──jobs──→ worker ──→ AI gateway
              ├── module: Interview Management ──jobs──→ worker
              ├── module: Staff Learning ──ExamGateway──→ Interview Management's attempts
-             └── module: Academy (staff-made courses; menu and empty pages so far)
+             └── module: Academy (staff-made courses; menu and resources so far)
 Test takers ─→ portal (participant sign-in, their own tests only)
            PostgreSQL with pgvector, Redis, uploaded files
 ```
@@ -23,7 +23,7 @@ Test takers ─→ portal (participant sign-in, their own tests only)
 - A module never imports another module. A test enforces this.
 - A module owns its tables. If one module needs another's data, it goes through an interface defined for that purpose.
 - Staff Learning (staff sign in here, with their own menu) reads attempts, documents and staff through `ExamGateway`, and requirements through `RequirementDirectory`, both in `application/app/module.py`; Interview Management implements the gateway. It owns the domain and staff-visible-document tables.
-- Academy gives staff their own dropdown menu and owns its pages; it imports no other module.
+- Academy gives staff their own dropdown menu, owns its pages and the resources (PDF files and links) staff add; it imports no other module.
 - Interview Management reads Resume Builder's requirements through `RequirementDirectory` in `application/app/module.py`. Its tables refer to a requirement by ID only, without a foreign key.
 - Shared behaviour lives in `shared/service_kit`; shared screens and components in `shared/ui_kit`.
 - The Settings module owns the gateway address, API keys, models, limits and portal link address, in a draft and numbered snapshots. It is built first and gives the other modules a read-only `LiveSettings` (in `application/app/module.py`). The web app reads the latest snapshot revision on each request and the worker once per job, so a Reload reaches both without a restart; with no snapshot, the `.env` values apply. API keys are sealed with the cipher, which now lives in `shared/service_kit` (`service_kit.crypto`) and is shared with Data Management. The portal reads no settings.

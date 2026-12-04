@@ -72,3 +72,35 @@ def test_upgrading_to_head_creates_the_staff_learning_tables_and_source_columns(
         engine.dispose()
     assert {"staff_domain", "staff_domain_test", "staff_document_visible"} <= tables
     assert {"passage", "quote", "document_id", "document_name"} <= columns
+
+
+def test_upgrading_to_head_creates_the_academy_resource_table(tmp_path, monkeypatch):
+    from pathlib import Path
+
+    from alembic import command
+    from alembic.config import Config
+    from sqlalchemy import create_engine, inspect
+
+    url = f"sqlite:///{tmp_path}/academy.db"
+    monkeypatch.setenv("DATABASE_URL", url)
+    config = Config(str(Path(__file__).parents[1] / "alembic.ini"))
+    command.upgrade(config, "0018")
+    engine = create_engine(url)
+    try:
+        found = inspect(engine)
+        columns = {c["name"]: str(c["type"]) for c in found.get_columns("academy_resource")}
+        indexed = {tuple(i["column_names"]) for i in found.get_indexes("academy_resource")}
+    finally:
+        engine.dispose()
+    assert set(columns) == {"id", "owner_id", "kind", "title", "description", "url", "filename", "size", "shared",
+                            "created_at", "updated_at"}
+    text = {"id", "owner_id", "kind", "title", "description", "url", "filename"}
+    assert {name for name, kind in columns.items() if kind == "TEXT"} == text
+    assert columns["size"] == "INTEGER" and columns["shared"] == "BOOLEAN"
+    assert ("owner_id",) in indexed
+    command.downgrade(config, "0017")
+    engine = create_engine(url)
+    try:
+        assert "academy_resource" not in inspect(engine).get_table_names()
+    finally:
+        engine.dispose()

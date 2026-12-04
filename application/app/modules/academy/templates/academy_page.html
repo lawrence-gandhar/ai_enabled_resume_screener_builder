@@ -7,8 +7,5 @@
 {{ page_header(shelf.title, shelf.subtitle) }}
 {% call page_stack() %}
   {% call card() %}{{ empty_state(shelf.empty, shelf.icon) }}{% endcall %}
-  {% if admin_materials %}{% call card("From the Admin") %}
-    <p>Documents the Admin released for you to read before a test: <a href="/staff/materials">Study materials</a>.</p>
-  {% endcall %}{% endif %}
 {% endcall %}
 {% endblock %}

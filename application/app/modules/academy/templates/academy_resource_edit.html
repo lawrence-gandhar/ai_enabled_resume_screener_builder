@@ -1,0 +1,26 @@
+{% extends "layout/layout.html" %}
+{% from "page_header/page_header.html" import page_header %}
+{% from "page_grid/page_grid.html" import page_stack %}
+{% from "card/card.html" import card %}
+{% from "form_field/form_field.html" import form_field %}
+{% from "form_actions/form_actions.html" import form_actions %}
+{% block content %}
+{{ page_header("Edit resource", subtitle) }}
+{% call page_stack() %}
+  {% call card() %}
+  <form method="post" action="/academy/resources/{{ resource_id }}" novalidate class="p-3">
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+    {% if error %}<div class="alert alert-danger" role="alert">{{ error }}</div>{% endif %}
+    {% for field in fields %}{{ form_field(field) }}{% endfor %}
+    <div class="form-check mb-3">
+      <input class="form-check-input" type="checkbox" id="shared" name="shared" value="1"{% if shared %} checked{% endif %}>
+      <label class="form-check-label" for="shared">Share with other staff</label>
+    </div>
+    {% call form_actions() %}
+      <button type="submit" class="btn btn-primary ui-button"><i class="las la-save"></i>Save</button>
+      <a class="btn btn-light" href="{{ back }}">Cancel</a>
+    {% endcall %}
+  </form>
+  {% endcall %}
+{% endcall %}
+{% endblock %}
