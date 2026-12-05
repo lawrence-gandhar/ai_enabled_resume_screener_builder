@@ -29,10 +29,3 @@ class StatusService:
         if not found:
             raise LookupError("no course status is flagged as initial")
         return found[0]
-
-    async def by_key(self, key: str) -> CourseStatus:
-        """INTERIM: the author and Admin moves of phase 7 look up seeded keys; phase 8 replaces them with transitions."""
-        found = await self._repository.find(CourseStatus, CourseStatus.key == key)
-        if not found:
-            raise LookupError(f"course status {key!r} does not exist")
-        return found[0]

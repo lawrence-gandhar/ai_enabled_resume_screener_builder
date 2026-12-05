@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from app.modules.academy.models import Category
 
 from tests.academy.test_resources_web import BASE as RESOURCES, add_file, add_link, only_id, post, switch
+from tests.academy.conftest import approve_in_database, set_status_in_database
 from tests.interview_management.conftest import world  # noqa: F401  (fixture)
 from tests.interview_management.test_portal import SECRET
 from tests.test_staff_auth import ADMIN_PASSWORD, admin, get, sign_in, staff, web  # noqa: F401  (fixtures and helpers)
@@ -58,7 +59,7 @@ def lesson_ids(web, cid):
     return re.findall(rf"{COURSES}/{cid}/lessons/([0-9a-f]+)/delete", get(web, f"{COURSES}/{cid}/edit").text)
 
 
-def test_a_staff_member_creates_a_course_adds_lessons_and_publishes_it(sam):
+def test_a_staff_member_creates_a_course_adds_lessons_and_sees_it_approved(sam):
     reply = post(sam, COURSES, {"title": "Python", "description": "Learn it", "category_id": general(sam)})
     assert reply.status_code == 303 and reply.headers["location"].endswith("/edit")
     cid = reply.headers["location"].removesuffix("/edit").rsplit("/", 1)[1]
@@ -70,9 +71,9 @@ def test_a_staff_member_creates_a_course_adds_lessons_and_publishes_it(sam):
     assert lesson(sam, cid, "Second", "", rid).headers["location"] == f"{COURSES}/{cid}/edit?notice=saved"
     page = get(sam, f"{COURSES}/{cid}/edit").text
     assert page.index("First") < page.index("Second") and "Draft" in page
-    assert post(sam, f"{COURSES}/{cid}/publish").headers["location"] == f"{COURSES}/{cid}/edit?notice=published"
-    page = get(sam, f"{COURSES}/{cid}/edit?notice=published").text
-    assert "Approved" in page and "Published." in page
+    approve_in_database(sam, cid)
+    page = get(sam, f"{COURSES}/{cid}/edit").text
+    assert "Approved" in page and "Publish" not in page
     assert "Approved" in get(sam, "/academy/created").text
 
 
@@ -84,7 +85,7 @@ def test_a_draft_is_invisible_to_others_and_published_shows_in_the_catalog(sam):
     assert get(sam, f"{COURSES}/{cid}/edit").status_code == 404
     assert "Python" not in get(sam, "/academy/catalog").text
     switch(sam, "sam")
-    post(sam, f"{COURSES}/{cid}/publish")
+    approve_in_database(sam, cid)
     assert "Python" not in get(sam, "/academy/catalog").text
     switch(sam, "kim")
     page = get(sam, "/academy/catalog").text
@@ -94,13 +95,13 @@ def test_a_draft_is_invisible_to_others_and_published_shows_in_the_catalog(sam):
     assert get(sam, f"{COURSES}/{cid}/edit").status_code == 404
 
 
-def test_unpublishing_hides_it_again(sam):
+def test_an_unpublished_course_is_hidden_again(sam):
     cid = make(sam)
     lesson(sam, cid)
-    post(sam, f"{COURSES}/{cid}/publish")
-    reply = post(sam, f"{COURSES}/{cid}/unpublish")
-    assert reply.headers["location"] == f"{COURSES}/{cid}/edit?notice=unpublished"
-    assert "Unpublished." in get(sam, reply.headers["location"]).text
+    approve_in_database(sam, cid)
+    assert "Publish" not in get(sam, f"{COURSES}/{cid}/edit").text
+    set_status_in_database(sam, cid, "unpublished")
+    assert post(sam, f"{COURSES}/{cid}/publish").status_code == 404 and post(sam, f"{COURSES}/{cid}/unpublish").status_code == 404
     switch(sam, "kim")
     assert get(sam, f"{COURSES}/{cid}").status_code == 404
     assert "Python" not in get(sam, "/academy/catalog").text
@@ -132,12 +133,12 @@ def test_a_lesson_resource_can_be_downloaded_by_a_reader_of_the_published_course
     switch(sam, "kim")
     assert get(sam, f"{RESOURCES}/{rid}/download").status_code == 404
     switch(sam, "sam")
-    post(sam, f"{COURSES}/{cid}/publish")
+    approve_in_database(sam, cid)
     switch(sam, "kim")
     assert get(sam, f"{RESOURCES}/{rid}/download").status_code == 200
     assert f"{RESOURCES}/{rid}/download" in get(sam, f"{COURSES}/{cid}").text
     switch(sam, "sam")
-    post(sam, f"{COURSES}/{cid}/unpublish")
+    set_status_in_database(sam, cid, "unpublished")
     switch(sam, "kim")
     assert get(sam, f"{RESOURCES}/{rid}/download").status_code == 404
 
@@ -161,18 +162,32 @@ def test_a_resource_used_in_a_lesson_cannot_be_deleted_and_the_page_says_why(sam
     assert "Docs" in get(sam, RESOURCES).text
 
 
-def test_publishing_without_lessons_and_deleting_the_last_published_lesson_show_a_message(sam):
+def test_deleting_the_last_lesson_of_an_approved_course_shows_a_message(sam):
     cid = make(sam)
-    reply = post(sam, f"{COURSES}/{cid}/publish")
-    assert reply.status_code == 200 and "Add at least one lesson before publishing." in reply.text
     lesson(sam, cid)
-    post(sam, f"{COURSES}/{cid}/publish")
+    approve_in_database(sam, cid)
     lid = lesson_ids(sam, cid)[0]
     reply = post(sam, f"{COURSES}/{cid}/lessons/{lid}/delete")
-    assert reply.status_code == 200 and "A published course needs at least one lesson." in reply.text
+    assert reply.status_code == 200 and "An approved course needs at least one lesson." in reply.text
     assert len(lesson_ids(sam, cid)) == 1
     bad = lesson(sam, cid, "", "")
     assert bad.status_code == 200 and "Give the lesson a title and a note or a resource." in bad.text
+
+
+def test_a_course_that_is_under_review_refuses_every_edit_with_a_message(sam):
+    cid = make(sam)
+    lesson(sam, cid)
+    lid = lesson_ids(sam, cid)[0]
+    set_status_in_database(sam, cid, "submitted")
+    refused = "This course cannot be edited in its current status."
+    for path, data in ((f"{COURSES}/{cid}", {"title": "X", "description": "", "category_id": general(sam)}),
+                       (f"{COURSES}/{cid}/lessons", {"title": "N", "note": "n", "resource_id": ""}),
+                       (f"{COURSES}/{cid}/lessons/{lid}", {"title": "N", "note": "n", "resource_id": ""}),
+                       (f"{COURSES}/{cid}/lessons/{lid}/delete", {}),
+                       (f"{COURSES}/{cid}/lessons/{lid}/move", {"direction": "down"}),
+                       (f"{COURSES}/{cid}/delete", {})):
+        reply = post(sam, path, data)
+        assert reply.status_code == 200 and refused in reply.text, path
 
 
 def test_lesson_order_controls_work(sam):
@@ -269,13 +284,11 @@ def test_course_actions_appear_in_the_audit_log_with_labels(admin, web):  # noqa
     cid = make(web)
     post(web, f"{COURSES}/{cid}", {"title": "Python", "description": "x", "category_id": general(web)})
     lesson(web, cid)
-    post(web, f"{COURSES}/{cid}/publish")
-    post(web, f"{COURSES}/{cid}/unpublish")
     post(web, f"{COURSES}/{cid}/delete")
     web.cookies.clear()
     sign_in(web, "admin", ADMIN_PASSWORD)
     page = get(web, "/audit").text
-    for label in ("Created course", "Changed course", "Published course", "Unpublished course", "Deleted course",
+    for label in ("Created course", "Changed course", "Deleted course",
                   "Changed lessons"):
         assert label in page
     assert "Sam" in page
@@ -310,7 +323,7 @@ def test_my_courses_shows_each_status_with_its_label_and_category(admin, sam):  
     post(sam, COURSES, {"title": "Draft one", "description": "", "category_id": python})
     live = make(sam, "Live one")
     lesson(sam, live)
-    post(sam, f"{COURSES}/{live}/publish")
+    approve_in_database(sam, live)
     rows = re.findall(r"<tr>.*?</tr>", get(sam, "/academy/created").text, re.S)
     draft = next(row for row in rows if "Draft one" in row)
     approved = next(row for row in rows if "Live one" in row)

@@ -1,6 +1,5 @@
-"""What the Admin sees of every course, and unpublishing or republishing one."""
+"""What the Admin sees of every course; moving one between statuses is the reviews' job."""
 
-from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 
@@ -97,14 +96,6 @@ class AdminService:
         summary = (await self._ratings.summaries("course", [course_id]))[course_id]
         return AdminDetail(course, await self._statuses.get(course.status_id), names.get(course.owner_id, FORMER), lessons, learners, comments, summary)
 
-    async def unpublish(self, who: str, course_id: str) -> Course | None:
-        return await self._set(who, course_id, "unpublished", True, "course.admin_unpublish",
-                               lambda status, course: status.in_catalog)
-
-    async def republish(self, who: str, course_id: str) -> Course | None:
-        return await self._set(who, course_id, "approved", False, "course.admin_republish",
-                               lambda status, course: course.locked)
-
     async def overview(self) -> Overview:
         courses = await self._repository.all_courses()
         totals = await self._repository.lesson_counts([c.id for c in courses])
@@ -135,16 +126,3 @@ class AdminService:
 
     async def _names(self) -> dict[str, str]:
         return dict(await self._exams.staff_members())
-
-    async def _set(self, who: str, course_id: str, key: str, locked: bool, action: str,
-                   allowed: Callable[[CourseStatus, Course], bool]) -> Course | None:
-        """INTERIM: the Admin's moves go to a seeded key until phase 8 adds transitions."""
-        course = await self._repository.get(Course, course_id)
-        if course is None:
-            return None
-        if not allowed(await self._statuses.get(course.status_id), course):  # a repeat or a hand-made request: nothing changes and nothing is audited
-            return course
-        await self._repository.change(Course, course_id, status_id=(await self._statuses.by_key(key)).id,
-                                      locked=locked)
-        await self._audit.record(who, action, course.title, "success", {"course_id": course_id})
-        return await self._repository.get(Course, course_id)

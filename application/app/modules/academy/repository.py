@@ -1,9 +1,13 @@
 """The module's data access: the shared repository plus the Academy's own queries."""
 
-from service_kit.repository import Repository as SharedRepository
-from sqlalchemy import delete, func, select, update
+from datetime import date
 
-from app.modules.academy.models import Category, Course, CourseStatus, Enrolment, Lesson, LessonProgress, Rating, Resource
+from service_kit.repository import Repository as SharedRepository
+from sqlalchemy import and_, delete, func, or_, select, update
+
+from app.modules.academy.models import (
+    Category, Course, CourseReviewer, CourseStatus, Enrolment, Lesson, LessonProgress, Rating, Resource, ReviewEvent,
+    StatusTransition)
 
 
 class Repository(SharedRepository):
@@ -43,25 +47,38 @@ class Repository(SharedRepository):
         """Every course status by ID, active or not."""
         return {status.id: status for status in await self.find(CourseStatus)}
 
-    async def resource_in_catalog_course(self, resource_id: str) -> bool:
+    @staticmethod
+    def _available(today: date):
+        """The status is in the catalog and today is inside the course's dates; an empty date is open."""
+        return and_(CourseStatus.in_catalog.is_(True),
+                    or_(Course.starts_on.is_(None), Course.starts_on <= today),
+                    or_(Course.ends_on.is_(None), Course.ends_on >= today))
+
+    async def resource_in_catalog_course(self, resource_id: str, today: date) -> bool:
         query = (select(Lesson.id).join(Course, Course.id == Lesson.course_id)
                  .join(CourseStatus, CourseStatus.id == Course.status_id)
-                 .where(Lesson.resource_id == resource_id, CourseStatus.in_catalog.is_(True)).limit(1))
+                 .where(Lesson.resource_id == resource_id, self._available(today)).limit(1))
         async with self._sessions() as session:
             return await session.scalar(query) is not None
 
-    async def catalog(self, owner_id: str) -> list[Course]:
-        """Courses of other people whose status is in the catalog, newest first."""
+    async def resource_in_reviewed_course(self, reviewer_id: str, resource_id: str) -> bool:
+        query = (select(Lesson.id).join(CourseReviewer, CourseReviewer.course_id == Lesson.course_id)
+                 .where(Lesson.resource_id == resource_id, CourseReviewer.reviewer_id == reviewer_id).limit(1))
+        async with self._sessions() as session:
+            return await session.scalar(query) is not None
+
+    async def catalog(self, owner_id: str, today: date) -> list[Course]:
+        """Courses of other people that are available today, newest first."""
         query = (select(Course).join(CourseStatus, CourseStatus.id == Course.status_id)
-                 .where(CourseStatus.in_catalog.is_(True), Course.owner_id != owner_id)
+                 .where(self._available(today), Course.owner_id != owner_id)
                  .order_by(Course.created_at.desc()))
         async with self._sessions() as session:
             return list(await session.scalars(query))
 
-    async def catalog_visible(self, course_id: str) -> bool:
-        """Whether the course's status is in the catalog."""
+    async def catalog_visible(self, course_id: str, today: date) -> bool:
+        """Whether the course is available today."""
         query = (select(Course.id).join(CourseStatus, CourseStatus.id == Course.status_id)
-                 .where(Course.id == course_id, CourseStatus.in_catalog.is_(True)))
+                 .where(Course.id == course_id, self._available(today)))
         async with self._sessions() as session:
             return await session.scalar(query) is not None
 
@@ -161,13 +178,15 @@ class Repository(SharedRepository):
         await self.remove(Rating, Rating.target_kind == kind, Rating.target_id == target_id)
 
     async def delete_course(self, course_id: str) -> None:
-        """The progress, enrolments, lessons and the course go together or not at all."""
+        """The progress, enrolments, lessons, review rows and the course go together or not at all."""
         async with self._sessions.begin() as session:
             enrolments = select(Enrolment.id).where(Enrolment.course_id == course_id)
             await session.execute(delete(LessonProgress).where(LessonProgress.enrolment_id.in_(enrolments)))
             await session.execute(delete(Enrolment).where(Enrolment.course_id == course_id))
             await session.execute(delete(Lesson).where(Lesson.course_id == course_id))
             await session.execute(delete(Rating).where(Rating.target_kind == "course", Rating.target_id == course_id))
+            await session.execute(delete(ReviewEvent).where(ReviewEvent.course_id == course_id))
+            await session.execute(delete(CourseReviewer).where(CourseReviewer.course_id == course_id))
             await session.execute(delete(Course).where(Course.id == course_id))
 
     async def delete_lesson(self, course_id: str, lesson_id: str) -> None:
@@ -184,3 +203,57 @@ class Repository(SharedRepository):
         async with self._sessions.begin() as session:
             await session.execute(update(Lesson).where(Lesson.id == first.id).values(position=second.position))
             await session.execute(update(Lesson).where(Lesson.id == second.id).values(position=first.position))
+
+    async def transition(self, action: str, from_status_id: str, roles: set[str]) -> StatusTransition | None:
+        """The move that action makes from that status for one of the roles, if any."""
+        found = await self.find(StatusTransition, StatusTransition.action == action,
+                                StatusTransition.from_status_id == from_status_id,
+                                StatusTransition.role.in_(roles), order=StatusTransition.sort)
+        return found[0] if found else None
+
+    async def transitions_from(self, status_id: str) -> list[StatusTransition]:
+        return await self.find(StatusTransition, StatusTransition.from_status_id == status_id,
+                               order=StatusTransition.sort)
+
+    async def apply_move(self, course_id: str, from_status_id: str, event: ReviewEvent) -> bool:
+        """Change the status and record the event together, only if the course is still in the from-status."""
+        async with self._sessions.begin() as session:
+            result = await session.execute(update(Course).where(Course.id == course_id, Course.status_id == from_status_id)
+                                           .values(status_id=event.to_status_id))
+            if result.rowcount == 0:
+                return False
+            session.add(event)
+            return True
+
+    async def events_of(self, course_id: str) -> list[ReviewEvent]:
+        """The course's review events, newest first."""
+        return await self.find(ReviewEvent, ReviewEvent.course_id == course_id, order=ReviewEvent.created_at.desc())
+
+    async def latest_feedback(self, course_ids: list[str]) -> dict[str, str]:
+        """The text of each course's newest event that has feedback; a course with none is absent."""
+        if not course_ids:
+            return {}
+        events = await self.find(ReviewEvent, ReviewEvent.course_id.in_(course_ids), ReviewEvent.feedback != "",
+                                 order=ReviewEvent.created_at.desc())
+        found: dict[str, str] = {}
+        for event in events:
+            found.setdefault(event.course_id, event.feedback)
+        return found
+
+    async def reviewers_of(self, course_id: str) -> list[CourseReviewer]:
+        return await self.find(CourseReviewer, CourseReviewer.course_id == course_id)
+
+    async def is_reviewer(self, reviewer_id: str, course_id: str) -> bool:
+        return bool(await self.find(CourseReviewer, CourseReviewer.course_id == course_id,
+                                    CourseReviewer.reviewer_id == reviewer_id))
+
+    async def assigned_course_ids(self, reviewer_id: str) -> list[str]:
+        return [row.course_id for row in await self.find(CourseReviewer, CourseReviewer.reviewer_id == reviewer_id)]
+
+    async def add_reviewer(self, course_id: str, reviewer_id: str) -> None:
+        if not await self.is_reviewer(reviewer_id, course_id):
+            await self.add(CourseReviewer(course_id=course_id, reviewer_id=reviewer_id))
+
+    async def remove_reviewer(self, course_id: str, reviewer_id: str) -> None:
+        await self.remove(CourseReviewer, CourseReviewer.course_id == course_id,
+                          CourseReviewer.reviewer_id == reviewer_id)

@@ -1,5 +1,7 @@
 """Adding, changing, sharing, deleting and downloading resources."""
 
+from collections.abc import Callable
+from datetime import date
 from urllib.parse import urlsplit
 
 from ai_kit.errors import Rejected
@@ -7,6 +9,7 @@ from ai_kit.files import FileStore, check_pdf, clean_filename
 from service_kit.audit.service import AuditService
 from service_kit.columns import new_id
 
+from app.modules.academy.clock import utc_today
 from app.modules.academy.models import Resource
 from app.modules.academy.repository import Repository
 
@@ -31,8 +34,9 @@ def _link(url: str) -> str:
 
 
 class ResourceService:
-    def __init__(self, repository: Repository, files: FileStore, audit: AuditService) -> None:
-        self._repository, self._files, self._audit = repository, files, audit
+    def __init__(self, repository: Repository, files: FileStore, audit: AuditService,
+                 today: Callable[[], date] = utc_today) -> None:
+        self._repository, self._files, self._audit, self._today = repository, files, audit, today
 
     async def mine(self, owner_id: str) -> list[Resource]:
         return await self._repository.find(Resource, Resource.owner_id == owner_id,
@@ -42,15 +46,18 @@ class ResourceService:
         return await self._repository.shared_by_others(owner_id)
 
     async def visible(self, owner_id: str, resource_id: str) -> Resource | None:
-        """The resource if the person owns it, it is shared, a catalog course uses it, or a course the person is enrolled in does; checked on every call."""
+        """The resource if the person owns it, it is shared, an available catalog course uses it,
+        or a course the person is enrolled in or reviews does; checked on every call."""
         resource = await self._repository.get(Resource, resource_id)
         if resource is None:
             return None
         if resource.owner_id == owner_id or resource.shared:
             return resource
-        if await self._repository.resource_in_catalog_course(resource_id):
+        if await self._repository.resource_in_catalog_course(resource_id, self._today()):
             return resource
-        return resource if await self._repository.resource_in_enrolled_course(owner_id, resource_id) else None
+        if await self._repository.resource_in_enrolled_course(owner_id, resource_id):
+            return resource
+        return resource if await self._repository.resource_in_reviewed_course(owner_id, resource_id) else None
 
     async def add_file(self, owner_id: str, who: str, title: str, description: str, filename: str, data: bytes,
                        max_mb: int) -> Resource:
@@ -100,7 +107,7 @@ class ResourceService:
         return True
 
     async def download(self, owner_id: str, resource_id: str) -> tuple[str, bytes] | None:
-        """A file resource's name and bytes, for its owner, or anyone while it is shared or in a published course."""
+        """A file resource's name and bytes, for its owner, or anyone who may see it."""
         resource = await self.visible(owner_id, resource_id)
         if resource is None or resource.kind != "file":
             return None

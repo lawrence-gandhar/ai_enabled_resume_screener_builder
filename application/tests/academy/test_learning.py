@@ -3,6 +3,7 @@ from ai_kit.errors import Rejected
 
 from app.modules.academy.errors import message
 from app.modules.academy.learning.service import label
+from tests.academy.conftest import approve, unpublish
 
 
 async def published(s, lessons=2, owner="a", title="C"):
@@ -10,7 +11,7 @@ async def published(s, lessons=2, owner="a", title="C"):
     course = (await s.courses.create(owner, "Ann", title, "", s.general)).id
     ids = [(await s.courses.add_lesson(owner, "Ann", course, f"L{i}", "n", "")).id for i in range(lessons)]
     if ids:
-        await s.courses.publish(owner, "Ann", course)
+        await approve(s, course)
     return course, ids
 
 
@@ -52,7 +53,7 @@ def test_an_author_cannot_enrol_in_their_own_course_nor_anyone_in_a_draft_or_unp
         assert await code(s.learning.enrol("a", "Ann", course)) == "own_course"
         draft = (await s.courses.create("a", "Ann", "D", "", s.general)).id
         assert await code(s.learning.enrol("b", "Bob", draft)) == "not_published"
-        await s.courses.unpublish("a", "Ann", course)
+        await unpublish(s, course)
         assert await code(s.learning.enrol("b", "Bob", course)) == "not_published"
         assert await s.learning.mine("b") == [] and await s.learning.mine("a") == []
 
@@ -149,7 +150,7 @@ def test_an_empty_course_shows_zero_progress_without_error(run):
         course, ids = await published(s, lessons=1)
         await s.learning.enrol("b", "Bob", course)
         await s.learning.mark("b", course, ids[0], True)
-        await s.courses.unpublish("a", "Ann", course)
+        await unpublish(s, course)
         await s.courses.delete_lesson("a", "Ann", course, ids[0])
         progress = await s.learning.progress("b", course)
         assert (progress.done, progress.total, progress.label) == (0, 0, "In progress")
@@ -254,4 +255,4 @@ def test_the_new_codes_have_their_own_messages():
     assert message("not_published") == "This course is not open for enrolment."
     assert message("bad_state") == "That is not possible in the course's current state."
     assert message("paused") == "Resume the course before marking lessons done."
-    assert message("has_learners") == "Learners are enrolled in this course. Unpublish it instead."
+    assert message("has_learners") == "Learners are enrolled in this course, so it cannot be deleted."

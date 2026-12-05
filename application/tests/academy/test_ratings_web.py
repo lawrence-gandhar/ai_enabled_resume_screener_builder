@@ -7,6 +7,7 @@ import pytest
 from tests.academy.test_courses_web import COURSES, RESOURCES, lesson, make, sam  # noqa: F401
 from tests.academy.test_learning_web import enrolled, published
 from tests.academy.test_resources_web import add_link, only_id, post, switch
+from tests.academy.conftest import approve_in_database, set_status_in_database
 from tests.interview_management.conftest import world  # noqa: F401  (fixture)
 from tests.test_staff_auth import ADMIN_PASSWORD, admin, get, sign_in, staff, web  # noqa: F401  (fixtures and helpers)
 
@@ -24,7 +25,7 @@ def with_resource(web):
     rid = only_id(get(web, RESOURCES).text)
     cid = make(web)
     lesson(web, cid, "Read", "", rid)
-    post(web, f"{COURSES}/{cid}/publish")
+    approve_in_database(web, cid)
     switch(web, "kim")
     post(web, f"{COURSES}/{cid}/enrol")
     return cid, rid

@@ -3,7 +3,8 @@
 {% from "page_header/page_header.html" import page_header %}
 {% from "page_grid/page_grid.html" import page_stack %}
 {% from "card/card.html" import card %}
-{% from "academy_actions.html" import post_button, progress_bar, rating_form, comment_list with context %}
+{% from "timeline/timeline.html" import timeline %}
+{% from "academy_actions.html" import post_button, progress_bar, rating_form, comment_list, move_form with context %}
 {% block content %}
 {{ page_header(course.title, subtitle) }}
 {% call page_stack() %}
@@ -20,6 +21,9 @@
       {% if own %}<a class="btn btn-sm btn-light" href="{{ edit }}"><i class="las la-pen"></i>Edit</a>{% endif %}
     </div>
   {% endcall %}
+  {% if actions %}
+  {% call card("Review") %}{{ move_form(base, actions, true) }}{% endcall %}
+  {% endif %}
   {% if learner %}
   {% call card("Your progress") %}
     <div class="p-3">
@@ -50,6 +54,11 @@
     </div>
   {% endcall %}
   {% endfor %}
+  {% if show_history %}
+  {% call card("History") %}
+    <div class="p-3">{% if history %}{{ timeline(history) }}{% else %}<p class="mb-0 text-muted">Nothing has happened yet.</p>{% endif %}</div>
+  {% endcall %}
+  {% endif %}
   {% if rating.comments is not none %}
   {% call card("Ratings") %}
     <div class="p-3">

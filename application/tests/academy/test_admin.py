@@ -2,14 +2,14 @@ from datetime import datetime, timedelta, timezone
 
 from app.modules.academy.models import Course, Rating
 from app.module import CourseProgress
-from tests.academy.conftest import status_key
+from tests.academy.conftest import approve, status_key
 
 
 async def published(s, owner="a", title="C", lessons=2):
     course = (await s.courses.create(owner, "Ann", title, "", s.general)).id
     for number in range(lessons):
         await s.courses.add_lesson(owner, "Ann", course, f"L{number}", "n", "")
-    await s.courses.publish(owner, "Ann", course)
+    await approve(s, course)
     return course
 
 
@@ -33,31 +33,26 @@ def test_courses_lists_every_course_with_author_lessons_learners_and_rating(run)
     run(scenario)
 
 
-def test_unpublish_hides_the_course_and_locks_it_and_republish_restores_it(run):
+async def admin_move(s, course, action, feedback=""):
+    return await s.reviews.move(course, viewer=None, admin=True, who="root", action=action, feedback=feedback)
+
+
+def test_the_admin_service_has_no_unpublish_or_republish_of_its_own():
+    from app.modules.academy.admin.service import AdminService
+
+    assert not hasattr(AdminService, "unpublish") and not hasattr(AdminService, "republish")
+
+
+def test_unpublish_through_the_review_moves_leaves_the_catalog_and_republish_returns(run):
     async def scenario(s):
         course = await published(s)
         assert len(await s.courses.catalog("z")) == 1
-        done = await s.admin.unpublish("root", course)
-        assert (await status_key(s, done), done.locked) == ("unpublished", True)
+        done = await admin_move(s, course, "unpublish", "Out of date")
+        assert await status_key(s, done) == "unpublished"
         assert await s.courses.catalog("z") == []
-        back = await s.admin.republish("root", course)
-        assert (await status_key(s, back), back.locked) == ("approved", False)
+        back = await admin_move(s, course, "republish")
+        assert await status_key(s, back) == "approved"
         assert len(await s.courses.catalog("z")) == 1
-
-    run(scenario)
-
-
-def test_unpublish_and_republish_are_idempotent_and_unknown_ids_give_none(run):
-    async def scenario(s):
-        course = await published(s)
-        await s.admin.unpublish("root", course)
-        again = await s.admin.unpublish("root", course)
-        assert (await status_key(s, again), again.locked) == ("unpublished", True)
-        await s.admin.republish("root", course)
-        again = await s.admin.republish("root", course)
-        assert (await status_key(s, again), again.locked) == ("approved", False)
-        assert await s.admin.unpublish("root", "nope") is None
-        assert await s.admin.republish("root", "nope") is None
 
     run(scenario)
 
@@ -66,7 +61,7 @@ def test_an_unpublished_course_keeps_its_enrolled_learners_access(run):
     async def scenario(s):
         course = await published(s)
         await s.learning.enrol("b", "Bob", course)
-        await s.admin.unpublish("root", course)
+        await admin_move(s, course, "unpublish", "Out of date")
         assert (await s.courses.view("b", course)).course.id == course
         assert await s.courses.view("z", course) is None
 
@@ -154,33 +149,15 @@ def test_overview_counts_courses_published_learners_and_completions(run):
     run(scenario)
 
 
-def test_admin_actions_are_audited_with_the_admin_as_actor(run):
+def test_admin_moves_are_audited_with_the_admin_as_actor(run):
     async def scenario(s):
         course = await published(s, title="Title")
         before = len(await s.audit.recent(50))
-        await s.admin.unpublish("root", course)
-        await s.admin.republish("root", course)
+        await admin_move(s, course, "unpublish", "Out of date")
+        await admin_move(s, course, "republish")
         events = [(e.actor, e.action, e.target) for e in await s.audit.recent(50)]
         assert len(events) == before + 2
-        assert ("root", "course.admin_unpublish", "Title") in events
-        assert ("root", "course.admin_republish", "Title") in events
-
-    run(scenario)
-
-
-def test_unpublish_and_republish_leave_a_course_in_the_wrong_state_alone(run):
-    async def scenario(s):
-        draft = (await s.courses.create("a", "Ann", "Plain", "", s.general)).id
-        same = await s.admin.unpublish("root", draft)
-        assert (await status_key(s, same), same.locked) == ("draft", False)
-        same = await s.admin.republish("root", draft)  # no lessons: must not bypass the author's check
-        assert (await status_key(s, same), same.locked) == ("draft", False)
-        live = await published(s)
-        same = await s.admin.republish("root", live)
-        assert (await status_key(s, same), same.locked) == ("approved", False)
-        await s.admin.unpublish("root", live)
-        await s.admin.unpublish("root", live)
-        events = [(e.action, e.target) for e in await s.audit.recent(50) if e.action.startswith("course.admin")]
-        assert events == [("course.admin_unpublish", "C")]
+        assert ("root", "course.unpublish", "Title") in events
+        assert ("root", "course.republish", "Title") in events
 
     run(scenario)

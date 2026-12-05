@@ -12,7 +12,7 @@ NAMES = ["layout", "sidebar", "topbar", "table", "pagination", "offcanvas", "til
          "form_field", "toast", "empty_state", "auth_card",
          "button", "badge", "card", "page_header", "connection_route",
          "form_section", "form_actions", "search", "page_grid",
-         "cv_document", "file_upload", "match_row", "badge_list", "pick_list", "job_progress", "section", "profile_section", "question_review", "copy_field", "quiz_question", "countdown", "answer_review", "batch_status", "verdict_badge", "compare_matrix", "compare_bar", "progress_card"]
+         "cv_document", "file_upload", "match_row", "badge_list", "pick_list", "job_progress", "section", "profile_section", "question_review", "copy_field", "quiz_question", "countdown", "answer_review", "batch_status", "verdict_badge", "compare_matrix", "compare_bar", "progress_card", "timeline"]
 
 
 def render(source: str, **data) -> str:
@@ -392,3 +392,32 @@ def test_sidebar_scrolls_between_pinned_brand_with_a_thin_scrollbar():
     assert "--ui-scroll-thumb:" in tokens and "--ui-scroll-thumb-hover:" in tokens
     html = (COMPONENT_DIR / "sidebar" / "sidebar.html").read_text()
     assert html.index("ui-sidebar__brand") < html.index("ui-sidebar__scroll")
+
+
+def _event(**over):
+    return {"when": "2026-12-01 10:00", "who": "Ana", "title": "Submitted", "detail": "", "tone": "neutral", **over}
+
+
+def test_timeline_renders_each_event_with_who_when_title_and_detail():
+    events = [_event(detail="Please fix\nthe intro", tone="warning"), _event(who="Bo", title="Approved", tone="success")]
+    html = render(use("timeline") + "{{ timeline(e) }}", e=events)
+    assert "<ol" in html and html.count("<li") == 2
+    assert "Ana" in html and "Bo" in html and "2026-12-01 10:00" in html and "Approved" in html
+    assert "Please fix\nthe intro" in html and "ui-timeline__item--warning" in html and "ui-timeline__item--success" in html
+
+
+def test_timeline_escapes_markup_in_every_field():
+    e = [_event(when="<i>w</i>", who="<b>who</b>", title="<u>t</u>", detail="<script>x</script>", tone="neutral")]
+    html = render(use("timeline") + "{{ timeline(e) }}", e=e)
+    for raw in ("<i>w", "<b>who", "<u>t", "<script>"):
+        assert raw not in html
+    assert "&lt;b&gt;who" in html and "&lt;script&gt;" in html
+
+
+def test_timeline_without_events_renders_nothing():
+    assert render(use("timeline") + "{{ timeline(e) }}", e=[]).strip() == ""
+
+
+def test_timeline_styles_use_tokens_only():
+    css = (COMPONENT_DIR / "timeline" / "timeline.css").read_text()
+    assert not re.search(r"#[0-9a-fA-F]{3,8}\b", css) and "var(--ui-" in css

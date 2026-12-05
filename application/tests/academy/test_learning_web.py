@@ -6,6 +6,7 @@ import pytest
 
 from tests.academy.test_courses_web import COURSES, RESOURCES, lesson, make, sam  # noqa: F401
 from tests.academy.test_resources_web import add_file, only_id, post, switch
+from tests.academy.conftest import approve_in_database, set_status_in_database
 from tests.interview_management.conftest import world  # noqa: F401  (fixture)
 from tests.interview_management.test_portal import SECRET
 from tests.test_staff_auth import ADMIN_PASSWORD, admin, get, sign_in, staff, web  # noqa: F401  (fixtures and helpers)
@@ -18,7 +19,7 @@ def published(web, title="Python", lessons=("One", "Two"), description="Learn it
     cid = make(web, title, description)
     for name in lessons:
         lesson(web, cid, name, f"Note of {name}")
-    post(web, f"{COURSES}/{cid}/publish")
+    approve_in_database(web, cid)
     return cid
 
 
@@ -113,11 +114,11 @@ def test_the_learner_keeps_the_course_and_its_resource_after_the_author_unpublis
     rid = only_id(get(sam, RESOURCES).text)
     cid = make(sam)
     lesson(sam, cid, "Read", "", rid)
-    post(sam, f"{COURSES}/{cid}/publish")
+    approve_in_database(sam, cid)
     switch(sam, "kim")
     post(sam, f"{COURSES}/{cid}/enrol")
     switch(sam, "sam")
-    post(sam, f"{COURSES}/{cid}/unpublish")
+    set_status_in_database(sam, cid, "unpublished")
     switch(sam, "kim")
     page = get(sam, f"{COURSES}/{cid}")
     assert page.status_code == 200 and "unpublished" in page.text.lower()
@@ -180,8 +181,11 @@ def test_a_lesson_from_another_course_gives_404_when_marking(sam):
 def test_a_course_with_learners_cannot_be_deleted_and_the_page_says_why(sam):
     cid = enrolled(sam)
     switch(sam, "sam")
+    reply = post(sam, f"{COURSES}/{cid}/delete")  # approved: in the catalog, so not deletable at all
+    assert reply.status_code == 200 and "This course cannot be edited in its current status." in reply.text
+    set_status_in_database(sam, cid, "unpublished")
     reply = post(sam, f"{COURSES}/{cid}/delete")
-    assert reply.status_code == 200 and "Learners are enrolled in this course." in reply.text
+    assert reply.status_code == 200 and "Learners are enrolled in this course, so it cannot be deleted." in reply.text
     assert get(sam, f"{COURSES}/{cid}/edit").status_code == 200
     switch(sam, "kim")
     post(sam, f"{COURSES}/{cid}/unenrol")
@@ -238,7 +242,7 @@ def test_enrolment_actions_appear_in_the_audit_log_with_labels(sam):
 def test_titles_and_notes_stay_escaped_on_the_learning_pages(sam):
     cid = make(sam, "<b>Bold</b>", "<i>d</i>")
     lesson(sam, cid, "<u>L</u>", "<script>alert(1)</script>")
-    post(sam, f"{COURSES}/{cid}/publish")
+    approve_in_database(sam, cid)
     switch(sam, "kim")
     post(sam, f"{COURSES}/{cid}/enrol")
     for path in (LEARNING, f"{COURSES}/{cid}", "/academy/catalog"):
@@ -273,7 +277,7 @@ def test_a_learner_gets_404_on_every_owner_route_of_someone_elses_course(sam):
     before = _owner_state(sam, cid)
     base = f"{COURSES}/{cid}"
     data = {"title": "Hacked", "description": "x", "note": "x", "resource_id": "", "direction": "up"}
-    for path in (f"{base}/publish", f"{base}/unpublish", f"{base}/delete", base, f"{base}/lessons",
+    for path in (f"{base}/delete", base, f"{base}/lessons",
                  f"{base}/lessons/{lid}", f"{base}/lessons/{lid}/delete", f"{base}/lessons/{lid}/move"):
         assert post(sam, path, data).status_code == 404, path
     assert get(sam, f"{base}/edit").status_code == 404
@@ -289,15 +293,14 @@ def test_unknown_actions_on_the_generic_learning_routes_give_404(sam):
         assert post(sam, path).status_code == (405 if path == f"{base}/edit" else 404), path
 
 
-def test_a_learner_cannot_publish_or_delete_a_course_they_are_enrolled_in_even_if_it_is_unpublished(sam):
+def test_a_learner_cannot_delete_a_course_they_are_enrolled_in_even_if_it_is_unpublished(sam):
     cid, _ = _owned_and_joined(sam)
     switch(sam, "sam")
-    post(sam, f"{COURSES}/{cid}/unpublish")
+    set_status_in_database(sam, cid, "unpublished")
     switch(sam, "kim")
-    assert post(sam, f"{COURSES}/{cid}/publish").status_code == 404
     assert post(sam, f"{COURSES}/{cid}/delete").status_code == 404
     switch(sam, "sam")
     page = get(sam, f"{COURSES}/{cid}/edit").text
-    assert "Publish" in page and "Unpublish" not in page
+    assert "Publish" not in page
     switch(sam, "kim")
     assert get(sam, f"{COURSES}/{cid}").status_code == 200

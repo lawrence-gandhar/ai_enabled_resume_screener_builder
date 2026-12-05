@@ -31,3 +31,13 @@
   {% endfor %}</ul>
   {% else %}<p class="mb-0 text-muted">No ratings yet.</p>{% endif %}
 {% endmacro %}
+{% macro move_form(base, actions, with_feedback=false) %}
+  {% if actions %}
+  <form method="post" action="{{ base }}/move" class="p-3" novalidate>
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+    {% if with_feedback %}<div class="ui-field"><label class="form-label ui-field__label" for="feedback">Feedback for the author</label>
+      <textarea class="form-control" id="feedback" name="feedback" rows="3"></textarea></div>{% endif %}
+    {% for action in actions %}<button type="submit" name="action" value="{{ action.key }}" class="btn btn-sm btn-light">{{ action.label }}</button> {% endfor %}
+  </form>
+  {% endif %}
+{% endmacro %}

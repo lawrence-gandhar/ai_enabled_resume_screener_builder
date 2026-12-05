@@ -4,10 +4,12 @@
 {% from "page_grid/page_grid.html" import page_stack %}
 {% from "card/card.html" import card %}
 {% from "empty_state/empty_state.html" import empty_state %}
-{% from "academy_actions.html" import post_button, comment_list with context %}
+{% from "timeline/timeline.html" import timeline %}
+{% from "academy_actions.html" import comment_list, post_button, move_form with context %}
 {% block content %}
 {{ page_header(title, subtitle) }}
 {% call page_stack() %}
+  {% if error %}<div class="alert alert-danger" role="alert">{{ error }}</div>{% endif %}
   {% if notice %}<div class="alert alert-success" role="status">{{ notice }}</div>{% endif %}
   {% call card("About this course") %}
     <div class="p-3">
@@ -15,8 +17,40 @@
       <p style="white-space: pre-line">{{ course.description }}</p>
       <p class="mb-2">Rating: {{ course.rating }}</p>
       <a class="btn btn-light" href="{{ back }}">Back</a>
-      {% if course.action %}{{ post_button(course.action, course.action_label, course.action_icon) }}{% endif %}
     </div>
+  {% endcall %}
+  {% call card("Review") %}
+    {% if actions %}{{ move_form(base, actions, true) }}
+    {% else %}<p class="p-3 mb-0 text-muted">No move is available in the course's current status.</p>{% endif %}
+  {% endcall %}
+  {% call card("Reviewers") %}
+    <div class="p-3">
+      {% if reviewers %}<ul class="list-unstyled">{% for item in reviewers %}
+        <li class="mb-1">{{ item.name }} {{ post_button(item.remove, "Remove", "la-user-minus") }}</li>
+      {% endfor %}</ul>{% else %}<p class="text-muted">No reviewers are assigned.</p>{% endif %}
+      {% if candidates %}
+      <form method="post" action="{{ base }}/reviewers" class="d-flex flex-wrap gap-2" novalidate>
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+        <select class="form-select w-auto" name="reviewer_id" aria-label="Reviewer">
+          {% for person in candidates %}<option value="{{ person.id }}">{{ person.name }}</option>{% endfor %}
+        </select>
+        <button type="submit" class="btn btn-sm btn-light"><i class="las la-user-plus"></i>Assign</button>
+      </form>
+      {% endif %}
+    </div>
+  {% endcall %}
+  {% call card("Availability") %}
+    <form method="post" action="{{ base }}/dates" class="p-3 d-flex flex-wrap gap-3 align-items-end" novalidate>
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+      <div><label class="form-label" for="starts_on">Starts on</label>
+        <input class="form-control" type="date" id="starts_on" name="starts_on" value="{{ starts_on }}"></div>
+      <div><label class="form-label" for="ends_on">Ends on</label>
+        <input class="form-control" type="date" id="ends_on" name="ends_on" value="{{ ends_on }}"></div>
+      <button type="submit" class="btn btn-sm btn-light">Save</button>
+    </form>
+  {% endcall %}
+  {% call card("History") %}
+    <div class="p-3">{% if history %}{{ timeline(history) }}{% else %}<p class="mb-0 text-muted">Nothing has happened yet.</p>{% endif %}</div>
   {% endcall %}
   {% call card("Learners") %}
     {% if course.learners %}

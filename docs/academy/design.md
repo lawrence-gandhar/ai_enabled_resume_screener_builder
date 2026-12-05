@@ -8,7 +8,7 @@ Status: the six original phases are built (menu, resources, courses, the catalog
 [Staff Learning](../staff_learning/design.md) lets staff take tests and watch their growth. The Academy adds a learning management system on top: staff write courses and share resources, other staff enrol, learn at their own pace, and rate what helped. It replaces the earlier idea of an "Academic" module with admin-made courses: here staff are the authors.
 
 ## Decided by you
-- The staff menu item "Study materials" becomes **Academy**, a dropdown: **My Learning**, **Course Catalog**, **Create Course**, **Resources**.
+- The staff menu item "Study materials" becomes **Academy**, a dropdown: **My Learning**, **Course Catalog**, **Create Course**, **Resources** (and, from phase 8, **Reviews**).
 - **My Learning** lists the courses the staff member enrolled in. **Course Catalog** lists approved courses created by other staff. **Create Course** is where staff write courses; it also lists the staff member's own courses with the status of each. **Resources** lists the files the staff member uploaded for others to read; they can be attached to the courses the staff member created.
 - Staff can start, pause, resume and unenrol from a course, and watch their progress in it.
 - Enrolled staff can rate the course and its resources.
@@ -28,7 +28,7 @@ Items marked (my call) were chosen by the builder and need your approval with th
 
 ### Module and menu
 - A new module `academy` holds the courses, lessons, resources, enrolments and ratings. It does not import other modules. `staff_learning` keeps tests and domains. (my call)
-- The sidebar gains a collapsible group, so Academy shows as a dropdown with four items; the group stays open when any item in it is the current page. (my call)
+- The sidebar gains a collapsible group, so Academy shows as a dropdown with four items (five from phase 8); the group stays open when any item in it is the current page. (my call)
 - The existing admin-chosen study materials (documents from Interview Management) stay available and appear in **Resources** as "From the Admin". The old Study materials page is replaced by Academy. (my call)
 
 ### Resources
@@ -92,6 +92,25 @@ Items marked (my call) need your approval with this revision.
 - **Course Management:** audit list with filters; approve, unpublish, hold, give feedback, delete, assign reviewers, set dates. It replaces the flat Admin Courses page; the learner and rating detail stays.
 - The Admin menu can show a module's items as a dropdown, the way the staff menu already does. (my call)
 
+### Phase 8: the review workflow in detail
+Decided with you: until phase 9 builds the Academy Management dropdown, the review pages live on the Admin's existing course page and on a new staff menu item. Everything else here is my call and needs your approval.
+
+- **Moves are data.** `academy_status_transition` holds one row per action, starting status and role: action key, label, from status, to status, role (`author`, `reviewer` or `admin`) and whether feedback is required. Code never names a status; a move is allowed only when a row matches the course's current status and the person's role. (my call)
+- **Seeded moves:**
+  - Author: **Submit** (Draft, Changes requested or Unpublished → Submitted; the course needs at least one lesson); **Withdraw** (Submitted → Draft).
+  - Reviewer and Admin: **Start review** (Submitted → In review); **Approve** (Submitted or In review → Approved); **Request changes** (Submitted or In review → Changes requested, feedback required); **Put on hold** (Submitted or In review → On hold, feedback required); **Resume review** (On hold → In review).
+  - Admin only: **Put on hold** (Approved → On hold, feedback required); **Unpublish** (Approved → Unpublished, feedback required); **Republish** (Unpublished → Approved).
+- **Roles.** The Admin holds every Admin and reviewer move on any course. A reviewer is a staff member the Admin assigned to that course; they may use reviewer moves on it only, and the author can never be assigned. The author uses author moves on their own course only. (my call)
+- **Every move is logged** in `academy_review_event` (course, who, action, from, to, feedback, time) in the same transaction as the status change. A move is applied only if the course is still in the status it was started from, so two people acting at once cannot both succeed; the second is refused. (my call)
+- **Edit lock.** Editing the course or its lessons needs `author_can_edit` on the course's status. Authors can delete a course only while its status has `author_can_edit` on and `in_catalog` off and nobody is enrolled; the Admin's delete comes with phase 9. (my call)
+- **The `locked` flag is retired** in this phase: Unpublished is now a status the author can only leave by submitting again. The authors' direct Publish and Unpublish buttons are gone. (my call; the design had put this in phase 9)
+- **Reviewers and visibility.** An assigned reviewer can read the course, and download the resources its lessons use, while they are assigned. (my call)
+- **Dates.** The Admin sets an optional start and end date on the course page. The end must not be before the start. A course is available when its status has `in_catalog` and today (UTC) is inside the window; an empty date is open-ended. Course Catalog and new enrolments use this; staff already enrolled keep access. (my call)
+- **What staff see.** Create Course shows each course's status and the latest feedback; the edit page shows the full timeline and the Submit or Withdraw button. The new staff menu item **Reviews** lists the courses assigned to the signed-in person, with their status; it is shown to all staff and says "No course is waiting for your review." when empty. (my call)
+- **What the Admin sees.** The course page gains Review (action buttons and one feedback box), Reviewers (assign and remove), Availability (start and end date) and History (the timeline). The list page no longer has inline Unpublish and Republish buttons; the actions live on the course page. (my call)
+- **Audit.** Every move, reviewer change and date change is written to the audit log. (my call)
+- **As built.** Audit labels: "Submitted course for review", "Withdrew course", "Started course review", "Approved course", "Requested course changes", "Put course on hold", "Resumed course review", "Unpublished course", "Republished course", "Changed course dates", "Changed course reviewers". A date that is not year-month-day shows "Enter dates as year-month-day."; an end before the start shows "The end date cannot be before the start date.". A refused move (the course changed status first, or the role may not make it) re-renders the page with a message and HTTP 200, and changes nothing.
+
 ### Sidebar
 - The sidebar scrolls when its menu is longer than the screen, with a very thin custom scrollbar, built once in the shared sidebar component so the Admin and staff menus both get it.
 
@@ -115,8 +134,8 @@ Items marked (my call) need your approval with this revision.
 5. **Ratings:** course and resource ratings with comments.
 6. **Admin:** course list and unpublish, learner progress on the person page, dashboard numbers.
 7. **Categories and statuses:** category and status tables, migration, category picker, status shown to staff, renames, scrolling sidebar.
-8. **Review workflow:** submit, withdraw, review actions, feedback, event log, edit lock, date window in the Course Catalog.
-9. **Academy Management:** the Admin dropdown (Analytics, Category Management, Course Management); retires the flat Admin Courses page and the `locked` flag.
+8. **Review workflow:** transitions, submit, withdraw, review actions, feedback, event log, reviewers, edit lock, availability dates, the Reviews menu item and the review cards on the Admin course page (detail in the Revision section).
+9. **Academy Management:** the Admin dropdown (Analytics, Category Management, Course Management); replaces the flat Admin Courses page.
 Later: quizzes (reusing the test engine), certificates, video, other file types.
 
 Each phase gets its own plan and works on its own.

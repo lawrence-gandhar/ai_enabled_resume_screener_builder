@@ -5,6 +5,7 @@
 {% from "card/card.html" import card %}
 {% from "form_field/form_field.html" import form_field %}
 {% from "form_actions/form_actions.html" import form_actions %}
+{% from "timeline/timeline.html" import timeline %}
 {% macro lesson_fields(note, title, resource_id, tag) %}
   <div class="ui-field"><label class="form-label ui-field__label" for="title-{{ tag }}">Title</label>
     <input class="form-control" id="title-{{ tag }}" name="title" type="text" value="{{ title }}" required></div>
@@ -16,15 +17,20 @@
       {% for choice in resources %}<option value="{{ choice.id }}"{% if choice.id == resource_id %} selected{% endif %}>{{ choice.title }}</option>{% endfor %}
     </select></div>
 {% endmacro %}
-{% from "academy_actions.html" import post_button with context %}
+{% from "academy_actions.html" import post_button, move_form with context %}
 {% block content %}
 {{ page_header(course.title, subtitle) }}
 {% call page_stack() %}
   {% if error %}<div class="alert alert-danger" role="alert">{{ error }}</div>{% endif %}
+  {% if notice %}<div class="alert alert-success" role="status">{{ notice }}</div>{% endif %}
+  {% call card("Status") %}
+    <p class="p-3 mb-0">Status: {{ badge({"label": course.status, "tone": course.status_tone}) }}</p>
+    {{ move_form(base, actions) }}
+  {% endcall %}
+  {% if course.editable %}
   {% call card("Course") %}
   <form method="post" action="{{ base }}" novalidate class="p-3">
     <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
-    <p>Status: {{ badge({"label": course.status, "tone": course.status_tone}) }}</p>
     {% for field in fields %}{{ form_field(field) }}{% endfor %}
     {% call form_actions() %}
       <button type="submit" class="btn btn-primary ui-button"><i class="las la-save"></i>Save</button>
@@ -33,8 +39,6 @@
     {% endcall %}
   </form>
   <div class="p-3 pt-0">
-    {% if course.in_catalog %}{{ post_button(base ~ "/unpublish", "Unpublish", "la-eye-slash") }}
-    {% else %}{{ post_button(base ~ "/publish", "Publish", "la-eye") }}{% endif %}
     <form method="post" action="{{ base }}/delete" class="d-inline" onsubmit="return confirm('Delete this course and its lessons?')">
       <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
       <button type="submit" class="btn btn-sm btn-light"><i class="las la-trash"></i>Delete course</button>
@@ -62,6 +66,12 @@
     {% if failed %}{{ lesson_fields("", "", "", "new") }}{% else %}{{ lesson_fields(new.note, new.title, new.resource_id, "new") }}{% endif %}
     {% call form_actions() %}<button type="submit" class="btn btn-primary ui-button"><i class="las la-plus"></i>Add lesson</button>{% endcall %}
   </form>
+  {% endcall %}
+  {% else %}
+  <p class="text-muted">This course cannot be edited while it is {{ course.status }}.</p>
+  {% endif %}
+  {% call card("History") %}
+    <div class="p-3">{% if history %}{{ timeline(history) }}{% else %}<p class="mb-0 text-muted">Nothing has happened yet.</p>{% endif %}</div>
   {% endcall %}
 {% endcall %}
 {% endblock %}

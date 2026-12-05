@@ -12,7 +12,7 @@ from app.modules.academy.models import Course, CourseStatus, Resource
 PATH = "/academy/courses"
 CREATED = "/academy/created"
 CREATED_NOTICES = {"created": "Course created.", "deleted": "Course deleted."}
-EDIT_NOTICES = {"saved": "Saved.", "published": "Published.", "unpublished": "Unpublished."}
+EDIT_NOTICES = {"saved": "Saved."}
 FORMER = "Former staff member"
 
 
@@ -31,16 +31,20 @@ class Row:
     enrolled: bool = False
     enrol: str = ""
     rating: str = ""
+    feedback: str = ""  # the reviewer's latest feedback, or empty
 
 
 def row(course: Course, status: CourseStatus, lessons: int, author: str = "", learners: int = 0,
-        enrolled: bool = False, rating: str = "", category: str = "") -> Row:
+        enrolled: bool = False, rating: str = "", category: str = "", feedback: str = "") -> Row:
     return Row(course.title, course.description, author, status.label, status.tone, lessons, f"{PATH}/{course.id}",
-               f"{PATH}/{course.id}/edit", category, learners, enrolled, f"{PATH}/{course.id}/enrol", rating)
+               f"{PATH}/{course.id}/edit", category, learners, enrolled, f"{PATH}/{course.id}/enrol", rating, feedback)
 
 
-def mine(courses: list[tuple[Course, int]], statuses: dict[str, CourseStatus], labels: dict[str, str]) -> list[Row]:
-    return [row(course, statuses[course.status_id], count, category=labels.get(course.category_id, ""))
+def mine(courses: list[tuple[Course, int]], statuses: dict[str, CourseStatus], labels: dict[str, str],
+         feedback: dict[str, str] | None = None) -> list[Row]:
+    feedback = feedback or {}
+    return [row(course, statuses[course.status_id], count, category=labels.get(course.category_id, ""),
+                feedback=feedback.get(course.id, ""))
             for course, count in courses]
 
 
@@ -108,9 +112,10 @@ class Page:
     status_tone: str
     in_catalog: bool
     created: str
+    editable: bool = True  # the status lets the author change the course
 
 
 def page(view: CourseView, author: str) -> Page:
     course = view.course
     return Page(course.id, course.title, course.description, author, view.status.label, view.status.tone,
-                view.status.in_catalog, when(course.created_at))
+                view.status.in_catalog, when(course.created_at), view.status.author_can_edit)
