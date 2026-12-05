@@ -41,6 +41,7 @@ def test_the_page_shows_tiles_bars_and_the_most_popular_course(sam):
     assert "<progress" in page and "style=\"--ui-bar" not in page and "General" in page
     top = page.split("Most popular courses", 1)[1]
     assert f'href="/academy/admin/courses/{cid}"' in top and "Python" in top
+    assert 'id="top-courses-table"' in top and 'title="Open"' in top and "ui-table__action" in top
 
 
 def test_an_empty_installation_renders_its_empty_texts(admin, web):  # noqa: F811

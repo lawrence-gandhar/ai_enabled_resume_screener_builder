@@ -411,7 +411,9 @@ Admin, with the username and password the Admin gave them on the **Participants*
 11. **Academy Management** (Academy phase 9, Admin only; staff get 403): the Admin sidebar has one dropdown, **Academy
    Management**, with three pages, and it stays open on any of them.
    - **Category Management** (`/academy/admin/categories`) shows the category tree with each category's course count and
-     state. The Admin can add a parent, add a child, rename, move up or down among siblings, and activate or deactivate.
+     state in the shared table (a sub-category is shown with a "— " before its name). The Admin adds a category in the form
+     above the table; each row has icon-only actions: **Open** (the category's details page, where it is renamed),
+     **Move up**, **Move down** and **Activate**/**Deactivate**.
      Rules: a name cannot be blank ("Enter a category name.") and must be unique among siblings, ignoring case ("A category
      with this name already exists here."); there are only two levels ("Choose a top-level category as the parent."); a
      parent that already has courses cannot get a first child ("This category already has courses, so it cannot be split
@@ -419,9 +421,10 @@ Admin, with the username and password the Admin gave them on the **Participants*
      never deleted and cannot be re-parented. Each change is audited ("Added course category", "Renamed course category",
      "Moved course category", "Activated course category", "Deactivated course category").
    - **Course Management** (`/academy/admin/courses`) is the course list with filters, which combine: **Search** (title,
-     `q`), **Status** (`status`), **Category** (`category`), **Author** (`author`) and **Waiting for review** (`waiting=1`).
+     `q`), **Status** (`status`), **Category** (`category`), **Author** (`author`) and **Waiting for review** (`waiting=1`), built from the shared form fields (selects) and shown in the shared table with an icon-only **Open**
+     action per row.
      "Waiting for review" uses the `awaiting_review` flag of the status table (seeded on for Submitted and In review), not
-     the status names. On a course's page the Admin can **Delete course**; it is refused while anyone is enrolled ("Learners
+     the status names. On a course's page the Admin can **Delete course** (a button in the page header, which asks first); it is refused while anyone is enrolled ("Learners
      are enrolled in this course, so it cannot be deleted. Unpublish it instead."). A deleted course takes its lessons,
      progress, enrolments, ratings, review history and reviewers with it, and is audited as "Deleted course".
    - **Analytics** (`/academy/admin/analytics`) is read-only: tiles for Courses, In the catalog, Waiting for review,

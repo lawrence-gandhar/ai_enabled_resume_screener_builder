@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from datetime import date
 
 from service_kit.web import when
-from ui_kit import Tile
+from ui_kit import Action, Actions, Badge, Column, Field, Table, Tile
 
 from app.modules.academy.admin.service import AdminCourse, AdminDetail, CourseFilters, Overview
 from app.modules.academy.presenters.reviews import NOTICES as REVIEW_NOTICES
@@ -16,34 +16,36 @@ NOTICES = {**REVIEW_NOTICES, "deleted": "Course deleted.", "assigned": "Reviewer
            "dates": "Availability saved."}
 
 
-@dataclass(frozen=True)
-class Row:
-    title: str
-    author: str
-    status: str
-    status_tone: str
-    lessons: int
-    learners: int
-    rating: str
-    category: str
-    window: str
-    view: str
-
-
 def filters(query: dict) -> CourseFilters:
     """The list's filters from its query string; anything unknown simply matches nothing."""
     return CourseFilters(query.get("q", "").strip(), query.get("status", ""), query.get("category", ""),
                          query.get("author", ""), query.get("waiting", "") == "1")
 
 
-def options(pairs) -> list[dict]:
-    """The (id, label) pairs of a filter's select."""
-    return [{"id": value, "label": label} for value, label in pairs]
+def options(pairs, first: str = "All") -> list[tuple[str, str]]:
+    """The (value, label) options of a filter's select, led by the one that matches everything."""
+    return [("", first), *pairs]
 
 
-def rows(courses: list[AdminCourse]) -> list[Row]:
-    return [Row(item.course.title, item.author, item.status.label, item.status.tone, item.lessons, item.learners, item.rating.text,
-                item.category, item.window, f"{PATH}/{item.course.id}") for item in courses]
+def filter_fields(shown: CourseFilters, statuses, categories, authors) -> list[Field]:
+    """The list's filter as form fields; every name is the query parameter it sets."""
+    return [Field("q", "Title", "search", shown.text),
+            Field("status", "Status", "select", shown.status_id, options=options(statuses)),
+            Field("category", "Category", "select", shown.category_id, options=options(categories)),
+            Field("author", "Author", "select", shown.author_id, options=options(authors)),
+            Field("waiting", "Waiting for review", "select", "1" if shown.waiting else "",
+                  options=options([("1", "Waiting for review")]))]
+
+
+def courses_table(courses: list[AdminCourse], filtered: bool = False) -> Table:
+    columns = [Column("title", "Title"), Column("author", "Author"), Column("category", "Category"),
+               Column("status", "Status"), Column("window", "Availability"), Column("lessons", "Lessons"),
+               Column("learners", "Learners"), Column("rating", "Rating"), Column("actions", "")]
+    rows = [{"title": item.course.title, "author": item.author, "category": item.category,
+             "status": Badge(item.status.label, item.status.tone), "window": item.window, "lessons": item.lessons,
+             "learners": item.learners, "rating": item.rating.text,
+             "actions": Actions([Action("Open", "la-eye", href=f"{PATH}/{item.course.id}")])} for item in courses]
+    return Table("courses-table", columns, rows, "No courses match." if filtered else "No courses have been created yet.")
 
 
 @dataclass(frozen=True)

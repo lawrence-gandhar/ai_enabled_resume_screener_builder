@@ -22,7 +22,7 @@ class AnalyticsController(Controller):
         return app_page(request, "academy_admin_analytics.html", PATH, title="Analytics",
                         subtitle="Courses, learners and reviews at a glance.", tiles=present.tiles(report),
                         by_status=present.bars(report.by_status), by_category=present.bars(report.by_category),
-                        weekly=present.bars(report.weekly), top=present.top_rows(report.top))
+                        weekly=present.bars(report.weekly), top_table=present.top_table(report.top))
 
 
 PAGES = [AnalyticsController]
