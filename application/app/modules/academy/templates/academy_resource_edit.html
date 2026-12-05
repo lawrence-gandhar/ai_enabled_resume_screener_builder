@@ -4,25 +4,21 @@
 {% from "card/card.html" import card %}
 {% from "form_field/form_field.html" import form_field %}
 {% from "form_actions/form_actions.html" import form_actions %}
-{% from "academy_actions.html" import comment_list with context %}
+{% from "table/table.html" import table %}
 {% block content %}
-{{ page_header("Edit resource", subtitle) }}
+{% call page_header("Edit resource", subtitle) %}
+  <a class="btn btn-light ui-button" href="{{ back }}"><i class="las la-arrow-left"></i>Resources</a>
+  <button type="button" class="btn btn-light ui-button" hx-post="/academy/resources/{{ resource_id }}/delete" hx-swap="none" hx-confirm="Delete this resource?"><i class="las la-trash"></i>Delete</button>
+{% endcall %}
 {% call page_stack() %}
-  {% call card() %}
+  {% call card("Details") %}
   <form method="post" action="/academy/resources/{{ resource_id }}" novalidate class="p-3">
     <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
     {% if error %}<div class="alert alert-danger" role="alert">{{ error }}</div>{% endif %}
     {% for field in fields %}{{ form_field(field) }}{% endfor %}
-    <div class="form-check mb-3">
-      <input class="form-check-input" type="checkbox" id="shared" name="shared" value="1"{% if shared %} checked{% endif %}>
-      <label class="form-check-label" for="shared">Share with other staff</label>
-    </div>
-    {% call form_actions() %}
-      <button type="submit" class="btn btn-primary ui-button"><i class="las la-save"></i>Save</button>
-      <a class="btn btn-light" href="{{ back }}">Cancel</a>
-    {% endcall %}
+    {% call form_actions() %}<button type="submit" class="btn btn-primary ui-button">Save changes</button>{% endcall %}
   </form>
   {% endcall %}
-  {% call card("Ratings") %}{{ comment_list(comments) }}{% endcall %}
+  {% call card("Ratings") %}{{ table(comments) }}{% endcall %}
 {% endcall %}
 {% endblock %}

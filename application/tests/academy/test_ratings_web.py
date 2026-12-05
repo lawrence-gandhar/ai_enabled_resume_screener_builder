@@ -7,7 +7,7 @@ import pytest
 from tests.academy.test_courses_web import COURSES, RESOURCES, lesson, make, sam  # noqa: F401
 from tests.academy.test_learning_web import enrolled, published
 from tests.academy.test_resources_web import add_link, only_id, post, switch
-from tests.academy.conftest import approve_in_database, set_status_in_database
+from tests.academy.conftest import approve_in_database
 from tests.interview_management.conftest import world  # noqa: F401  (fixture)
 from tests.test_staff_auth import ADMIN_PASSWORD, admin, get, sign_in, staff, web  # noqa: F401  (fixtures and helpers)
 
@@ -139,7 +139,7 @@ def test_comments_are_escaped_and_keep_line_breaks(sam):
         page = get(sam, path).text
         assert "<script>alert(1)" not in page and "<b>x</b>" not in page
     page = get(sam, f"{COURSES}/{cid}").text
-    assert "&lt;script&gt;alert(1)&lt;/script&gt;\nsecond line" in page and "white-space: pre-line" in page
+    assert "&lt;script&gt;alert(1)&lt;/script&gt;\nsecond line" in page and "white-space" not in page
 
 
 def test_the_rate_routes_are_not_shadowed_by_the_generic_learning_routes(sam):
@@ -169,3 +169,34 @@ def test_rating_appears_in_the_audit_log_with_its_label(sam):
     sign_in(sam, "admin", ADMIN_PASSWORD)
     page = get(sam, "/audit").text
     assert "Saved rating" in page and "Kim" in page and "Python" in page
+
+
+def test_the_rating_forms_use_shared_fields_with_distinct_ids(sam):
+    from tests.academy.test_learning_web import clean
+    cid, rid = with_resource(sam)
+    page = get(sam, f"{COURSES}/{cid}").text
+    clean(page)
+    assert page.count('name="stars"') == 2 and page.count('name="comment"') == 2
+    assert page.count("Save rating") == 2 and "ui-form-actions" in page
+    assert re.search(r'<label[^>]*for="course-stars"', page) and 'id="course-comment"' in page
+    assert re.search(rf'<form[^>]*action="{COURSES}/{cid}/rate"', page)
+    assert re.search(rf'<form[^>]*action="{COURSES}/{cid}/resources/{rid}/rate"', page)
+    assert 'btn btn-primary ui-button' in page and "btn-sm btn-light\"><i class=\"las la-star" not in page
+
+
+def test_the_authors_ratings_are_shared_tables_and_escaped(sam):
+    from tests.academy.test_learning_web import clean
+    cid, rid = with_resource(sam)
+    rate(sam, cid, 4, "<script>alert(1)</script>")
+    rate(sam, cid, 3, "<b>r</b>", f"{COURSES}/{cid}/resources/{rid}/rate")
+    switch(sam, "sam")
+    page = get(sam, f"{COURSES}/{cid}").text
+    clean(page)
+    assert "Ratings" in page and "Kim" in page and "&lt;script&gt;alert(1)" in page and "&lt;b&gt;r&lt;/b&gt;" in page
+    assert "<script>alert(1)" not in page and "<b>r</b>" not in page and "<table" in page
+
+
+def test_the_author_with_no_ratings_sees_an_empty_state(sam):
+    cid = published(sam)
+    page = get(sam, f"{COURSES}/{cid}").text
+    assert "No ratings yet." in page

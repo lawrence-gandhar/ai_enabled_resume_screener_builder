@@ -6,7 +6,9 @@ from datetime import date
 from service_kit.web import when
 from ui_kit import Action, Actions, Badge, Column, Field, Table, Tile
 
-from app.modules.academy.admin.service import AdminCourse, AdminDetail, CourseFilters, Overview
+from app.modules.academy.admin.service import AdminCourse, AdminDetail, CourseFilters, LearnerRow, Overview
+from app.modules.academy.models import Lesson
+from app.modules.academy.presenters import ratings as rate
 from app.modules.academy.presenters.reviews import NOTICES as REVIEW_NOTICES
 from app.modules.academy.reviews.service import Reviewer
 
@@ -57,34 +59,55 @@ class Detail:
     status_tone: str
     description: str
     rating: str
-    lessons: list[str]
-    learners: list
-    comments: list
+    lessons: Table
+    learners: Table
+    comments: Table
+
+
+def learners_table(rows: list[LearnerRow]) -> Table:
+    columns = [Column("name", "Name"), Column("state", "State"), Column("progress", "Progress")]
+    return Table("learners-table", columns, [{"name": row.name, "state": Badge(row.state),
+                                              "progress": f"{row.done} of {row.total}"} for row in rows],
+                 "Nobody has enrolled yet.")
+
+
+def lessons_table(lessons: list[Lesson]) -> Table:
+    columns = [Column("number", "#"), Column("title", "Lesson")]
+    return Table("admin-lessons-table", columns, [{"number": number, "title": lesson.title}
+                                                  for number, lesson in enumerate(lessons, 1)],
+                 "This course has no lessons yet.")
 
 
 def detail(found: AdminDetail) -> Detail:
     course = found.course
-    comments = [{"name": c.name, "stars": c.stars, "comment": c.comment, "when": when(c.when)}
-                for c in found.comments]
+    comments = rate.comments_table("ratings-table", [rate.Line(c.name, c.stars, c.comment, when(c.when))
+                                                     for c in found.comments])
     return Detail(course.id, course.title, found.author, found.status.label, found.status.tone, course.description,
-                  found.rating.text, [lesson.title for lesson in found.lessons], found.learners, comments)
+                  found.rating.text, lessons_table(found.lessons), learners_table(found.learners), comments)
 
 
-@dataclass(frozen=True)
-class Candidate:
-    id: str
-    name: str
+REVIEWERS = "reviewers-table"
 
 
-def candidates(staff: list[tuple[str, str]], owner_id: str, assigned: list[Reviewer]) -> list[Candidate]:
-    """The staff who may still be assigned: not the author and not already a reviewer."""
+def reviewers_table(reviewers: list[Reviewer], course_id: str) -> Table:
+    """The assigned reviewers, each with an icon that removes them."""
+    columns = [Column("name", "Reviewer"), Column("actions", "")]
+    return Table(REVIEWERS, columns, [
+        {"name": reviewer.name,
+         "actions": Actions([Action("Remove", "la-user-minus", post=f"{PATH}/{course_id}/reviewers/{reviewer.id}/remove",
+                                    target=f"#{REVIEWERS}", confirm="Remove this reviewer?")])}
+        for reviewer in reviewers], "No reviewers are assigned.")
+
+
+def reviewer_field(staff: list[tuple[str, str]], owner_id: str, assigned: list[Reviewer]) -> Field | None:
+    """The select of the staff who may still be assigned: not the author and not already a reviewer."""
     taken = {owner_id, *(reviewer.id for reviewer in assigned)}
-    return [Candidate(person, name) for person, name in staff if person not in taken]
+    people = [(person, name) for person, name in staff if person not in taken]
+    return Field("reviewer_id", "Reviewer", "select", options=people) if people else None
 
 
-def reviewer_rows(reviewers: list[Reviewer], course_id: str) -> list[dict]:
-    return [{"name": reviewer.name, "remove": f"{PATH}/{course_id}/reviewers/{reviewer.id}/remove"}
-            for reviewer in reviewers]
+def date_fields(starts_on: date | None, ends_on: date | None) -> list[Field]:
+    return [Field("starts_on", "Starts on", "date", day(starts_on)), Field("ends_on", "Ends on", "date", day(ends_on))]
 
 
 def day(value: date | None) -> str:

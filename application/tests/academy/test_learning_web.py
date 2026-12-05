@@ -8,7 +8,6 @@ from tests.academy.test_courses_web import COURSES, RESOURCES, lesson, make, sam
 from tests.academy.test_resources_web import add_file, only_id, post, switch
 from tests.academy.conftest import approve_in_database, set_status_in_database
 from tests.interview_management.conftest import world  # noqa: F401  (fixture)
-from tests.interview_management.test_portal import SECRET
 from tests.test_staff_auth import ADMIN_PASSWORD, admin, get, sign_in, staff, web  # noqa: F401  (fixtures and helpers)
 
 LEARNING = "/academy"
@@ -190,7 +189,8 @@ def test_a_course_with_learners_cannot_be_deleted_and_the_page_says_why(sam):
     switch(sam, "kim")
     post(sam, f"{COURSES}/{cid}/unenrol")
     switch(sam, "sam")
-    assert post(sam, f"{COURSES}/{cid}/delete").status_code == 303
+    reply = post(sam, f"{COURSES}/{cid}/delete")
+    assert reply.status_code == 204 and reply.headers["hx-redirect"] == "/academy/created?notice=deleted"
     assert get(sam, f"{COURSES}/{cid}").status_code == 404
 
 
@@ -201,7 +201,7 @@ def test_the_catalog_shows_learners_and_the_enrolled_marker(sam):
     post(sam, f"{COURSES}/{cid}/enrol")
     page = get(sam, "/academy/catalog").text
     assert "Enrolled" in page and f"{COURSES}/{cid}/enrol" not in page and f"{COURSES}/{cid}" in page
-    assert re.search(r"<td>2</td>\s*<td>1</td>", page)  # lessons, then learners
+    assert re.search(r"<td>\s*2\s*</td>\s*<td>\s*1\s*</td>", page)  # lessons, then learners
     switch(sam, "sam")
     assert "Python" not in get(sam, "/academy/catalog").text
 
@@ -304,3 +304,138 @@ def test_a_learner_cannot_delete_a_course_they_are_enrolled_in_even_if_it_is_unp
     assert "Publish" not in page
     switch(sam, "kim")
     assert get(sam, f"{COURSES}/{cid}").status_code == 200
+
+
+def htmx(web, path, data=None):
+    return web.post(path, data=data or {}, headers={"x-csrftoken": web.cookies.get("app_csrftoken"),
+                                                     "HX-Request": "true"}, follow_redirects=False)
+
+
+def clean(page, ids=True):
+    """The shared-component rules every converted page keeps."""
+    assert "style=" not in page and not re.search(r"\son[a-z]+=", page) and "text-bg-" not in page
+    assert page.count("<table") <= page.count('class="ui-table"')  # empty tables render no <table>
+    assert 'class="badge' not in page and "data-confirm" not in page
+    found = re.findall(r'\sid="([^"]+)"', page)
+    assert len(found) == len(set(found)), sorted(i for i in found if found.count(i) > 1)
+    for target in re.findall(r'<label[^>]*\sfor="([^"]+)"', page):
+        assert target in found, target
+
+
+def icon(page, title):
+    return re.search(rf'<(?:a|button)[^>]*ui-table__action[^>]*title="{title}" aria-label="{title}"[^>]*>', page)
+
+
+def test_catalog_and_my_learning_are_shared_tables_with_icon_actions(sam):
+    cid = published(sam)
+    switch(sam, "kim")
+    page = get(sam, "/academy/catalog").text
+    clean(page)
+    assert "<td>Python" not in page and icon(page, "Open") and icon(page, "Enrol")
+    assert re.search(rf'title="Enrol"[^>]*hx-post="{COURSES}/{cid}/enrol"', page, re.S)
+    assert "btn btn-sm btn-light\"><i" not in page and "Enrol</button>" not in page
+    reply = htmx(sam, f"{COURSES}/{cid}/enrol")
+    assert reply.status_code == 204 and reply.headers["hx-redirect"] == f"{COURSES}/{cid}?notice=enrolled"
+    page = get(sam, "/academy/catalog").text
+    clean(page)
+    assert "Enrolled" in page and icon(page, "Open") and not icon(page, "Enrol")
+    page = get(sam, LEARNING).text
+    clean(page)
+    assert icon(page, "Open") and icon(page, "Leave") and "Enrolled" in page and "0 of 2 lessons" in page
+    assert re.search(rf'title="Leave"[^>]*hx-post="{COURSES}/{cid}/unenrol"[^>]*hx-confirm', page, re.S)
+    assert "<progress" not in page and "Leave</button>" not in page
+
+
+def test_empty_catalog_and_my_learning_show_their_empty_states(sam):
+    for path, text in (("/academy/catalog", "No courses are published yet."),
+                       (LEARNING, "You have not enrolled in any course yet.")):
+        page = get(sam, path).text
+        clean(page)
+        assert text in page and "<table" not in page
+
+
+def test_leaving_from_my_learning_redirects_and_refuses_a_stranger(sam):
+    cid = enrolled(sam)
+    reply = htmx(sam, f"{COURSES}/{cid}/unenrol")
+    assert reply.status_code == 204 and reply.headers["hx-redirect"] == f"{COURSES}/{cid}?notice=left"
+    assert "Python" not in get(sam, LEARNING).text.split("Courses you have enrolled in.")[1]
+    assert htmx(sam, f"{COURSES}/{cid}/unenrol").status_code == 404
+
+
+def test_enrolling_in_your_own_course_by_htmx_is_refused_with_a_message(sam):
+    cid = published(sam)
+    reply = htmx(sam, f"{COURSES}/{cid}/enrol")
+    assert reply.status_code == 200 and reply.headers["hx-reswap"] == "none"
+    assert "You cannot enrol in your own course." in reply.text and "<html" not in reply.text
+
+
+def test_a_paused_learner_marking_by_htmx_is_refused_with_a_message(sam):
+    cid = enrolled(sam)
+    post(sam, f"{COURSES}/{cid}/start")
+    ids = _ids(sam, cid)
+    post(sam, f"{COURSES}/{cid}/pause")
+    reply = htmx(sam, f"{COURSES}/{cid}/lessons/{ids[0]}/done")
+    assert reply.status_code == 200 and reply.headers["hx-reswap"] == "none"
+    assert "Resume the course before marking lessons done." in reply.text
+    assert htmx(sam, f"{COURSES}/{cid}/start").headers["hx-reswap"] == "none"
+
+
+def test_the_course_page_marks_lessons_with_icon_actions_and_redirects(sam):
+    cid = enrolled(sam)
+    page = get(sam, f"{COURSES}/{cid}").text
+    clean(page)
+    ids = _ids(sam, cid)
+    assert page.count('title="Mark done"') == 2 and "Undo" not in page and 'class="ui-progress"' in page
+    assert re.search(rf'title="Mark done"[^>]*hx-post="{COURSES}/{cid}/lessons/{ids[0]}/done"', page, re.S)
+    reply = htmx(sam, f"{COURSES}/{cid}/lessons/{ids[0]}/done")
+    assert reply.status_code == 204 and reply.headers["hx-redirect"] == f"{COURSES}/{cid}"
+    page = get(sam, f"{COURSES}/{cid}").text
+    clean(page)
+    assert page.count('title="Mark done"') == 1 and page.count('title="Undo"') == 1 and "Done" in page
+    assert "1 of 2 lessons" in page and 'value="1" max="2"' in page
+    assert htmx(sam, f"{COURSES}/{cid}/lessons/{ids[0]}/undone").status_code == 204
+    assert 'title="Undo"' not in get(sam, f"{COURSES}/{cid}").text
+
+
+def test_the_course_page_has_header_buttons_for_enrol_leave_and_edit(sam):
+    cid = published(sam)
+    page = get(sam, f"{COURSES}/{cid}").text
+    clean(page)
+    assert f'href="{COURSES}/{cid}/edit"' in page and "ui-button" in page and "/enrol" not in page
+    switch(sam, "kim")
+    page = get(sam, f"{COURSES}/{cid}").text
+    clean(page)
+    assert re.search(rf'<button[^>]*btn-primary ui-button[^>]*hx-post="{COURSES}/{cid}/enrol"', page, re.S)
+    assert f"{COURSES}/{cid}/edit" not in page
+    post(sam, f"{COURSES}/{cid}/enrol")
+    page = get(sam, f"{COURSES}/{cid}").text
+    assert re.search(rf'hx-post="{COURSES}/{cid}/start"', page) and re.search(rf'hx-post="{COURSES}/{cid}/unenrol"', page)
+    assert f"{COURSES}/{cid}/enrol" not in page
+    assert "Back</a>" in page and 'href="/academy/catalog"' in page
+
+
+def test_lesson_resources_open_in_a_new_tab_or_download(sam):
+    add_file(sam, "Handbook")
+    rid = only_id(get(sam, RESOURCES).text)
+    from tests.academy.test_resources_web import add_link
+    add_link(sam, "Docs", "https://example.org/docs")
+    cid = make(sam)
+    lesson(sam, cid, "Read", "", rid)
+    links = [i for i in re.findall(rf"{RESOURCES}/([0-9a-f]+)/edit", get(sam, RESOURCES).text) if i != rid]
+    lesson(sam, cid, "Browse", "", links[0])
+    approve_in_database(sam, cid)
+    switch(sam, "kim")
+    page = get(sam, f"{COURSES}/{cid}").text
+    clean(page)
+    assert re.search(rf'href="{RESOURCES}/{rid}/download"[^>]*title="Download" aria-label="Download"', page)
+    assert re.search(r'href="https://example.org/docs" target="_blank" rel="noopener noreferrer"[^>]*title="Open"', page)
+    assert "Handbook" in page and "Docs" in page
+    assert not icon(page, "Mark done")  # not enrolled: nothing to mark
+
+
+def test_the_course_page_stays_escaped_and_clean_for_a_reviewer_view(sam):
+    cid = make(sam, "<script>x</script>", "<script>d</script>")
+    lesson(sam, cid, "<script>l</script>", "<script>n</script>")
+    page = get(sam, f"{COURSES}/{cid}").text
+    clean(page)
+    assert "<script>x" not in page and "<script>l" not in page and "<script>n" not in page and "<script>d" not in page

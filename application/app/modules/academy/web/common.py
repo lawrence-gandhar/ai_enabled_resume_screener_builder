@@ -28,3 +28,8 @@ def not_found(what: str) -> AppError:
 def text(form, name: str) -> str:
     value = form.get(name, "")
     return value if isinstance(value, str) else ""
+
+
+def htmx(request: Request) -> bool:
+    """Whether the request came from an HTMX row action, which is answered with a redirect or a message."""
+    return request.headers.get("HX-Request") == "true"

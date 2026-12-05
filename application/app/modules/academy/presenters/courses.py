@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 
 from service_kit.web import when
-from ui_kit import Field
+from ui_kit import Action, Actions, Badge, Column, Field, Stacked, Table
 
 from app.modules.academy.categories.service import CategoryChoice
 from app.modules.academy.courses.service import CourseView, LessonView
@@ -48,11 +48,37 @@ def mine(courses: list[tuple[Course, int]], statuses: dict[str, CourseStatus], l
             for course, count in courses]
 
 
+def created_table(rows: list[Row], empty: str) -> Table:
+    """The author's courses: the status as a badge, the latest feedback beside it."""
+    columns = [Column("title", "Title"), Column("category", "Category"), Column("status", "Status"),
+               Column("feedback", "Latest feedback"), Column("lessons", "Lessons"), Column("actions", "")]
+    return Table("created-courses-table", columns, [
+        {"title": r.title, "category": r.category, "status": Badge(r.status, r.status_tone), "feedback": r.feedback,
+         "lessons": r.lessons, "actions": Actions([Action("Open", "la-pen", href=r.edit),
+                                                   Action("View", "la-eye", href=r.view)])} for r in rows], empty)
+
+
 def catalog(courses: list[tuple[Course, int]], statuses: dict[str, CourseStatus], names: dict[str, str],
             learners: dict[str, int], enrolled: set[str], ratings: dict) -> list[Row]:
     return [row(course, statuses[course.status_id], count, names.get(course.owner_id, FORMER), learners.get(course.id, 0), course.id in enrolled,
                 ratings[course.id].text)
             for course, count in courses]
+
+
+CATALOG = "catalog-table"
+
+
+def catalog_table(rows: list[Row], empty: str) -> Table:
+    """The Course Catalog: Open for everyone, Enrol while not enrolled."""
+    columns = [Column("title", "Course"), Column("author", "Author"), Column("lessons", "Lessons"),
+               Column("learners", "Learners"), Column("rating", "Rating"), Column("state", "State"),
+               Column("actions", "")]
+    return Table(CATALOG, columns, [
+        {"title": Stacked(r.title, r.description), "author": r.author, "lessons": r.lessons, "learners": r.learners,
+         "rating": r.rating, "state": Badge("Enrolled", "success") if r.enrolled else "",
+         "actions": Actions([Action("Open", "la-book-open", href=r.view)] if r.enrolled else [
+             Action("Open", "la-book-open", href=r.view),
+             Action("Enrol", "la-user-plus", post=r.enrol, target=f"#{CATALOG}")])} for r in rows], empty)
 
 
 @dataclass(frozen=True)
@@ -69,6 +95,7 @@ class LessonRow:
     delete: str
     move: str
     resource_id: str
+    course: str = ""
 
 
 def lessons(view: CourseView) -> list[LessonRow]:
@@ -80,7 +107,7 @@ def _lesson(course: Course, number: int, item: LessonView) -> LessonRow:
     return LessonRow(number, item.lesson.title, item.lesson.note, resource.title if resource else "",
                      resource.url if resource and resource.kind == "link" else "",
                      f"/academy/resources/{resource.id}/download" if resource and resource.kind == "file" else "",
-                     item.lesson.id, base, f"{base}/delete", f"{base}/move", item.lesson.resource_id)
+                     item.lesson.id, base, f"{base}/delete", f"{base}/move", item.lesson.resource_id, course.id)
 
 
 @dataclass(frozen=True)
@@ -93,11 +120,51 @@ def choices(resources: list[Resource]) -> list[Choice]:
     return [Choice(resource.id, resource.title) for resource in resources]
 
 
+LESSONS = "lessons-table"
+
+
+def lessons_table(rows: list[LessonRow]) -> Table:
+    """The lessons in order, with the author's controls as icons."""
+    columns = [Column("number", "#"), Column("title", "Lesson"), Column("resource", "Resource"), Column("actions", "")]
+    return Table(LESSONS, columns, [
+        {"number": r.number, "title": Stacked(r.title, r.note), "resource": r.resource_title,
+         "actions": Actions([
+             Action("Edit", "la-pen", href=f"{PATH}/{r.course}/edit?lesson={r.id}"),
+             Action("Move up", "la-arrow-up", post=r.move, target=f"#{LESSONS}", values={"direction": "up"}),
+             Action("Move down", "la-arrow-down", post=r.move, target=f"#{LESSONS}", values={"direction": "down"}),
+             Action("Delete", "la-trash", post=r.delete, target=f"#{LESSONS}", confirm="Delete this lesson?")])}
+        for r in rows], "This course has no lessons yet.")
+
+
+def lesson_fields(values: dict, resources: list["Choice"], prefix: str = "add-lesson") -> list[Field]:
+    return [Field("title", "Title", "text", str(values.get("title", "")), required=True, id=f"{prefix}-title"),
+            Field("note", "Note", "textarea", str(values.get("note", "")), id=f"{prefix}-note"),
+            Field("resource_id", "Resource", "select", str(values.get("resource_id", "")),
+                  options=[("", "No resource"), *[(c.id, c.title) for c in resources]], id=f"{prefix}-resource")]
+
+
+@dataclass(frozen=True)
+class HeaderButton:
+    key: str
+    label: str
+    icon: str
+    tone: str
+
+
+MOVES = {"submit": ("la-paper-plane", "btn-primary"), "withdraw": ("la-undo", "btn-light")}
+
+
+def header_buttons(actions: list) -> list[HeaderButton]:
+    """The author's review moves as buttons for the page header."""
+    return [HeaderButton(a.key, a.label, *MOVES.get(a.key, ("la-check", "btn-light"))) for a in actions]
+
+
 def course_fields(values: dict, categories: list[CategoryChoice]) -> list[Field]:
-    return [Field("title", "Title", "text", str(values.get("title", "")), required=True),
+    return [Field("title", "Title", "text", str(values.get("title", "")), required=True, id="details-title"),
             Field("category_id", "Category", "select", str(values.get("category_id", "")), required=True,
-                  options=[(choice.id, choice.label) for choice in categories]),
-            Field("description", "Description", "textarea", str(values.get("description", "")))]
+                  options=[(choice.id, choice.label) for choice in categories], id="details-category"),
+            Field("description", "Description", "textarea", str(values.get("description", "")),
+                  id="details-description")]
 
 
 @dataclass(frozen=True)
@@ -119,3 +186,30 @@ def page(view: CourseView, author: str) -> Page:
     course = view.course
     return Page(course.id, course.title, course.description, author, view.status.label, view.status.tone,
                 view.status.in_catalog, when(course.created_at), view.status.author_can_edit)
+
+
+READER = "course-lessons-table"
+
+
+def reader_table(rows: list[LessonRow], base: str, ratings: dict[str, str], done_ids: frozenset[str] | None) -> Table:
+    """The lessons for a reader. A learner (done_ids is not None) also sees what is done and Mark done or Undo."""
+    columns = [Column("number", "#"), Column("title", "Lesson"), Column("resource", "Resource")]
+    if done_ids is not None:
+        columns.append(Column("state", "Status"))
+    columns.append(Column("actions", ""))
+    shown = []
+    for r in rows:
+        items = []
+        if r.open:
+            items.append(Action("Open", "la-external-link-alt", href=r.open, new_tab=True))
+        elif r.download:
+            items.append(Action("Download", "la-download", href=r.download))
+        row = {"number": r.number, "title": Stacked(r.title, r.note),
+               "resource": Stacked(r.resource_title, f"Rating: {ratings[r.resource_id]}" if r.resource_id in ratings else "")}
+        if done_ids is not None:
+            done = r.id in done_ids
+            row["state"] = Badge("Done", "success") if done else ""
+            items.append(Action("Undo", "la-undo", post=f"{base}/lessons/{r.id}/undone", target=f"#{READER}") if done
+                         else Action("Mark done", "la-check", post=f"{base}/lessons/{r.id}/done", target=f"#{READER}"))
+        shown.append({**row, "actions": Actions(items)})
+    return Table(READER, columns, shown, "This course has no lessons yet.")

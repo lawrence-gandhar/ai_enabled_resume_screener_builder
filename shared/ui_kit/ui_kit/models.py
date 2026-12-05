@@ -84,6 +84,9 @@ class Field:
     help: str = ""
     error: str = ""
     options: Sequence[tuple[str, str]] = ()
+    checked: bool = False  # checkbox fields only
+    accept: str = ""  # file fields only: the types the picker offers
+    id: str = ""  # the element id when the name would repeat on a page; the name is posted either way
 
 
 @dataclass(frozen=True)
@@ -122,6 +125,7 @@ class Action:
     values: Mapping[str, str] = field(default_factory=dict)
     href: str = ""  # opens another page
     confirm: str = ""  # asked before posting
+    new_tab: bool = False  # href opens in a new tab, safely
 
 
 @dataclass(frozen=True)

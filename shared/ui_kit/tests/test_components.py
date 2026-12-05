@@ -12,7 +12,7 @@ NAMES = ["layout", "sidebar", "topbar", "table", "pagination", "offcanvas", "til
          "form_field", "toast", "empty_state", "auth_card",
          "button", "badge", "card", "page_header", "connection_route",
          "form_section", "form_actions", "search", "page_grid",
-         "cv_document", "file_upload", "match_row", "badge_list", "pick_list", "job_progress", "section", "profile_section", "question_review", "copy_field", "quiz_question", "countdown", "answer_review", "batch_status", "verdict_badge", "compare_matrix", "compare_bar", "progress_card", "timeline", "bar_list"]
+         "cv_document", "file_upload", "match_row", "badge_list", "pick_list", "job_progress", "section", "profile_section", "question_review", "copy_field", "quiz_question", "countdown", "answer_review", "batch_status", "verdict_badge", "compare_matrix", "compare_bar", "progress_card", "timeline", "bar_list", "progress"]
 
 
 def render(source: str, **data) -> str:
@@ -112,6 +112,20 @@ def test_table_renders_badges_two_line_cells_and_actions():
     html = render(use("table") + "{{ table(data) }}", data=table)
     assert "db:5432" in html and "ui-badge--success" in html
     assert 'hx-get="/c/1/edit"' in html and 'hx-post="/c/1/test"' in html and 'aria-label="Edit"' in html
+
+
+def test_table_link_actions_open_in_a_new_tab_only_when_asked():
+    row = {"do": Actions([Action("Open", "la-link", href="https://example.org/a", new_tab=True),
+                          Action("Other", "la-link", href="https://example.org/b"), Action("Edit", "la-pen", href="/x")])}
+    html = render(use("table") + "{{ table(data) }}", data=Table("t", [Column("do", "")], [row]))
+    assert html.count('target="_blank" rel="noopener noreferrer"') == 1
+    assert 'href="https://example.org/a" target="_blank"' in html and 'href="https://example.org/b" title' in html
+
+
+def test_file_field_offers_accept_only_when_set():
+    with_accept = render(use("form_field") + "{{ form_field(f) }}", f=Field("file", "PDF", "file", accept="application/pdf,.pdf"))
+    without = render(use("form_field") + "{{ form_field(f) }}", f=Field("file", "PDF", "file"))
+    assert 'accept="application/pdf,.pdf"' in with_accept and "accept=" not in without
 
 
 def test_select_and_error_in_form_field():
@@ -449,7 +463,53 @@ def test_bar_list_styles_use_tokens_only():
     assert not re.search(r"#[0-9a-fA-F]{3,8}\b", css) and "var(--ui-" in css and "progress-value" in css
 
 
-def test_the_confirm_script_asks_before_a_form_with_data_confirm_is_sent():
-    assert "components/confirm/confirm.js" in component_scripts()
-    script = (COMPONENT_DIR / "confirm" / "confirm.js").read_text()
-    assert 'addEventListener("submit"' in script and "form[data-confirm]" in script and "preventDefault" in script
+def test_a_checkbox_posts_1_when_no_value_is_given_and_keeps_an_explicit_one():
+    bare = render(use("form_field") + "{{ form_field(f) }}", f=Field("agree", "I agree", "checkbox"))
+    given = render(use("form_field") + "{{ form_field(f) }}", f=Field("agree", "I agree", "checkbox", "yes"))
+    assert 'type="checkbox"' in bare and 'value="1"' in bare and 'type="text"' not in bare
+    assert 'value="yes"' in given and 'value="1"' not in given
+
+
+def test_a_checkbox_field_uses_form_check_markup_and_checks_only_when_asked():
+    on = render(use("form_field") + "{{ form_field(f) }}", f=Field("agree", "I <b>agree</b>", "checkbox", "1", checked=True))
+    off = render(use("form_field") + "{{ form_field(f) }}", f=Field("agree", "I agree", "checkbox", "1"))
+    assert 'type="checkbox"' in on and "form-check-input" in on and "form-check-label" in on and 'value="1"' in on
+    assert re.search(r"<input[^>]* checked", on) and not re.search(r"<input[^>]* checked", off)
+    assert on.index("<input") < on.index("form-check-label") and "<b>agree" not in on and "&lt;b&gt;agree" in on
+
+
+def test_a_file_field_renders_a_file_input_with_its_error_and_help():
+    html = render(use("form_field") + "{{ form_field(f) }}", f=Field("cv", "CV", "file", help="PDF only"))
+    assert re.search(r'<input class="form-control"[^>]*type="file"', html) and "PDF only" in html
+    bad = render(use("form_field") + "{{ form_field(f) }}", f=Field("cv", "CV", "file", error="Too big"))
+    assert "Too big" in bad and "is-invalid" in bad
+
+
+def test_progress_renders_value_and_max_without_inline_style_and_escapes_the_caption():
+    html = render(use("progress") + '{{ progress(3, 10, c) }}', c="<i>3 of 10</i>")
+    assert "style=" not in html and 'class="ui-progress"' in html
+    assert re.search(r'<progress[^>]*value="3"[^>]*max="10"', html) and "<i>" not in html and "&lt;i&gt;3 of 10" in html
+
+
+def test_progress_never_renders_a_zero_max_or_a_value_above_max():
+    empty = render(use("progress") + '{{ progress(0, 0, "none") }}')
+    assert 'max="0"' not in empty and re.search(r'value="0"[^>]*max="1"', empty)
+    over = render(use("progress") + '{{ progress(12, 10, "x") }}')
+    assert re.search(r'value="10"[^>]*max="10"', over)
+
+
+def test_progress_styles_use_tokens_only():
+    css = (COMPONENT_DIR / "progress" / "progress.css").read_text()
+    assert not re.search(r"#[0-9a-fA-F]{3,8}\b", css) and "var(--ui-" in css
+    assert "progress-bar" in css and "progress-value" in css and "moz-progress-bar" in css
+
+
+def test_form_field_id_is_used_for_input_label_and_error_while_name_stays():
+    html = render(use("form_field") + "{{ form_field(f) }}", f=Field("title", "Title", id="add-title", error="Bad"))
+    assert 'id="add-title"' in html and 'for="add-title"' in html and 'id="add-title-error"' in html
+    assert 'aria-describedby="add-title-error"' in html and 'name="title"' in html and 'id="title"' not in html
+
+
+def test_form_field_id_defaults_to_the_name():
+    html = render(use("form_field") + "{{ form_field(f) }}", f=Field("title", "Title", "textarea", error="Bad"))
+    assert 'id="title"' in html and 'for="title"' in html and 'id="title-error"' in html

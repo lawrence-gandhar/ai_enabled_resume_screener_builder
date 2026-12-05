@@ -1,21 +1,11 @@
 {% extends "layout/layout.html" %}
-{% from "badge/badge.html" import badge %}
 {% from "page_header/page_header.html" import page_header %}
 {% from "page_grid/page_grid.html" import page_stack %}
 {% from "card/card.html" import card %}
-{% from "empty_state/empty_state.html" import empty_state %}
+{% from "table/table.html" import table %}
 {% block content %}
 {{ page_header(title, subtitle) }}
 {% call page_stack() %}
-  {% call card("Assigned to you") %}
-    {% if courses %}
-    <div class="ui-table"><table class="table mb-0">
-      <thead><tr><th scope="col">Title</th><th scope="col">Author</th><th scope="col">Status</th></tr></thead>
-      <tbody>{% for item in courses %}
-        <tr><td><a href="{{ item.view }}">{{ item.title }}</a></td><td>{{ item.author }}</td><td>{{ badge({"label": item.status, "tone": item.status_tone}) }}</td></tr>
-      {% endfor %}</tbody>
-    </table></div>
-    {% else %}{{ empty_state(empty, "la-clipboard-check") }}{% endif %}
-  {% endcall %}
+  {% call card("Assigned to you") %}{{ table(courses) }}{% endcall %}
 {% endcall %}
 {% endblock %}

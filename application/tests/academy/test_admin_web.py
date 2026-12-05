@@ -3,7 +3,7 @@
 import re
 
 
-from tests.academy.test_courses_web import COURSES, lesson, make, sam  # noqa: F401
+from tests.academy.test_courses_web import COURSES, htmx_post, lesson, make, sam  # noqa: F401
 from tests.academy.test_learning_web import LESSONS, _ids, enrolled, mark, published
 from tests.academy.test_ratings_web import rate
 from tests.academy.test_resources_web import post, switch
@@ -162,13 +162,13 @@ def submitted(web, title="Python"):
     """A course by sam with a lesson, submitted; the Admin is signed in afterwards."""
     cid = make(web, title)
     lesson(web, cid)
-    assert post(web, f"{COURSES}/{cid}/move", {"action": "submit"}).status_code == 303
+    assert htmx_post(web, f"{COURSES}/{cid}/move", {"action": "submit"}).status_code == 204
     as_admin(web)
     return cid
 
 
 def admin_move(web, cid, action, feedback=""):
-    return post(web, f"{ADMIN}/{cid}/move", {"action": action, "feedback": feedback})
+    return htmx_post(web, f"{ADMIN}/{cid}/move", {"action": action, "feedback": feedback})
 
 
 def reviewer_options(page):
@@ -177,26 +177,93 @@ def reviewer_options(page):
     return re.findall(r'<option value="([^"]+)"[^>]*>([^<]*)</option>', select)
 
 
+def no_old_markup(page):
+    assert "style=" not in page and "onsubmit" not in page and "data-confirm" not in page
+    assert not re.search(r"<[^>]* on\w+=", page) and 'class="badge' not in page
+
+
+def card(page, title):
+    """The markup of one card of the page, from its heading to the next card."""
+    return re.search(rf'<h2[^>]*>{title}</h2>(.*?)(?=<h2|\Z)', page, re.S).group(1)
+
+
 def test_admin_course_page_shows_review_reviewers_availability_and_history_cards(sam):
     cid = submitted(sam)
     page = get(sam, f"{ADMIN}/{cid}").text
-    for card in ("Review", "Reviewers", "Availability", "History"):
-        assert f">{card}<" in page
-    assert page.count('name="feedback"') == 1 and 'name="_csrf_token"' in page
-    for label in ("Start review", "Approve", "Request changes"):
-        assert f">{label}</button>" in page
+    for heading in ("Review", "Reviewers", "Availability", "History", "Learners", "Ratings", "Lessons"):
+        assert f">{heading}<" in page
+    assert page.count('name="feedback"') == 1
     assert 'type="date"' in page and 'name="starts_on"' in page and 'name="ends_on"' in page
     assert "Submit for review: Draft" in page and "No reviewers" in page
+
+
+def test_admin_course_page_is_built_from_shared_components(sam):
+    cid = submitted(sam)
+    page = get(sam, f"{ADMIN}/{cid}").text
+    no_old_markup(page)
+    assert page.count("<table") == 1  # the one lesson; learners, reviewers and ratings show their empty states
+    assert 'name="_csrf_token"' not in page.split("</header>", 1)[1].split('class="ui-card"', 1)[1]  # HTMX adds the token
+    ids = re.findall(r'\sid="([^"]*)"', page)
+    assert len(ids) == len(set(ids)), sorted(i for i in ids if ids.count(i) > 1)
+    for target in re.findall(r'<label[^>]*\sfor="([^"]*)"', page):
+        assert target in ids, target
+    review = re.search(r'<form[^>]*hx-post="' + f"{ADMIN}/{cid}" + r'/move".*?</form>', page, re.S).group(0)
+    assert 'hx-swap="none"' in review and re.search(r'<label[^>]*for="review-feedback"', review)
+    assert re.search(r'<textarea[^>]*id="review-feedback"[^>]*name="feedback"', review)
+    for key, label in (("start_review", "Start review"), ("approve", "Approve"), ("request_changes", "Request changes")):
+        assert (f'<button type="submit" name="action" value="{key}" class="btn btn-light ui-button">'
+                f"{label}</button>") in review
+    assert 'class="ui-form-actions"' in review
+    dates = re.search(r'<form[^>]*hx-post="' + f"{ADMIN}/{cid}" + r'/dates".*?</form>', page, re.S).group(0)
+    assert 'hx-swap="none"' in dates and re.search(r'<label[^>]*for="starts_on"', dates)
+    assert re.search(r'<label[^>]*for="ends_on"', dates) and 'class="btn btn-primary ui-button"' in dates
+    assert "Save dates" in dates
+    assign = re.search(r'<form[^>]*hx-post="' + f"{ADMIN}/{cid}" + r'/reviewers".*?</form>', page, re.S).group(0)
+    assert re.search(r'<label[^>]*for="reviewer_id"', assign) and 'class="btn btn-primary ui-button"' in assign
+    assert "Nobody has enrolled yet." in page and "No reviewers are assigned." in page and "No ratings yet." in page
+
+
+def test_admin_course_tables_for_learners_reviewers_lessons_and_ratings(sam, admin):  # noqa: F811
+    cid = enrolled(sam)
+    rate(sam, cid, 4, "<script>alert(1)</script>")
+    as_admin(sam)
+    kim = dict((n, r) for r, n in reviewer_options(get(sam, f"{ADMIN}/{cid}").text))["Kim"]
+    htmx_post(sam, f"{ADMIN}/{cid}/reviewers", {"reviewer_id": kim})
+    page = get(sam, f"{ADMIN}/{cid}").text
+    no_old_markup(page)
+    assert page.count("<table") == 4 and "<ul" not in page and "<ol" not in page
+    learners = card(page, "Learners")
+    assert re.search(r'<span class="ui-badge ui-badge--\w+">[A-Za-z ]+</span>', learners) and "0 of 2" in learners
+    for column in ("Name", "State", "Progress"):
+        assert f">{column}</th>" in learners
+    reviewers = card(page, "Reviewers")
+    assert "Kim" in reviewers and 'title="Remove" aria-label="Remove"' in reviewers
+    assert f'hx-post="{ADMIN}/{cid}/reviewers/{kim}/remove"' in reviewers and "hx-confirm=" in reviewers
+    assert "<script>alert(1)</script>" not in page and "&lt;script&gt;alert(1)&lt;/script&gt;" in card(page, "Ratings")
+    lessons = card(page, "Lessons")
+    assert "One" in lessons and "Two" in lessons
+    assert 'name="reviewer_id"' not in reviewers  # Kim is the only candidate and is taken
 
 
 def test_admin_approves_a_submitted_course_and_it_reaches_the_catalog(sam):
     cid = submitted(sam)
     reply = admin_move(sam, cid, "approve")
-    assert reply.status_code == 303 and reply.headers["location"].startswith(f"{ADMIN}/{cid}?notice=")
-    page = get(sam, reply.headers["location"]).text
+    assert reply.status_code == 204 and reply.headers["hx-redirect"].startswith(f"{ADMIN}/{cid}?notice=")
+    page = get(sam, reply.headers["hx-redirect"]).text
     assert "Course approved." in page and "Approve: Submitted" in page
     switch(sam, "kim")
     assert "Python" in get(sam, "/academy/catalog").text
+
+
+def test_admin_start_review_hold_and_resume_and_feedback_is_kept(sam):
+    cid = submitted(sam)
+    assert admin_move(sam, cid, "start_review").headers["hx-redirect"] == f"{ADMIN}/{cid}?notice=start_review"
+    assert admin_move(sam, cid, "hold", "Wait").headers["hx-redirect"] == f"{ADMIN}/{cid}?notice=hold"
+    assert "Wait" in get(sam, f"{ADMIN}/{cid}").text
+    assert admin_move(sam, cid, "resume_review").headers["hx-redirect"] == f"{ADMIN}/{cid}?notice=resume_review"
+    changes = admin_move(sam, cid, "request_changes", "Add a quiz")
+    assert changes.headers["hx-redirect"] == f"{ADMIN}/{cid}?notice=request_changes"
+    assert "Add a quiz" in get(sam, f"{ADMIN}/{cid}").text
 
 
 def test_admin_unpublish_needs_feedback_and_republish_restores_it(sam):
@@ -204,10 +271,11 @@ def test_admin_unpublish_needs_feedback_and_republish_restores_it(sam):
     as_admin(sam)
     refused = admin_move(sam, cid, "unpublish", " ")
     assert refused.status_code == 200 and "Write feedback for the author first." in refused.text
-    assert admin_move(sam, cid, "unpublish", "Out of date").status_code == 303
+    assert refused.headers["hx-reswap"] == "none" and "hx-redirect" not in refused.headers
+    assert admin_move(sam, cid, "unpublish", "Out of date").status_code == 204
     page = get(sam, f"{ADMIN}/{cid}").text
     assert "Out of date" in page and ">Republish</button>" in page
-    assert admin_move(sam, cid, "republish").status_code == 303
+    assert admin_move(sam, cid, "republish").status_code == 204
     switch(sam, "kim")
     assert "Python" in get(sam, "/academy/catalog").text
 
@@ -218,30 +286,44 @@ def test_admin_assigns_and_removes_a_reviewer_and_cannot_assign_the_author(sam):
     names = dict((name, rid) for rid, name in reviewer_options(page))
     assert "Kim" in names and "Sam" not in names
     kim = names["Kim"]
-    reply = post(sam, f"{ADMIN}/{cid}/reviewers", {"reviewer_id": kim})
-    assert reply.status_code == 303 and reply.headers["location"].startswith(f"{ADMIN}/{cid}?notice=")
+    reply = htmx_post(sam, f"{ADMIN}/{cid}/reviewers", {"reviewer_id": kim})
+    assert reply.status_code == 204 and reply.headers["hx-redirect"] == f"{ADMIN}/{cid}?notice=assigned"
     page = get(sam, f"{ADMIN}/{cid}").text
-    assert "Reviewer assigned." in get(sam, reply.headers["location"]).text
+    assert "Reviewer assigned." in get(sam, reply.headers["hx-redirect"]).text
     assert f"{ADMIN}/{cid}/reviewers/{kim}/remove" in page and 'name="reviewer_id"' not in page
-    refused = post(sam, f"{ADMIN}/{cid}/reviewers", {"reviewer_id": "nobody"})
+    refused = htmx_post(sam, f"{ADMIN}/{cid}/reviewers", {"reviewer_id": "nobody"})
     assert refused.status_code == 200 and "Choose another staff member as reviewer." in refused.text
-    removed = post(sam, f"{ADMIN}/{cid}/reviewers/{kim}/remove")
-    assert removed.status_code == 303
+    assert refused.headers["hx-reswap"] == "none"
+    author = htmx_post(sam, f"{ADMIN}/{cid}/reviewers", {"reviewer_id": staff_id(sam, "sam")})
+    assert author.status_code == 200 and "Choose another staff member as reviewer." in author.text
+    removed = htmx_post(sam, f"{ADMIN}/{cid}/reviewers/{kim}/remove")
+    assert removed.status_code == 204 and removed.headers["hx-redirect"] == f"{ADMIN}/{cid}?notice=removed"
+    assert "Reviewer removed." in get(sam, removed.headers["hx-redirect"]).text
     assert f"{ADMIN}/{cid}/reviewers/{kim}/remove" not in get(sam, f"{ADMIN}/{cid}").text
+
+
+def staff_id(web, name):
+    """A staff member's participant ID, read from the Admin's staff list."""
+    people = get(web, "/learning/staff").text
+    return re.search(r'/learning/staff/([0-9a-f]+)"[^>]*>', people.split(name.title())[1]).group(1)
 
 
 def test_admin_sets_dates_and_an_end_before_the_start_shows_the_message(sam):
     cid = published(sam)
     as_admin(sam)
-    assert post(sam, f"{ADMIN}/{cid}/dates", {"starts_on": "2030-01-05", "ends_on": "2030-02-01"}).status_code == 303
+    reply = htmx_post(sam, f"{ADMIN}/{cid}/dates", {"starts_on": "2030-01-05", "ends_on": "2030-02-01"})
+    assert reply.status_code == 204 and reply.headers["hx-redirect"] == f"{ADMIN}/{cid}?notice=dates"
     page = get(sam, f"{ADMIN}/{cid}").text
     assert 'value="2030-01-05"' in page and 'value="2030-02-01"' in page
-    refused = post(sam, f"{ADMIN}/{cid}/dates", {"starts_on": "2030-03-01", "ends_on": "2030-02-01"})
+    assert "Availability saved." in get(sam, reply.headers["hx-redirect"]).text
+    refused = htmx_post(sam, f"{ADMIN}/{cid}/dates", {"starts_on": "2030-03-01", "ends_on": "2030-02-01"})
     assert refused.status_code == 200 and "The end date cannot be before the start date." in refused.text
-    garbled = post(sam, f"{ADMIN}/{cid}/dates", {"starts_on": "soon", "ends_on": ""})
+    assert refused.headers["hx-reswap"] == "none" and "hx-redirect" not in refused.headers
+    garbled = htmx_post(sam, f"{ADMIN}/{cid}/dates", {"starts_on": "soon", "ends_on": ""})
     assert garbled.status_code == 200 and "The end date cannot be before the start date." not in garbled.text
-    assert "alert-danger" in garbled.text
-    assert post(sam, f"{ADMIN}/{cid}/dates", {"starts_on": "", "ends_on": ""}).status_code == 303
+    assert "Enter dates as year-month-day." in garbled.text and "ui-toast--danger" in garbled.text
+    assert garbled.headers["hx-reswap"] == "none"
+    assert htmx_post(sam, f"{ADMIN}/{cid}/dates", {"starts_on": "", "ends_on": ""}).status_code == 204
     assert 'value="2030' not in get(sam, f"{ADMIN}/{cid}").text
 
 
@@ -249,11 +331,12 @@ def test_admin_move_with_a_wrong_status_is_refused_and_unknown_course_is_404(sam
     cid = submitted(sam)
     refused = admin_move(sam, cid, "republish")
     assert refused.status_code == 200 and "That is not possible for this course now." in refused.text
+    assert refused.headers["hx-reswap"] == "none"
     assert admin_move(sam, cid, "nonsense").status_code == 200
     assert admin_move(sam, "nope", "approve").status_code == 404
-    assert post(sam, f"{ADMIN}/nope/reviewers", {"reviewer_id": "x"}).status_code == 404
-    assert post(sam, f"{ADMIN}/nope/reviewers/x/remove").status_code == 404
-    assert post(sam, f"{ADMIN}/nope/dates", {"starts_on": "", "ends_on": ""}).status_code == 404
+    assert htmx_post(sam, f"{ADMIN}/nope/reviewers", {"reviewer_id": "x"}).status_code == 404
+    assert htmx_post(sam, f"{ADMIN}/nope/reviewers/x/remove").status_code == 404
+    assert htmx_post(sam, f"{ADMIN}/nope/dates", {"starts_on": "", "ends_on": ""}).status_code == 404
 
 
 def test_staff_get_403_on_every_new_admin_route(sam):
@@ -262,7 +345,7 @@ def test_staff_get_403_on_every_new_admin_route(sam):
                        (f"{ADMIN}/{cid}/reviewers", {"reviewer_id": "x"}),
                        (f"{ADMIN}/{cid}/reviewers/x/remove", {}),
                        (f"{ADMIN}/{cid}/dates", {"starts_on": "", "ends_on": ""})):
-        assert post(sam, path, data).status_code == 403
+        assert htmx_post(sam, path, data).status_code == 403
 
 
 def test_admin_page_escapes_feedback_and_names(sam):

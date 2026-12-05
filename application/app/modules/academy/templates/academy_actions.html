@@ -1,43 +1,11 @@
-{% macro post_button(action, label, icon, name="", value="", confirm="", tone="btn-light") %}
-  <form method="post" action="{{ action }}" class="d-inline"{% if confirm %} data-confirm="{{ confirm }}"{% endif %}>
-    <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
-    {% if name %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endif %}
-    <button type="submit" class="btn btn-sm {{ tone }}"><i class="las {{ icon }}"></i>{{ label }}</button>
-  </form>
-{% endmacro %}
-{% macro progress_bar(done, total, percent) %}
-  <div class="progress" role="progressbar" aria-valuenow="{{ percent }}" aria-valuemin="0" aria-valuemax="100" style="height: .5rem; min-width: 8rem"><div class="progress-bar" style="width: {{ percent }}%"></div></div>
-  <small>{{ done }} of {{ total }} lessons &middot; {{ percent }}%</small>
-{% endmacro %}
-{% macro rating_form(form) %}
-  <form method="post" action="{{ form.action }}" class="mt-2" novalidate>
-    <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
-    <span class="form-label d-block">Your rating</span>
-    <div class="d-flex flex-wrap gap-2 align-items-start">
-      <select class="form-select w-auto" name="stars" aria-label="Stars">
-        {% if not form.stars %}<option value="" selected>Choose</option>{% endif %}
-        {% for n in (1, 2, 3, 4, 5) %}<option value="{{ n }}"{% if n == form.stars %} selected{% endif %}>{{ n }}</option>{% endfor %}
-      </select>
-      <textarea class="form-control w-auto flex-grow-1" name="comment" rows="2" placeholder="Comment (optional)" aria-label="Comment">{{ form.comment }}</textarea>
-      <button type="submit" class="btn btn-sm btn-light"><i class="las la-star"></i>Save rating</button>
-    </div>
-  </form>
-{% endmacro %}
-{% macro comment_list(lines) %}
-  {% if lines %}
-  <ul class="list-unstyled mb-0">{% for line in lines %}
-    <li class="mb-2"><strong>{{ line.name }}</strong> &middot; {{ line.stars }} of 5 &middot; <small class="text-muted">{{ line.when }}</small>
-      {% if line.comment %}<div style="white-space: pre-line">{{ line.comment }}</div>{% endif %}</li>
-  {% endfor %}</ul>
-  {% else %}<p class="mb-0 text-muted">No ratings yet.</p>{% endif %}
-{% endmacro %}
-{% macro move_form(base, actions, with_feedback=false) %}
+{% from "form_field/form_field.html" import form_field %}
+{% from "form_actions/form_actions.html" import form_actions %}
+{% macro move_form(base, actions, feedback) %}
   {% if actions %}
-  <form method="post" action="{{ base }}/move" class="p-3" novalidate>
-    <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
-    {% if with_feedback %}<div class="ui-field"><label class="form-label ui-field__label" for="feedback">Feedback for the author</label>
-      <textarea class="form-control" id="feedback" name="feedback" rows="3"></textarea></div>{% endif %}
-    {% for action in actions %}<button type="submit" name="action" value="{{ action.key }}" class="btn btn-sm btn-light">{{ action.label }}</button> {% endfor %}
+  <form hx-post="{{ base }}/move" hx-swap="none" class="p-3" novalidate>
+    {{ form_field(feedback) }}
+    {% call form_actions() %}{% for action in actions %}<button type="submit" name="action" value="{{ action.key }}" class="btn btn-light ui-button">{{ action.label }}</button>
+    {% endfor %}{% endcall %}
   </form>
   {% endif %}
 {% endmacro %}
