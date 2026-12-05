@@ -1,10 +1,10 @@
 """All tables of the module."""
 
-from datetime import datetime
+from datetime import date, datetime
 
 from service_kit.columns import created, owner, primary_id, updated
 from service_kit.db import Base
-from sqlalchemy import Boolean, Index, Integer, Text, UniqueConstraint
+from sqlalchemy import Boolean, Date, Index, Integer, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 
@@ -65,9 +65,52 @@ class Course(Base):
     description: Mapped[str] = mapped_column(Text, default="")
     category_id: Mapped[str] = mapped_column(Text, default="")  # a Category ID, empty for none
     status_id: Mapped[str] = mapped_column(Text)  # a CourseStatus ID
-    locked: Mapped[bool] = mapped_column(Boolean, default=False)  # set when an administrator unpublished it
+    starts_on: Mapped[date | None] = mapped_column(Date, nullable=True)
+    ends_on: Mapped[date | None] = mapped_column(Date, nullable=True)
     created_at: Mapped[datetime] = created()
     updated_at: Mapped[datetime] = updated()
+
+
+class StatusTransition(Base):
+    """A move from one status to another that a role may make; some moves need written feedback."""
+
+    __tablename__ = "academy_status_transition"
+
+    id: Mapped[str] = primary_id()
+    action: Mapped[str] = mapped_column(Text)
+    label: Mapped[str] = mapped_column(Text)
+    from_status_id: Mapped[str] = mapped_column(Text, index=True)  # a CourseStatus ID
+    to_status_id: Mapped[str] = mapped_column(Text)  # a CourseStatus ID
+    role: Mapped[str] = mapped_column(Text)  # author, reviewer or admin
+    needs_feedback: Mapped[bool] = mapped_column(Boolean, default=False)
+    sort: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class ReviewEvent(Base):
+    """One recorded move of a course between statuses. IDs are plain text, so no foreign keys."""
+
+    __tablename__ = "academy_review_event"
+
+    id: Mapped[str] = primary_id()
+    course_id: Mapped[str] = mapped_column(Text, index=True)
+    actor_id: Mapped[str] = mapped_column(Text)  # a participant ID
+    action: Mapped[str] = mapped_column(Text)
+    from_status_id: Mapped[str] = mapped_column(Text)
+    to_status_id: Mapped[str] = mapped_column(Text)
+    feedback: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = created()
+
+
+class CourseReviewer(Base):
+    """A reviewer assigned to a course. Both IDs are plain text, so no foreign keys."""
+
+    __tablename__ = "academy_course_reviewer"
+    __table_args__ = (UniqueConstraint("course_id", "reviewer_id",
+                                       name="uq_academy_course_reviewer_course_id_reviewer_id"),)
+
+    id: Mapped[str] = primary_id()
+    course_id: Mapped[str] = mapped_column(Text, index=True)
+    reviewer_id: Mapped[str] = mapped_column(Text, index=True)  # a participant ID
 
 
 class Lesson(Base):

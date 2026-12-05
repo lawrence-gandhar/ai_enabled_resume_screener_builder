@@ -9,6 +9,7 @@ from app.modules.academy.courses.service import CourseService
 from app.modules.academy.learning.service import EnrolmentService
 from app.modules.academy.ratings.service import RatingService
 from app.modules.academy.resources.service import ResourceService
+from app.modules.academy.reviews.service import ReviewService
 from app.modules.academy.statuses.service import StatusService
 
 
@@ -22,3 +23,4 @@ class Services:
     admin: AdminService
     statuses: StatusService
     categories: CategoryService
+    reviews: ReviewService

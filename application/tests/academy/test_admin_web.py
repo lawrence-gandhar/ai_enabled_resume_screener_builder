@@ -8,6 +8,7 @@ from tests.academy.test_courses_web import COURSES, lesson, make, sam  # noqa: F
 from tests.academy.test_learning_web import LESSONS, _ids, enrolled, mark, published
 from tests.academy.test_ratings_web import rate
 from tests.academy.test_resources_web import post, switch
+from tests.academy.conftest import approve_in_database, set_status_in_database
 from tests.interview_management.conftest import world  # noqa: F401  (fixture)
 from tests.interview_management.test_portal import SECRET
 from tests.test_staff_auth import ADMIN_PASSWORD, admin, get, sign_in, staff, web  # noqa: F401  (fixtures and helpers)
@@ -30,7 +31,7 @@ def test_the_admin_sees_every_course_with_author_status_learners_and_rating(sam)
     page = get(sam, ADMIN).text
     assert "Python" in page and "Draft one" in page and f"{ADMIN}/{cid}" in page
     assert "Sam" in page and "Approved" in page and "Draft" in page
-    assert "4.0 (1)" in page and "Unpublish" in page and "Lessons" in page and "Learners" in page
+    assert "4.0 (1)" in page and "Unpublish" not in page and "Lessons" in page and "Learners" in page
 
 
 def test_the_admin_list_has_an_empty_state(sam):
@@ -38,39 +39,18 @@ def test_the_admin_list_has_an_empty_state(sam):
     assert "No courses have been created yet." in get(sam, ADMIN).text
 
 
-def test_the_admin_unpublishes_a_course_and_it_leaves_the_catalog_and_the_author_cannot_republish_it(sam):
+def test_the_admin_list_no_longer_offers_and_the_old_routes_no_longer_accept_unpublish_and_republish(sam):
     cid = published(sam)
     as_admin(sam)
-    reply = post(sam, f"{ADMIN}/{cid}/unpublish")
-    assert reply.status_code == 303 and reply.headers["location"] == f"{ADMIN}/{cid}?notice=unpublished"
-    page = get(sam, reply.headers["location"]).text
-    assert "Course unpublished." in page and "Unpublished by Admin" in page
-    assert "Republish" in get(sam, ADMIN).text
-    switch(sam, "kim")
-    assert "Python" not in get(sam, "/academy/catalog").text
-    switch(sam, "sam")
-    refused = post(sam, f"{COURSES}/{cid}/publish")
-    assert refused.status_code == 200 and "An administrator unpublished this course." in refused.text
-    assert "Unpublished" in get(sam, "/academy/created").text
-    assert post(sam, f"{ADMIN}/{cid}/unpublish").status_code == 403
-
-
-def test_the_admin_republishes_and_the_course_returns_to_the_catalog(sam):
-    cid = published(sam)
-    as_admin(sam)
-    post(sam, f"{ADMIN}/{cid}/unpublish")
-    reply = post(sam, f"{ADMIN}/{cid}/republish")
-    assert reply.status_code == 303 and reply.headers["location"] == f"{ADMIN}/{cid}?notice=republished"
-    assert "Course republished." in get(sam, reply.headers["location"]).text
-    assert post(sam, f"{ADMIN}/{cid}/republish").status_code == 303  # harmless to repeat
-    switch(sam, "kim")
-    assert "Python" in get(sam, "/academy/catalog").text
+    assert "Unpublish" not in get(sam, ADMIN).text and "Republish" not in get(sam, ADMIN).text
+    assert post(sam, f"{ADMIN}/{cid}/unpublish").status_code == 404
+    assert post(sam, f"{ADMIN}/{cid}/republish").status_code == 404
 
 
 def test_an_enrolled_learner_keeps_the_unpublished_course(sam):
     cid = enrolled(sam)
+    set_status_in_database(sam, cid, "unpublished")
     as_admin(sam)
-    post(sam, f"{ADMIN}/{cid}/unpublish")
     switch(sam, "kim")
     assert get(sam, f"{COURSES}/{cid}").status_code == 200
     assert "Python" in get(sam, "/academy").text
@@ -98,16 +78,12 @@ def test_the_admin_course_detail_shows_learners_progress_and_comments_with_names
 def test_unknown_course_ids_give_404_on_the_admin_routes(sam):
     as_admin(sam)
     assert get(sam, f"{ADMIN}/nope").status_code == 404
-    assert post(sam, f"{ADMIN}/nope/unpublish").status_code == 404
-    assert post(sam, f"{ADMIN}/nope/republish").status_code == 404
 
 
 def test_staff_get_403_on_every_admin_academy_route_and_signed_out_requests_go_to_login(sam):
     cid = published(sam)
     for path in (ADMIN, f"{ADMIN}/{cid}"):
         assert get(sam, path).status_code == 403
-    for path in (f"{ADMIN}/{cid}/unpublish", f"{ADMIN}/{cid}/republish"):
-        assert post(sam, path).status_code == 403
     assert "Draft" not in get(sam, "/academy/created").text
     sam.cookies.clear()
     for path in (ADMIN, f"{ADMIN}/{cid}"):
@@ -171,16 +147,6 @@ def test_the_person_page_lists_the_persons_courses_with_state_and_progress(sam, 
     assert EMPTY in zed
 
 
-def test_admin_course_actions_appear_in_the_audit_log_with_labels(sam):
-    cid = published(sam)
-    as_admin(sam)
-    post(sam, f"{ADMIN}/{cid}/unpublish")
-    post(sam, f"{ADMIN}/{cid}/republish")
-    page = get(sam, "/audit").text
-    assert "Unpublished course (Admin)" in page and "Republished course (Admin)" in page
-    assert "admin" in page and "Python" in page
-
-
 def test_titles_comments_and_names_are_escaped_on_the_admin_pages(sam):
     cid = published(sam, "<b>Bold</b>")
     switch(sam, "kim")
@@ -193,14 +159,131 @@ def test_titles_comments_and_names_are_escaped_on_the_admin_pages(sam):
     assert "<script>alert(1)</script>" not in page and "&lt;script&gt;alert(1)&lt;/script&gt;" in page
 
 
-def test_the_admin_cannot_lock_or_republish_a_plain_draft_by_hand(sam):
-    cid = make(sam, "Plain")
-    as_admin(sam)
-    assert post(sam, f"{ADMIN}/{cid}/republish").status_code == 303
+def submitted(web, title="Python"):
+    """A course by sam with a lesson, submitted; the Admin is signed in afterwards."""
+    cid = make(web, title)
+    lesson(web, cid)
+    assert post(web, f"{COURSES}/{cid}/move", {"action": "submit"}).status_code == 303
+    as_admin(web)
+    return cid
+
+
+def admin_move(web, cid, action, feedback=""):
+    return post(web, f"{ADMIN}/{cid}/move", {"action": action, "feedback": feedback})
+
+
+def reviewer_options(page):
+    """The (id, name) options of the Assign select."""
+    select = re.search(r'<select[^>]*name="reviewer_id".*?</select>', page, re.S).group(0)
+    return re.findall(r'<option value="([^"]+)"[^>]*>([^<]*)</option>', select)
+
+
+def test_admin_course_page_shows_review_reviewers_availability_and_history_cards(sam):
+    cid = submitted(sam)
     page = get(sam, f"{ADMIN}/{cid}").text
-    assert "Draft" in page and "Approved" not in page.split("About this course")[1].split("Learners")[0]
-    assert post(sam, f"{ADMIN}/{cid}/unpublish").status_code == 303
-    assert "Unpublished by Admin" not in get(sam, f"{ADMIN}/{cid}").text
-    switch(sam, "sam")
-    lesson(sam, cid)
-    assert post(sam, f"{COURSES}/{cid}/publish").status_code == 303  # not locked: the author can publish
+    for card in ("Review", "Reviewers", "Availability", "History"):
+        assert f">{card}<" in page
+    assert page.count('name="feedback"') == 1 and 'name="_csrf_token"' in page
+    for label in ("Start review", "Approve", "Request changes"):
+        assert f">{label}</button>" in page
+    assert 'type="date"' in page and 'name="starts_on"' in page and 'name="ends_on"' in page
+    assert "Submit for review: Draft" in page and "No reviewers" in page
+
+
+def test_admin_approves_a_submitted_course_and_it_reaches_the_catalog(sam):
+    cid = submitted(sam)
+    reply = admin_move(sam, cid, "approve")
+    assert reply.status_code == 303 and reply.headers["location"].startswith(f"{ADMIN}/{cid}?notice=")
+    page = get(sam, reply.headers["location"]).text
+    assert "Course approved." in page and "Approve: Submitted" in page
+    switch(sam, "kim")
+    assert "Python" in get(sam, "/academy/catalog").text
+
+
+def test_admin_unpublish_needs_feedback_and_republish_restores_it(sam):
+    cid = published(sam)
+    as_admin(sam)
+    refused = admin_move(sam, cid, "unpublish", " ")
+    assert refused.status_code == 200 and "Write feedback for the author first." in refused.text
+    assert admin_move(sam, cid, "unpublish", "Out of date").status_code == 303
+    page = get(sam, f"{ADMIN}/{cid}").text
+    assert "Out of date" in page and ">Republish</button>" in page
+    assert admin_move(sam, cid, "republish").status_code == 303
+    switch(sam, "kim")
+    assert "Python" in get(sam, "/academy/catalog").text
+
+
+def test_admin_assigns_and_removes_a_reviewer_and_cannot_assign_the_author(sam):
+    cid = submitted(sam)
+    page = get(sam, f"{ADMIN}/{cid}").text
+    names = dict((name, rid) for rid, name in reviewer_options(page))
+    assert "Kim" in names and "Sam" not in names
+    kim = names["Kim"]
+    reply = post(sam, f"{ADMIN}/{cid}/reviewers", {"reviewer_id": kim})
+    assert reply.status_code == 303 and reply.headers["location"].startswith(f"{ADMIN}/{cid}?notice=")
+    page = get(sam, f"{ADMIN}/{cid}").text
+    assert "Reviewer assigned." in get(sam, reply.headers["location"]).text
+    assert f"{ADMIN}/{cid}/reviewers/{kim}/remove" in page and 'name="reviewer_id"' not in page
+    refused = post(sam, f"{ADMIN}/{cid}/reviewers", {"reviewer_id": "nobody"})
+    assert refused.status_code == 200 and "Choose another staff member as reviewer." in refused.text
+    removed = post(sam, f"{ADMIN}/{cid}/reviewers/{kim}/remove")
+    assert removed.status_code == 303
+    assert f"{ADMIN}/{cid}/reviewers/{kim}/remove" not in get(sam, f"{ADMIN}/{cid}").text
+
+
+def test_admin_sets_dates_and_an_end_before_the_start_shows_the_message(sam):
+    cid = published(sam)
+    as_admin(sam)
+    assert post(sam, f"{ADMIN}/{cid}/dates", {"starts_on": "2030-01-05", "ends_on": "2030-02-01"}).status_code == 303
+    page = get(sam, f"{ADMIN}/{cid}").text
+    assert 'value="2030-01-05"' in page and 'value="2030-02-01"' in page
+    refused = post(sam, f"{ADMIN}/{cid}/dates", {"starts_on": "2030-03-01", "ends_on": "2030-02-01"})
+    assert refused.status_code == 200 and "The end date cannot be before the start date." in refused.text
+    garbled = post(sam, f"{ADMIN}/{cid}/dates", {"starts_on": "soon", "ends_on": ""})
+    assert garbled.status_code == 200 and "The end date cannot be before the start date." not in garbled.text
+    assert "alert-danger" in garbled.text
+    assert post(sam, f"{ADMIN}/{cid}/dates", {"starts_on": "", "ends_on": ""}).status_code == 303
+    assert 'value="2030' not in get(sam, f"{ADMIN}/{cid}").text
+
+
+def test_admin_move_with_a_wrong_status_is_refused_and_unknown_course_is_404(sam):
+    cid = submitted(sam)
+    refused = admin_move(sam, cid, "republish")
+    assert refused.status_code == 200 and "That is not possible for this course now." in refused.text
+    assert admin_move(sam, cid, "nonsense").status_code == 200
+    assert admin_move(sam, "nope", "approve").status_code == 404
+    assert post(sam, f"{ADMIN}/nope/reviewers", {"reviewer_id": "x"}).status_code == 404
+    assert post(sam, f"{ADMIN}/nope/reviewers/x/remove").status_code == 404
+    assert post(sam, f"{ADMIN}/nope/dates", {"starts_on": "", "ends_on": ""}).status_code == 404
+
+
+def test_staff_get_403_on_every_new_admin_route(sam):
+    cid = published(sam)
+    for path, data in ((f"{ADMIN}/{cid}/move", {"action": "unpublish", "feedback": "x"}),
+                       (f"{ADMIN}/{cid}/reviewers", {"reviewer_id": "x"}),
+                       (f"{ADMIN}/{cid}/reviewers/x/remove", {}),
+                       (f"{ADMIN}/{cid}/dates", {"starts_on": "", "ends_on": ""})):
+        assert post(sam, path, data).status_code == 403
+
+
+def test_admin_page_escapes_feedback_and_names(sam):
+    cid = published(sam, "<b>Bold</b>")
+    as_admin(sam)
+    admin_move(sam, cid, "unpublish", "<script>alert(1)</script>")
+    page = get(sam, f"{ADMIN}/{cid}").text
+    assert "<script>alert(1)</script>" not in page and "&lt;script&gt;alert(1)&lt;/script&gt;" in page
+    assert "<b>Bold</b>" not in page
+
+
+def test_course_list_has_no_inline_actions(sam):
+    cid = submitted(sam)
+    page = get(sam, ADMIN).text
+    assert "<form" not in page.split("<main", 1)[-1] and "Approve" not in page and f"{ADMIN}/{cid}/move" not in page
+
+
+def test_admin_moves_appear_in_the_audit_log_with_labels(sam):
+    cid = submitted(sam)
+    admin_move(sam, cid, "approve")
+    admin_move(sam, cid, "unpublish", "Old")
+    page = get(sam, "/audit").text
+    assert "Approved course" in page and "Unpublished course" in page and "Python" in page

@@ -339,3 +339,68 @@ def test_migration_seed_matches_the_app_seed():
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     assert tuple(tuple(row) for row in module.STATUSES) == tuple(tuple(row) for row in SEED_STATUSES)
+
+
+def _config_at_0023(tmp_path, monkeypatch):
+    from alembic import command
+
+    url, config = _config_at_0022(tmp_path, monkeypatch)
+    command.upgrade(config, "0023")
+    return url, config
+
+
+def test_upgrading_to_head_adds_review_tables_and_dates_and_drops_locked(tmp_path, monkeypatch):
+    from alembic import command
+    from sqlalchemy import create_engine, inspect
+
+    from app.modules.academy.statuses.seed import SEED_TRANSITIONS
+
+    url, config = _config_at_0023(tmp_path, monkeypatch)
+    before = _course_rows(url, "SELECT key, id FROM academy_course_status ORDER BY key")
+    command.upgrade(config, "0024")
+    ids = {r[0]: r[1] for r in before}
+    engine = create_engine(url)
+    try:
+        inspector = inspect(engine)
+        tables = set(inspector.get_table_names())
+        columns = {c["name"] for c in inspector.get_columns("academy_course")}
+        reviewer_uniques = inspector.get_unique_constraints("academy_course_reviewer")
+    finally:
+        engine.dispose()
+    assert {"academy_status_transition", "academy_review_event", "academy_course_reviewer"} <= tables
+    assert "locked" not in columns and {"starts_on", "ends_on"} <= columns
+    assert [tuple(r[:2]) for r in _course_rows(url, "SELECT starts_on, ends_on FROM academy_course")] == [(None, None)] * 3
+    assert [set(u["column_names"]) for u in reviewer_uniques] == [{"course_id", "reviewer_id"}]
+    rows = _course_rows(url, "SELECT action, label, from_status_id, to_status_id, role, needs_feedback, sort"
+                             " FROM academy_status_transition ORDER BY sort")
+    assert [tuple(r) for r in rows] == [
+        (action, label, ids[source], ids[target], role, int(feedback), sort)
+        for action, label, source, target, role, feedback, sort in SEED_TRANSITIONS]
+    assert len(rows) == 15
+    assert _course_rows(url, "SELECT key, id FROM academy_course_status ORDER BY key") == before
+
+
+def test_downgrading_to_0023_restores_locked_for_unpublished_courses(tmp_path, monkeypatch):
+    from alembic import command
+
+    url, config = _config_at_0023(tmp_path, monkeypatch)
+    command.upgrade(config, "0024")
+    command.downgrade(config, "0023")
+    rows = {r[0]: r[1] for r in _course_rows(url, "SELECT id, locked FROM academy_course")}
+    assert rows == {"c1": 0, "c2": 0, "c3": 1}
+    assert not _course_rows(url, "SELECT name FROM sqlite_master WHERE name LIKE 'academy_%review%'"
+                                 " OR name = 'academy_status_transition'")
+    assert "starts_on" not in {r[1] for r in _course_rows(url, "PRAGMA table_info(academy_course)")}
+
+
+def test_migration_transition_seed_matches_the_app_seed():
+    import importlib.util
+    from pathlib import Path
+
+    from app.modules.academy.statuses.seed import SEED_TRANSITIONS
+
+    path = Path(__file__).parents[1] / "migrations" / "versions" / "0024_academy_review.py"
+    spec = importlib.util.spec_from_file_location("migration_0024", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    assert tuple(tuple(row) for row in module.TRANSITIONS) == tuple(tuple(row) for row in SEED_TRANSITIONS)

@@ -24,4 +24,7 @@ CREATED = Shelf(f"{PATH}/created", "Create Course", "Courses you have created.",
                 "You have not created any course yet.", "la-chalkboard-teacher")
 RESOURCES = Shelf(f"{PATH}/resources", "Resources", "Files and links you share for others to read.",
                   "You have not added any resource yet.", "la-folder-open")
-MENU = tuple((shelf.title, shelf.address, shelf.icon) for shelf in (MY_LEARNING, CATALOG, CREATED, RESOURCES))
+REVIEWS = Shelf(f"{PATH}/reviews", "Reviews", "Courses assigned to you for review.",
+                "No course is waiting for your review.", "la-clipboard-check")
+MENU = tuple((shelf.title, shelf.address, shelf.icon)
+             for shelf in (MY_LEARNING, CATALOG, CREATED, RESOURCES, REVIEWS))

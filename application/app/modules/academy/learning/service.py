@@ -1,12 +1,15 @@
 """Enrolling in courses, moving through them and marking lessons done."""
 
+from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import date
 
 from ai_kit.errors import Rejected
 from service_kit.audit.service import AuditService
 from service_kit.columns import new_id
 from sqlalchemy.exc import IntegrityError
 
+from app.modules.academy.clock import utc_today
 from app.modules.academy.models import Course, Enrolment, Lesson
 from app.modules.academy.repository import Repository
 
@@ -43,8 +46,9 @@ class Progress:
 
 
 class EnrolmentService:
-    def __init__(self, repository: Repository, audit: AuditService) -> None:
-        self._repository, self._audit = repository, audit
+    def __init__(self, repository: Repository, audit: AuditService,
+                 today: Callable[[], date] = utc_today) -> None:
+        self._repository, self._audit, self._today = repository, audit, today
 
     async def enrol(self, learner_id: str, who: str, course_id: str) -> Enrolment | None:
         course = await self._repository.get(Course, course_id)
@@ -55,7 +59,7 @@ class EnrolmentService:
         existing = await self._repository.enrolment(learner_id, course_id)
         if existing is not None and existing.state != "unenrolled":
             return existing
-        if not await self._repository.catalog_visible(course_id):
+        if not await self._repository.catalog_visible(course_id, self._today()):
             raise Rejected("not_published")
         if existing is None:
             try:

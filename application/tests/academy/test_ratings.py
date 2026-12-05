@@ -4,6 +4,7 @@ from ai_kit.errors import Rejected
 from app.modules.academy.errors import message
 from app.modules.academy.ratings.service import average, text
 from app.modules.academy.models import Rating
+from tests.academy.conftest import approve, unpublish
 
 
 async def published_with_resource(s, owner="a"):
@@ -11,7 +12,7 @@ async def published_with_resource(s, owner="a"):
     resource = (await s.resources.add_link(owner, "Ann", "R", "", "https://example.com")).id
     course = (await s.courses.create(owner, "Ann", "C", "", s.general)).id
     await s.courses.add_lesson(owner, "Ann", course, "L", "n", resource)
-    await s.courses.publish(owner, "Ann", course)
+    await approve(s, course)
     return course, resource
 
 
@@ -111,7 +112,7 @@ def test_a_resource_cannot_be_rated_by_its_owner_nor_through_a_course_without_a_
         # a learner of another course that does not use the resource cannot rate it through the first course
         elsewhere = (await s.courses.create("d", "Dee", "E", "", s.general)).id
         await s.courses.add_lesson("d", "Dee", elsewhere, "L", "n", "")
-        await s.courses.publish("d", "Dee", elsewhere)
+        await approve(s, elsewhere)
         await s.learning.enrol("c", "Cy", elsewhere)
         assert await s.ratings.rate_resource("c", "Cy", elsewhere, resource, 5, "") is None
         assert await s.ratings.rate_resource("c", "Cy", course, resource, 5, "") is None
@@ -162,7 +163,7 @@ def test_deleting_a_course_removes_its_ratings_and_deleting_a_resource_removes_i
         await s.ratings.rate_course("b", "Bob", course, 5, "")
         await s.ratings.rate_resource("b", "Bob", course, resource, 4, "")
         await s.learning.unenrol("b", "Bob", course)
-        await s.courses.unpublish("a", "Ann", course)
+        await unpublish(s, course)
         await s.repository.delete_course(course)
         kept = await s.repository.find(Rating)
         assert [(r.target_kind, r.target_id) for r in kept] == [("resource", resource)]

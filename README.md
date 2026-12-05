@@ -8,7 +8,7 @@ One web application, running in Docker, made of modules:
 | Resume Builder | Analyzes PDF CVs, rates the CVs you choose against requirements and generates tailored CVs |
 | Interview Management | Stores PDF documents, writes interview questions from them, and manages the people invited to tests |
 | Staff Learning | Lets staff take tests as often as they like, see their growth by domain and download study materials; the Admin follows each person's progress |
-| Academy | Staff-made courses and resources for staff to learn from. Staff have the Academy menu, a working **Resources** page (add a PDF or a link, edit, share, delete, download, and read what others shared), and **Create Course** and **Course Catalog** (create a course of ordered lessons in a category, publish it, read other staff's courses), and **My Learning** (enrol, start, pause, resume and leave a course, mark lessons done and follow progress), and **ratings** (stars and comments on courses and the resources used in them; averages for all, comments for the author), plus the Admin's **Courses** oversight pages |
+| Academy | Staff-made courses and resources for staff to learn from. Staff have the Academy menu, a working **Resources** page (add a PDF or a link, edit, share, delete, download, and read what others shared), and **Create Course** and **Course Catalog** (create a course of ordered lessons in a category, submit it for review, read other staff's approved courses), **Reviews** (courses assigned to you to review), and **My Learning** (enrol, start, pause, resume and leave a course, mark lessons done and follow progress), and **ratings** (stars and comments on courses and the resources used in them; averages for all, comments for the author), plus the Admin's **Courses** oversight pages |
 | Settings | Sets the AI gateway, upload limits and the portal's link address from the browser, without a Docker restart |
 
 The modules share one Admin sign-in, menu, dashboard and audit log. Test takers use a separate portal. In Data Management, choosing tables,
@@ -320,7 +320,7 @@ Admin, with the username and password the Admin gave them on the **Participants*
 | Role | Signs in at | Sees |
 |---|---|---|
 | Admin | The Admin app | Everything, plus **Domains**, **Study materials** and **Staff progress** under Staff Learning, and **Courses** under Academy |
-| Staff | The Admin app | Only their own menu: **Dashboard**, **Tests**, **My results** and an **Academy** dropdown (**My Learning**, **Course Catalog**, **Create Course**, **Resources**). No Admin page opens for them |
+| Staff | The Admin app | Only their own menu: **Dashboard**, **Tests**, **My results** and an **Academy** dropdown (**My Learning**, **Course Catalog**, **Create Course**, **Resources**, **Reviews**). No Admin page opens for them |
 | Candidate | The test portal | Only their assigned tests. A candidate cannot sign in to the Admin app |
 
 1. **Make someone staff:** on **Participants**, edit a candidate and choose **Staff** (or add the person as
@@ -348,18 +348,26 @@ Admin, with the username and password the Admin gave them on the **Participants*
    **Academy > Create Course** lists your courses with their category and status (a coloured badge) and a **New course** form
    with a required **Category** picker; the edit page
    changes the title, category and description, adds, edits, reorders and deletes lessons (a note, a resource of your own, or
-   both), and publishes or unpublishes the course (it needs at least one lesson). Other staff see only published
-   courses, in **Academy > Course Catalog** (author, description, lesson count), and open them read-only; a draft is 404 to
-   everyone but its author. The Catalog also shows each course's learners and an **Enrol** button (or an **Enrolled**
+   both), and **Submit**s the course for review (it needs at least one lesson) or **Withdraw**s it. Authors no longer
+   publish directly. A course goes Draft, Submitted, In review, Approved; a reviewer or the Admin can also send it to
+   Changes requested or On hold (feedback required), and the author sees the latest feedback on **Create Course** and the
+   full history on the edit page (a timeline of every move, who made it and when). The edit page opens only while the
+   course's status allows author edits (Draft, Changes requested, Unpublished); otherwise it is read-only. A course can
+   be deleted only while it is editable, not in the Catalog, and has no learners. Other staff see only approved
+   courses, in **Academy > Course Catalog** (author, description, lesson count), and open them read-only; any other
+   course is 404 to everyone but its author and its assigned reviewers (the Admin uses the Admin pages). A course the Admin gave start and
+   end dates (UTC, inclusive, either may be empty) shows in the Catalog and takes new enrolments only inside them; people
+   already enrolled keep access. **Academy > Reviews** lists the courses the Admin assigned to you, with their
+   author and status, each linking to the course page, where the buttons your role allows (Start review, Approve, Request changes, Put on hold, Resume review) are; the page says
+   "No course is waiting for your review." when empty. A reviewer can read the course and download its resources while assigned. The Catalog also shows each course's learners and an **Enrol** button (or an **Enrolled**
    link). **Academy > My Learning** lists the courses you are enrolled in with their state (Enrolled, In progress, Paused
    or Completed), a progress bar and `done of total lessons`; **Open** shows the course and **Leave** unenrols you. On
    a course page you can **Start**, **Pause**, **Resume** or **Leave** (only the buttons valid for the current state
    appear) and mark each lesson **Mark done** or **Undo**; marking a lesson in an enrolled course starts it, and a
    paused course asks you to resume first. Completed is worked out, not stored: every lesson done in a course that has
    lessons. Leaving keeps your progress, so enrolling again restores it. You cannot enrol in your own course or in a
-   draft. If the author unpublishes a course you are in, you keep reading it and downloading its resources until you
-   leave; a published course stays readable to everyone. A course with enrolled learners cannot be deleted (the page
-   says why; unpublish it instead).
+   course that is not available. If the Admin unpublishes a course you are in, you keep reading it and downloading its resources until you
+   leave. A course with enrolled learners cannot be deleted (the page says why).
    **Ratings:** anyone who has enrolled in a course (even if they later left) can rate it from 1 to 5 stars with an
    optional comment on the course page, and can change the rating later (it cannot be removed); the course's author
    cannot rate their own course. The same learners can rate each resource used in one of the course's lessons, except
@@ -377,11 +385,16 @@ Admin, with the username and password the Admin gave them on the **Participants*
    contract, so Staff Learning never imports it.
 9. **Academy courses** (Admin): **Academy > Courses** lists every course with its author, status (for example Draft, Approved
    or **Unpublished**, from the status table), lessons, learners and rating. A course's page shows its learners with state and progress,
-   every rating comment with the rater's name (plain text, escaped, line breaks kept) and the lesson titles. **Unpublish**
-   moves an approved course to the Unpublished status and locks it: its author cannot publish it again (the page tells them to ask an
-   administrator), it leaves the Course Catalog, and enrolled learners keep reading it. **Republish** unlocks it and publishes it
-   again; repeating either is harmless. Both are recorded in **Audit log** ("Unpublished course (Admin)", "Republished
-   course (Admin)"). Only the Admin can open these pages; staff get 403. The **Dashboard** has an Academy section with
+   every rating comment with the rater's name (plain text, escaped, line breaks kept) and the lesson titles. The
+   course page has four cards. **Review** shows the status and the moves open to the Admin, with one feedback box
+   (required for Request changes, Put on hold and Unpublish): Start review, Approve, Request changes, Put on hold and Resume
+   review, and, from Approved only the Admin can **Unpublish** (leaves the Course Catalog; learners already enrolled keep
+   reading it; the author can only leave Unpublished by submitting again), **Put on hold** or, from Unpublished, **Republish**. **Reviewers** assigns and removes
+   staff reviewers for the course (never its author). **Availability** sets the start and end dates ("The end date cannot
+   be before the start date." and "Enter dates as year-month-day." are the errors). **History** is the timeline of moves.
+   A move that is no longer allowed (for example because someone else acted first) shows a message on the page and changes
+   nothing. Every move, reviewer change and date change is recorded in **Audit log** (for example "Submitted course for
+   review", "Approved course", "Unpublished course", "Changed course dates", "Changed course reviewers"). Only the Admin can open these pages; staff get 403. The **Dashboard** has an Academy section with
    Courses, Published courses, Learners (enrolments not left) and Completions. The course domain tag is left out of the
    Academy and will be handled in a later phase.
 10. **Categories and statuses** (Academy phase 7): every course has a category. Categories are data (table
@@ -391,8 +404,10 @@ Admin, with the username and password the Admin gave them on the **Participants*
    shows "Choose an active category for the course." and keeps what you typed. Statuses are data too (table
    `academy_course_status`: key, label, badge tone, sort and the flags `in_catalog`, `author_can_edit`, `is_initial`);
    the seeded set is Draft, Submitted, In review, Changes requested, On hold, Approved and Unpublished, and the Catalog
-   shows the courses whose status has `in_catalog`. Review and approval (submitting, reviewers, feedback) come in later
-   phases. The sidebar scrolls on a short window, with a thin scrollbar.
+   shows the courses whose status has `in_catalog`. Review (Academy phase 8): the moves between statuses are data too (table
+   `academy_status_transition`: action, from status, to status, role `author`, `reviewer` or `admin`, feedback needed; 15 rows
+   seeded), every move is stored in `academy_review_event` in the same step as the status change, and reviewers are assigned per
+   course in `academy_course_reviewer`. The sidebar scrolls on a short window, with a thin scrollbar.
 
 Deleting a participant also deletes their attempts, so their staff progress goes with them.
 
@@ -403,7 +418,9 @@ totals, growth and attempts table keep attempts of deleted requirements.
 **Upgrading:** migrations 0016 and 0017 run automatically on upgrade. 0016 adds the passage, quote and document
 name to stored questions; attempts made before it show **Source not recorded** in the review. 0017
 creates the domain tables. Migration 0023 (Academy) creates the category and status tables, seeds the seven statuses and a
-"General" category, and maps every existing course onto a status and into General.
+"General" category, and maps every existing course onto a status and into General. Migration 0024 (Academy review) drops the
+course `locked` flag (a locked course keeps its Unpublished status), adds the start and end dates, and creates the transition,
+review event and reviewer tables with the 15 seeded moves; existing courses keep their status, so Approved ones stay in the Catalog.
 
 ## Add a database connection
 
@@ -531,6 +548,6 @@ docker stop rs-throwaway
 | `shared/ui_kit/` | Reusable components, one folder each with its template and CSS |
 | `shared/service_kit/` | Settings, logging, audit, login, web setup, data access and paging |
 | `shared/ai_kit/` | Model client, PDF reading, text vectors, file storage, background jobs, and `graph/`: the batch kit (retry, pause, per-item workers, checkpoints, runner) |
-| `docs/` | [Architecture](docs/architecture.md), and each module's design and plans. [Staff Learning](docs/staff_learning/design.md) is built; see the Staff Learning section above. The [Academy](docs/academy/design.md) (staff-made courses) is built, all six phases (the menu, Resources, courses, enrolment with progress, ratings, and Admin oversight) |
+| `docs/` | [Architecture](docs/architecture.md), and each module's design and plans. [Staff Learning](docs/staff_learning/design.md) is built; see the Staff Learning section above. The [Academy](docs/academy/design.md) (staff-made courses) is built through phase 8 (the menu, Resources, courses, enrolment with progress, ratings, Admin oversight, categories and statuses, and the review workflow) |
 | `system_designs/` | System and data flow diagrams |
 | `.claude/skills/git-workflow/` | Rules for commits, commit messages, branches and merges |

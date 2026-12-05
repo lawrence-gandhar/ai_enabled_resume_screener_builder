@@ -2,7 +2,7 @@ import pytest
 from ai_kit.errors import Rejected
 
 from app.modules.academy.models import Course, CourseStatus
-from tests.academy.conftest import status_key
+from tests.academy.conftest import approve, status_key, unpublish
 
 
 async def course_with_lesson(s, owner="a", title="C"):
@@ -64,12 +64,14 @@ def test_new_courses_start_in_the_initial_status(run):
     run(scenario)
 
 
-def test_publish_moves_to_the_catalog_status_and_unpublish_back(run):
+def test_approving_moves_to_the_catalog_status_and_unpublishing_back(run):
     async def scenario(s):
         course = await course_with_lesson(s)
-        published = await s.courses.publish("a", "Ann", course)
+        await approve(s, course)
+        published = await s.repository.get(Course, course)
         assert (await s.statuses.get(published.status_id)).in_catalog is True
-        back = await s.courses.unpublish("a", "Ann", course)
+        await unpublish(s, course)
+        back = await s.repository.get(Course, course)
         assert (await s.statuses.get(back.status_id)).in_catalog is False
 
     run(scenario)
@@ -95,26 +97,12 @@ def test_enrolment_is_refused_for_a_course_whose_status_is_not_in_catalog(run):
     async def scenario(s):
         row = await add_status(s, in_catalog=False)
         course = await course_with_lesson(s)
-        await s.courses.publish("a", "Ann", course)
+        await approve(s, course)
         await s.repository.change(Course, course, status_id=row.id)
         with pytest.raises(Rejected) as error:
             await s.learning.enrol("b", "Bob", course)
         assert error.value.code == "not_published"
         await s.repository.change(CourseStatus, row.id, in_catalog=True)
         assert (await s.learning.enrol("b", "Bob", course)).course_id == course
-
-    run(scenario)
-
-
-def test_admin_unpublish_locks_and_republish_restores(run):
-    async def scenario(s):
-        course = await course_with_lesson(s)
-        await s.courses.publish("a", "Ann", course)
-        done = await s.admin.unpublish("root", course)
-        assert (await status_key(s, done), done.locked) == ("unpublished", True)
-        assert await s.courses.catalog("z") == []
-        back = await s.admin.republish("root", course)
-        assert (await status_key(s, back), back.locked) == ("approved", False)
-        assert len(await s.courses.catalog("z")) == 1
 
     run(scenario)

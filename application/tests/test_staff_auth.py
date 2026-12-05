@@ -7,12 +7,12 @@ from litestar.stores.memory import MemoryStore
 from litestar.testing import TestClient
 from service_kit.auth.limiter import MemoryLoginLimiter
 from service_kit.db import Base
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session
 
 from app.main import create_app
-from app.modules.academy.models import Category, CourseStatus
-from app.modules.academy.statuses.seed import SEED_STATUSES
+from app.modules.academy.models import Category, CourseStatus, StatusTransition
+from app.modules.academy.statuses.seed import SEED_STATUSES, SEED_TRANSITIONS
 from tests.interview_management.conftest import world  # noqa: F401  (fixture)
 from tests.interview_management.test_portal import SECRET, Admin, ok
 from tests.resume_builder.fakes import MemoryVectorStore
@@ -30,6 +30,11 @@ def admin(world):  # noqa: F811
                                       author_can_edit=author_can_edit, is_initial=is_initial)
                          for key, label, tone, sort, in_catalog, author_can_edit, is_initial in SEED_STATUSES])
         session.add(Category(name="General"))
+        session.flush()
+        ids = {status.key: status.id for status in session.scalars(select(CourseStatus)).all()}
+        session.add_all([StatusTransition(action=action, label=label, from_status_id=ids[source],
+                                          to_status_id=ids[target], role=role, needs_feedback=feedback, sort=sort)
+                         for action, label, source, target, role, feedback, sort in SEED_TRANSITIONS])
         session.commit()
     return Admin(world)
 
@@ -41,6 +46,7 @@ def web(admin, world):  # noqa: F811
                      model=world.model, vectors=MemoryVectorStore(), model_status=world.model,
                      document_vectors=world.vectors)
     with TestClient(app) as client:
+        client.db_url = world.settings.database_url.get_secret_value().replace("+aiosqlite", "")  # for tests that set up courses directly
         yield client
 
 
