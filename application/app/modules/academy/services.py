@@ -3,7 +3,9 @@
 from dataclasses import dataclass
 
 from app.module import ExamGateway
+from app.modules.academy.admin.analytics import AnalyticsService
 from app.modules.academy.admin.service import AdminService
+from app.modules.academy.categories.admin import CategoryAdminService
 from app.modules.academy.categories.service import CategoryService
 from app.modules.academy.courses.service import CourseService
 from app.modules.academy.learning.service import EnrolmentService
@@ -24,3 +26,5 @@ class Services:
     statuses: StatusService
     categories: CategoryService
     reviews: ReviewService
+    category_admin: CategoryAdminService
+    analytics: AnalyticsService

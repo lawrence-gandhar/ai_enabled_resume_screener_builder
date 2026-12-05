@@ -39,7 +39,7 @@
     {% endcall %}
   </form>
   <div class="p-3 pt-0">
-    <form method="post" action="{{ base }}/delete" class="d-inline" onsubmit="return confirm('Delete this course and its lessons?')">
+    <form method="post" action="{{ base }}/delete" class="d-inline" data-confirm="Delete this course and its lessons?">
       <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
       <button type="submit" class="btn btn-sm btn-light"><i class="las la-trash"></i>Delete course</button>
     </form>

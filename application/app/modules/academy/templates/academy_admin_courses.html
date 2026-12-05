@@ -4,19 +4,40 @@
 {% from "page_grid/page_grid.html" import page_stack %}
 {% from "card/card.html" import card %}
 {% from "empty_state/empty_state.html" import empty_state %}
+{% macro choice(name, label, items, selected) %}
+  <div><label class="form-label" for="f_{{ name }}">{{ label }}</label>
+    <select class="form-select" id="f_{{ name }}" name="{{ name }}">
+      <option value="">All</option>
+      {% for item in items %}<option value="{{ item.id }}"{% if item.id == selected %} selected{% endif %}>{{ item.label }}</option>{% endfor %}
+    </select></div>
+{% endmacro %}
 {% block content %}
 {{ page_header(title, subtitle) }}
 {% call page_stack() %}
+  {% if notice %}<div class="alert alert-success" role="status">{{ notice }}</div>{% endif %}
+  {% call card("Filter") %}
+    <form method="get" action="{{ clear }}" class="p-3 d-flex flex-wrap gap-3 align-items-end">
+      <div><label class="form-label" for="f_q">Title</label>
+        <input class="form-control" type="search" id="f_q" name="q" value="{{ filters.text }}"></div>
+      {{ choice("status", "Status", statuses, filters.status_id) }}
+      {{ choice("category", "Category", categories, filters.category_id) }}
+      {{ choice("author", "Author", authors, filters.author_id) }}
+      <div class="form-check mb-2"><input class="form-check-input" type="checkbox" id="f_waiting" name="waiting" value="1"{% if filters.waiting %} checked{% endif %}>
+        <label class="form-check-label" for="f_waiting">Waiting for review</label></div>
+      <button type="submit" class="btn btn-sm btn-light"><i class="las la-filter"></i>Filter</button>
+      <a class="btn btn-sm btn-light" href="{{ clear }}">Clear</a>
+    </form>
+  {% endcall %}
   {% call card("Courses") %}
     {% if courses %}
     <div class="ui-table"><table class="table mb-0">
-      <thead><tr><th scope="col">Title</th><th scope="col">Author</th><th scope="col">Status</th><th scope="col">Lessons</th><th scope="col">Learners</th><th scope="col">Rating</th></tr></thead>
+      <thead><tr><th scope="col">Title</th><th scope="col">Author</th><th scope="col">Category</th><th scope="col">Status</th><th scope="col">Availability</th><th scope="col">Lessons</th><th scope="col">Learners</th><th scope="col">Rating</th></tr></thead>
       <tbody>{% for item in courses %}
-        <tr><td><a href="{{ item.view }}">{{ item.title }}</a></td><td>{{ item.author }}</td>
-          <td>{{ badge({"label": item.status, "tone": item.status_tone}) }}</td><td>{{ item.lessons }}</td><td>{{ item.learners }}</td><td>{{ item.rating }}</td></tr>
+        <tr><td><a href="{{ item.view }}">{{ item.title }}</a></td><td>{{ item.author }}</td><td>{{ item.category }}</td>
+          <td>{{ badge({"label": item.status, "tone": item.status_tone}) }}</td><td>{{ item.window }}</td><td>{{ item.lessons }}</td><td>{{ item.learners }}</td><td>{{ item.rating }}</td></tr>
       {% endfor %}</tbody>
     </table></div>
-    {% else %}{{ empty_state("No courses have been created yet.", "la-graduation-cap") }}{% endif %}
+    {% else %}{{ empty_state("No courses match." if filtered else "No courses have been created yet.", "la-graduation-cap") }}{% endif %}
   {% endcall %}
 {% endcall %}
 {% endblock %}

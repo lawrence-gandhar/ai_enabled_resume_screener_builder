@@ -6,12 +6,13 @@ from datetime import date
 from service_kit.web import when
 from ui_kit import Tile
 
-from app.modules.academy.admin.service import AdminCourse, AdminDetail, Overview
+from app.modules.academy.admin.service import AdminCourse, AdminDetail, CourseFilters, Overview
 from app.modules.academy.presenters.reviews import NOTICES as REVIEW_NOTICES
 from app.modules.academy.reviews.service import Reviewer
 
-PATH = "/academy/admin/courses"
-NOTICES = {**REVIEW_NOTICES, "assigned": "Reviewer assigned.", "removed": "Reviewer removed.",
+BASE = "/academy/admin"
+PATH = f"{BASE}/courses"
+NOTICES = {**REVIEW_NOTICES, "deleted": "Course deleted.", "assigned": "Reviewer assigned.", "removed": "Reviewer removed.",
            "dates": "Availability saved."}
 
 
@@ -24,12 +25,25 @@ class Row:
     lessons: int
     learners: int
     rating: str
+    category: str
+    window: str
     view: str
+
+
+def filters(query: dict) -> CourseFilters:
+    """The list's filters from its query string; anything unknown simply matches nothing."""
+    return CourseFilters(query.get("q", "").strip(), query.get("status", ""), query.get("category", ""),
+                         query.get("author", ""), query.get("waiting", "") == "1")
+
+
+def options(pairs) -> list[dict]:
+    """The (id, label) pairs of a filter's select."""
+    return [{"id": value, "label": label} for value, label in pairs]
 
 
 def rows(courses: list[AdminCourse]) -> list[Row]:
     return [Row(item.course.title, item.author, item.status.label, item.status.tone, item.lessons, item.learners, item.rating.text,
-                f"{PATH}/{item.course.id}") for item in courses]
+                item.category, item.window, f"{PATH}/{item.course.id}") for item in courses]
 
 
 @dataclass(frozen=True)

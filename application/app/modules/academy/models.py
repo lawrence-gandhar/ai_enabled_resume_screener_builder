@@ -51,6 +51,7 @@ class CourseStatus(Base):
     in_catalog: Mapped[bool] = mapped_column(Boolean, default=False)
     author_can_edit: Mapped[bool] = mapped_column(Boolean, default=False)
     is_initial: Mapped[bool] = mapped_column(Boolean, default=False)
+    awaiting_review: Mapped[bool] = mapped_column(Boolean, default=False)
     active: Mapped[bool] = mapped_column(Boolean, default=True)
 
 

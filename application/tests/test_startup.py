@@ -338,7 +338,7 @@ def test_migration_seed_matches_the_app_seed():
     spec = importlib.util.spec_from_file_location("migration_0023", path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    assert tuple(tuple(row) for row in module.STATUSES) == tuple(tuple(row) for row in SEED_STATUSES)
+    assert tuple(tuple(row) for row in module.STATUSES) == tuple(tuple(row[:7]) for row in SEED_STATUSES)
 
 
 def _config_at_0023(tmp_path, monkeypatch):
@@ -404,3 +404,44 @@ def test_migration_transition_seed_matches_the_app_seed():
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     assert tuple(tuple(row) for row in module.TRANSITIONS) == tuple(tuple(row) for row in SEED_TRANSITIONS)
+
+
+def _config_at_0024(tmp_path, monkeypatch):
+    from alembic import command
+
+    url, config = _config_at_0023(tmp_path, monkeypatch)
+    command.upgrade(config, "0024")
+    return url, config
+
+
+def test_upgrading_to_0025_flags_the_statuses_that_wait_for_review(tmp_path, monkeypatch):
+    from alembic import command
+
+    from app.modules.academy.statuses.seed import SEED_STATUSES
+
+    url, config = _config_at_0024(tmp_path, monkeypatch)
+    submitted = _course_rows(url, "SELECT id FROM academy_course_status WHERE key = 'submitted'")[0][0]
+    from sqlalchemy import create_engine, text
+
+    engine = create_engine(url)
+    try:
+        with engine.begin() as connection:
+            connection.execute(text(f"UPDATE academy_course SET status_id = '{submitted}' WHERE id = 'c1'"))
+    finally:
+        engine.dispose()
+    command.upgrade(config, "0025")
+    flags = {r[0]: r[1] for r in _course_rows(url, "SELECT key, awaiting_review FROM academy_course_status")}
+    assert flags == {row[0]: int(row[7]) for row in SEED_STATUSES}
+    assert {key for key, flag in flags.items() if flag} == {"submitted", "in_review"}
+    assert _course_rows(url, "SELECT status_id FROM academy_course WHERE id = 'c1'")[0][0] == submitted
+
+
+def test_downgrading_to_0024_drops_the_awaiting_review_flag(tmp_path, monkeypatch):
+    from alembic import command
+
+    url, config = _config_at_0024(tmp_path, monkeypatch)
+    command.upgrade(config, "0025")
+    command.downgrade(config, "0024")
+    assert "awaiting_review" not in {r[1] for r in _course_rows(url, "PRAGMA table_info(academy_course_status)")}
+    assert len(_course_rows(url, "SELECT id FROM academy_course_status")) == 7
+    command.upgrade(config, "0025")

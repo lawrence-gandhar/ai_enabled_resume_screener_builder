@@ -29,3 +29,8 @@ class StatusService:
         if not found:
             raise LookupError("no course status is flagged as initial")
         return found[0]
+
+    async def awaiting_ids(self) -> set[str]:
+        """The IDs of the statuses that mean a course is waiting for a reviewer."""
+        found = await self._repository.find(CourseStatus, CourseStatus.awaiting_review.is_(True))
+        return {status.id for status in found}

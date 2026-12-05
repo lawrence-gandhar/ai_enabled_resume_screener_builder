@@ -9,8 +9,10 @@ from service_kit.db import Base, create_engine_and_sessions
 from sqlalchemy import select
 
 from app.config import load_settings
+from app.modules.academy.admin.analytics import AnalyticsService
 from app.modules.academy.admin.service import AdminService
 from app.modules.academy import models as academy_models  # noqa: F401  (registers the tables)
+from app.modules.academy.categories.admin import CategoryAdminService
 from app.modules.academy.categories.service import CategoryService
 from app.modules.academy.courses.service import CourseService
 from app.modules.academy.learning.service import EnrolmentService
@@ -35,8 +37,9 @@ def run(settings_values, tmp_path):
             async with sessions() as session:
                 session.add_all([academy_models.CourseStatus(
                     key=key, label=label, tone=tone, sort=sort, in_catalog=in_catalog,
-                    author_can_edit=author_can_edit, is_initial=is_initial)
-                    for key, label, tone, sort, in_catalog, author_can_edit, is_initial in SEED_STATUSES])
+                    author_can_edit=author_can_edit, is_initial=is_initial, awaiting_review=awaiting_review)
+                    for key, label, tone, sort, in_catalog, author_can_edit, is_initial,
+                         awaiting_review in SEED_STATUSES])
                 session.add(general)
                 await session.flush()
                 ids = {status.key: status.id for status in (await session.scalars(
@@ -64,8 +67,10 @@ def run(settings_values, tmp_path):
 
                 exams = SimpleNamespace(staff_members=staff_members)
                 return await scenario(SimpleNamespace(
-                    staff=staff, general=general_id, statuses=statuses, categories=categories,
-                    admin=AdminService(repository, audit, exams, statuses),
+                    staff=staff, exams=exams, general=general_id, statuses=statuses, categories=categories,
+                    category_admin=CategoryAdminService(repository, audit),
+                    admin=AdminService(repository, audit, exams, statuses, categories),
+                    analytics=lambda today=None: AnalyticsService(repository, statuses, categories, *([lambda: today] if today else [])),
                     ids=ids, transitions=transition_ids, reviews=ReviewService(repository, statuses, audit, exams),
                     repository=repository, audit=audit, files=files, folder=folder, resources=resources,
                     courses=CourseService(repository, resources, statuses, categories, audit),

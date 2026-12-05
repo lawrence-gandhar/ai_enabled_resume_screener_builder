@@ -60,13 +60,28 @@ def test_academy_needs_a_sign_in(admin, web, address):  # noqa: F811
     assert reply.status_code == 303 and reply.headers["location"].startswith("/login")
 
 
-def test_the_admin_menu_has_academy_courses_but_not_the_staff_pages(admin, web):  # noqa: F811
+def test_the_admin_menu_has_the_academy_management_dropdown_but_not_the_staff_pages(admin, web):  # noqa: F811
     sign_in(web, "admin", ADMIN_PASSWORD)
     page = get(web, "/").text
-    assert 'href="/academy/admin/courses"' in page
+    assert page.count("<details") == 1 and "Academy Management" in page
+    dropdown = page.split("<details", 1)[1].split("</details>", 1)[0]
+    hrefs = ("/academy/admin/analytics", "/academy/admin/categories", "/academy/admin/courses")
+    positions = [dropdown.index(f'href="{address}"') for address in hrefs]
+    assert positions == sorted(positions)
+    labels = [dropdown.index(label) for label in ("Analytics", "Category Management", "Course Management")]
+    assert labels == sorted(labels)
+    assert ">Courses<" not in dropdown and "open" not in opening(page)
     for staff_only in ("/academy/created", "/academy/catalog", "/academy/resources"):
         assert f'href="{staff_only}"' not in page
-    assert 'href="/academy"' not in page and "<details" not in page
+    assert 'href="/academy"' not in page
+    for flat in ("Dashboard", "Audit log"):
+        assert flat in page.split("</details>", 1)[0] + page.split("</details>", 1)[1]
+
+
+def test_the_admin_dropdown_is_open_on_a_course_management_page(admin, web):  # noqa: F811
+    sign_in(web, "admin", ADMIN_PASSWORD)
+    reply = get(web, "/academy/admin/courses")
+    assert reply.status_code == 200 and "open" in opening(reply.text)
 
 
 def test_the_academy_menu_labels_come_in_order(admin, web):  # noqa: F811

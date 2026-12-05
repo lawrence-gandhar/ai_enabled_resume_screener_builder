@@ -1,9 +1,9 @@
 """The module's data access: the shared repository plus the Academy's own queries."""
 
-from datetime import date
+from datetime import date, datetime
 
 from service_kit.repository import Repository as SharedRepository
-from sqlalchemy import and_, delete, func, or_, select, update
+from sqlalchemy import and_, case, delete, func, not_, or_, select, update
 
 from app.modules.academy.models import (
     Category, Course, CourseReviewer, CourseStatus, Enrolment, Lesson, LessonProgress, Rating, Resource, ReviewEvent,
@@ -23,6 +23,12 @@ class Repository(SharedRepository):
         query = select(Lesson.course_id, func.count()).where(Lesson.course_id.in_(course_ids)).group_by(Lesson.course_id)
         async with self._sessions() as session:
             return {course_id: count for course_id, count in await session.execute(query)}
+
+    async def category_course_counts(self) -> dict[str, int]:
+        """How many courses each category has, in one query; a category with none is absent."""
+        query = select(Course.category_id, func.count()).group_by(Course.category_id)
+        async with self._sessions() as session:
+            return {category_id: count for category_id, count in await session.execute(query)}
 
     async def lessons_of(self, course_id: str) -> list[Lesson]:
         return await self.find(Lesson, Lesson.course_id == course_id, order=Lesson.position)
@@ -48,11 +54,26 @@ class Repository(SharedRepository):
         return {status.id: status for status in await self.find(CourseStatus)}
 
     @staticmethod
-    def _available(today: date):
+    def _started(today: date):
+        return or_(Course.starts_on.is_(None), Course.starts_on <= today)
+
+    @staticmethod
+    def _not_ended(today: date):
+        return or_(Course.ends_on.is_(None), Course.ends_on >= today)
+
+    @classmethod
+    def _available(cls, today: date):
         """The status is in the catalog and today is inside the course's dates; an empty date is open."""
-        return and_(CourseStatus.in_catalog.is_(True),
-                    or_(Course.starts_on.is_(None), Course.starts_on <= today),
-                    or_(Course.ends_on.is_(None), Course.ends_on >= today))
+        return and_(CourseStatus.in_catalog.is_(True), cls._started(today), cls._not_ended(today))
+
+    async def windows(self, today: date) -> dict[str, str]:
+        """Every course's availability today, from the same rule the catalog uses."""
+        window = case((CourseStatus.in_catalog.is_(False), "Not in catalog"),
+                      (not_(self._started(today)), "Not started"),
+                      (not_(self._not_ended(today)), "Ended"), else_="Open")
+        query = select(Course.id, window).join(CourseStatus, CourseStatus.id == Course.status_id)
+        async with self._sessions() as session:
+            return {course_id: label for course_id, label in await session.execute(query)}
 
     async def resource_in_catalog_course(self, resource_id: str, today: date) -> bool:
         query = (select(Lesson.id).join(Course, Course.id == Lesson.course_id)
@@ -101,6 +122,20 @@ class Repository(SharedRepository):
     async def all_courses(self) -> list[Course]:
         """Every course, newest first."""
         return await self.find(Course, order=Course.created_at.desc())
+
+    async def courses_matching(self, text: str = "", status_ids: set[str] | None = None, category_id: str = "",
+                               author_id: str = "") -> list[Course]:
+        """Courses whose title contains the text and that match each given field; newest first."""
+        where = []
+        if text:
+            where.append(Course.title.icontains(text, autoescape=True))
+        if status_ids is not None:
+            where.append(Course.status_id.in_(status_ids))
+        if category_id:
+            where.append(Course.category_id == category_id)
+        if author_id:
+            where.append(Course.owner_id == author_id)
+        return await self.find(Course, *where, order=Course.created_at.desc())
 
     async def enrolments_for_course(self, course_id: str) -> list[Enrolment]:
         """Every enrolment in the course in any state, oldest first."""
@@ -257,3 +292,28 @@ class Repository(SharedRepository):
     async def remove_reviewer(self, course_id: str, reviewer_id: str) -> None:
         await self.remove(CourseReviewer, CourseReviewer.course_id == course_id,
                           CourseReviewer.reviewer_id == reviewer_id)
+
+    async def course_counts_by_status(self) -> dict[str, int]:
+        """How many courses are in each status, in one query; a status with none is absent."""
+        query = select(Course.status_id, func.count()).group_by(Course.status_id)
+        async with self._sessions() as session:
+            return {status_id: count for status_id, count in await session.execute(query)}
+
+    async def course_counts_by_category(self) -> dict[str, int]:
+        """How many courses each category ID has, an empty ID meaning none; one query."""
+        return await self.category_course_counts()
+
+    async def course_created_dates(self) -> list[datetime]:
+        """When every course was created."""
+        async with self._sessions() as session:
+            return list(await session.scalars(select(Course.created_at)))
+
+    async def all_events(self) -> list[ReviewEvent]:
+        """Every review event, grouped by course and oldest first within each."""
+        query = select(ReviewEvent).order_by(ReviewEvent.course_id, ReviewEvent.created_at)
+        async with self._sessions() as session:
+            return list(await session.scalars(query))
+
+    async def active_enrolments(self) -> list[Enrolment]:
+        """Every enrolment that was not left, in one query."""
+        return await self.find(Enrolment, Enrolment.state != "unenrolled")

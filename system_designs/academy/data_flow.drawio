@@ -188,4 +188,78 @@
       </root>
     </mxGraphModel>
   </diagram>
+  <diagram name="Academy - Management" id="ac-manage">
+    <mxGraphModel dx="1364" dy="1243" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="0" pageScale="1" pageWidth="827" pageHeight="1169" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="m_legend" value="Phase 9 (built): Academy Management&lt;br&gt;Admin only, permission manage_academy" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" parent="1" vertex="1">
+          <mxGeometry x="0" y="-120" width="260" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="m_menu" value="Admin sidebar&lt;br&gt;dropdown Academy Management" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" parent="1" vertex="1">
+          <mxGeometry x="0" y="40" width="200" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="m_cat" value="Category Management&lt;br&gt;/academy/admin/categories: add, rename, move, activate, deactivate" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" parent="1" vertex="1">
+          <mxGeometry x="280" y="-100" width="260" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="m_course" value="Course Management&lt;br&gt;/academy/admin/courses: filters q, status, category, author, waiting" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" parent="1" vertex="1">
+          <mxGeometry x="280" y="40" width="260" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="m_ana" value="Analytics&lt;br&gt;/academy/admin/analytics: tiles, bars (progress), weekly, top five" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" parent="1" vertex="1">
+          <mxGeometry x="280" y="180" width="260" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="m_delete" value="Delete course&lt;br&gt;POST /academy/admin/courses/id/delete, refused while anyone is enrolled" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" parent="1" vertex="1">
+          <mxGeometry x="620" y="40" width="260" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="m_cascade" value="Cascade (one transaction)&lt;br&gt;progress, enrolments, lessons, ratings, review events, reviewers, course" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" parent="1" vertex="1">
+          <mxGeometry x="960" y="40" width="260" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="m_audit" value="Audit log&lt;br&gt;category.* labels, Deleted course" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" parent="1" vertex="1">
+          <mxGeometry x="960" y="-100" width="220" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="t_cat" value="academy_category&lt;br&gt;id, name, parent_id, active, sort" style="shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=8;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" parent="1" vertex="1">
+          <mxGeometry x="620" y="-100" width="240" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="t_status" value="academy_course_status&lt;br&gt;flag awaiting_review (migration 0025): Submitted, In review" style="shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=8;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" parent="1" vertex="1">
+          <mxGeometry x="620" y="180" width="260" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="t_events" value="academy_review_event&lt;br&gt;read for the average review time" style="shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=8;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" parent="1" vertex="1">
+          <mxGeometry x="960" y="180" width="240" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="me1" value="" style="endArrow=classic;html=1;" parent="1" source="m_menu" target="m_cat" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="me2" value="" style="endArrow=classic;html=1;" parent="1" source="m_menu" target="m_course" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="me3" value="" style="endArrow=classic;html=1;" parent="1" source="m_menu" target="m_ana" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="me4" value="writes" style="endArrow=classic;html=1;" parent="1" source="m_cat" target="t_cat" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="me5" value="audited" style="endArrow=classic;html=1;" parent="1" source="m_cat" target="m_audit" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="me6" value="Admin only" style="endArrow=classic;html=1;" parent="1" source="m_course" target="m_delete" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="me7" value="if no learners" style="endArrow=classic;html=1;" parent="1" source="m_delete" target="m_cascade" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="me8" value="audited" style="endArrow=classic;html=1;" parent="1" source="m_cascade" target="m_audit" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="me9" value="waiting filter reads the flag" style="endArrow=classic;html=1;" parent="1" source="m_course" target="t_status" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="me10" value="waiting count reads the flag" style="endArrow=classic;html=1;" parent="1" source="m_ana" target="t_status" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="me11" value="reads" style="endArrow=classic;html=1;" parent="1" source="m_ana" target="t_events" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
 </mxfile>

@@ -22,7 +22,7 @@
           <td><div class="ui-table__actions">
             <a class="btn btn-sm btn-light" href="{{ item.edit }}"><i class="las la-pen"></i>Edit</a>
             {{ open_or_download(item) }}
-            <form method="post" action="{{ item.delete }}" class="d-inline" onsubmit="return confirm('Delete this resource?')">
+            <form method="post" action="{{ item.delete }}" class="d-inline" data-confirm="Delete this resource?">
               <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
               <button type="submit" class="btn btn-sm btn-light"><i class="las la-trash"></i>Delete</button>
             </form></div></td></tr>

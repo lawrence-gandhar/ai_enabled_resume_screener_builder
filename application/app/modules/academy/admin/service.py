@@ -1,11 +1,16 @@
 """What the Admin sees of every course; moving one between statuses is the reviews' job."""
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
+from typing import Callable
+
+from ai_kit.errors import Rejected
 
 from service_kit.audit.service import AuditService
 
 from app.module import CourseProgress, ExamGateway
+from app.modules.academy.categories.service import CategoryService
+from app.modules.academy.clock import utc_today
 from app.modules.academy.learning.service import label
 from app.modules.academy.models import Course, CourseStatus, Lesson
 from app.modules.academy.ratings.service import RatingService, Summary
@@ -23,6 +28,17 @@ class AdminCourse:
     lessons: int
     learners: int
     rating: Summary
+    category: str
+    window: str
+
+
+@dataclass(frozen=True)
+class CourseFilters:
+    text: str = ""
+    status_id: str = ""
+    category_id: str = ""
+    author_id: str = ""
+    waiting: bool = False
 
 
 @dataclass(frozen=True)
@@ -66,20 +82,38 @@ def _state(state: str, done: int, total: int) -> str:
 
 class AdminService:
     def __init__(self, repository: Repository, audit: AuditService, exams: ExamGateway,
-                 statuses: StatusService) -> None:
+                 statuses: StatusService, categories: CategoryService, today: Callable[[], date] = utc_today) -> None:
         self._repository, self._audit, self._exams, self._statuses = repository, audit, exams, statuses
+        self._categories, self._today = categories, today
         self._ratings = RatingService(repository, audit)
 
-    async def courses(self) -> list[AdminCourse]:
-        courses = await self._repository.all_courses()
+    async def courses(self, filters: CourseFilters = CourseFilters()) -> list[AdminCourse]:
+        wanted = await self._statuses.awaiting_ids() if filters.waiting else None
+        if filters.status_id:
+            wanted = {filters.status_id} if wanted is None else wanted & {filters.status_id}
+        courses = await self._repository.courses_matching(filters.text, wanted, filters.category_id, filters.author_id)
         ids = [c.id for c in courses]
         names = await self._names()
         statuses = await self._statuses.map()
         lessons = await self._repository.lesson_counts(ids)
         learners = await self._repository.learner_counts(ids)
         ratings = await self._ratings.summaries("course", ids)
-        return [AdminCourse(c, statuses[c.status_id], names.get(c.owner_id, FORMER), lessons.get(c.id, 0), learners.get(c.id, 0), ratings[c.id])
+        categories = await self._categories.labels()
+        windows = await self._repository.windows(self._today())
+        return [AdminCourse(c, statuses[c.status_id], names.get(c.owner_id, FORMER), lessons.get(c.id, 0), learners.get(c.id, 0),
+                            ratings[c.id], categories.get(c.category_id, ""), windows[c.id])
                 for c in courses]
+
+    async def delete(self, who: str, course_id: str) -> bool:
+        """Remove a course nobody is enrolled in; the Admin unpublishes one that has learners."""
+        course = await self._repository.get(Course, course_id)
+        if course is None:
+            return False
+        if await self._repository.has_learners(course_id):
+            raise Rejected("has_learners")
+        await self._repository.delete_course(course_id)
+        await self._audit.record(who, "course.delete", course.title, "success", {"course_id": course.id})
+        return True
 
     async def detail(self, course_id: str) -> AdminDetail | None:
         course = await self._repository.get(Course, course_id)

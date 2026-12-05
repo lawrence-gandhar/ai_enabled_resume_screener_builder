@@ -2,15 +2,13 @@
 
 import re
 
-import pytest
 
 from tests.academy.test_courses_web import COURSES, lesson, make, sam  # noqa: F401
 from tests.academy.test_learning_web import LESSONS, _ids, enrolled, mark, published
 from tests.academy.test_ratings_web import rate
 from tests.academy.test_resources_web import post, switch
-from tests.academy.conftest import approve_in_database, set_status_in_database
+from tests.academy.conftest import set_status_in_database
 from tests.interview_management.conftest import world  # noqa: F401  (fixture)
-from tests.interview_management.test_portal import SECRET
 from tests.test_staff_auth import ADMIN_PASSWORD, admin, get, sign_in, staff, web  # noqa: F401  (fixtures and helpers)
 
 ADMIN = "/academy/admin/courses"
@@ -28,7 +26,7 @@ def test_the_admin_sees_every_course_with_author_status_learners_and_rating(sam)
     switch(sam, "sam")
     make(sam, "Draft one")
     as_admin(sam)
-    page = get(sam, ADMIN).text
+    page = get(sam, ADMIN).text.split("<table", 1)[1]  # the table, not the filter form
     assert "Python" in page and "Draft one" in page and f"{ADMIN}/{cid}" in page
     assert "Sam" in page and "Approved" in page and "Draft" in page
     assert "4.0 (1)" in page and "Unpublish" not in page and "Lessons" in page and "Learners" in page
@@ -42,7 +40,8 @@ def test_the_admin_list_has_an_empty_state(sam):
 def test_the_admin_list_no_longer_offers_and_the_old_routes_no_longer_accept_unpublish_and_republish(sam):
     cid = published(sam)
     as_admin(sam)
-    assert "Unpublish" not in get(sam, ADMIN).text and "Republish" not in get(sam, ADMIN).text
+    table = get(sam, ADMIN).text.split("<table", 1)[1]
+    assert "Unpublish" not in table and "Republish" not in table
     assert post(sam, f"{ADMIN}/{cid}/unpublish").status_code == 404
     assert post(sam, f"{ADMIN}/{cid}/republish").status_code == 404
 
@@ -277,8 +276,8 @@ def test_admin_page_escapes_feedback_and_names(sam):
 
 def test_course_list_has_no_inline_actions(sam):
     cid = submitted(sam)
-    page = get(sam, ADMIN).text
-    assert "<form" not in page.split("<main", 1)[-1] and "Approve" not in page and f"{ADMIN}/{cid}/move" not in page
+    page = get(sam, ADMIN).text.split("<table", 1)[1]
+    assert "<form" not in page and "Approve" not in page and f"{ADMIN}/{cid}/move" not in page
 
 
 def test_admin_moves_appear_in_the_audit_log_with_labels(sam):
@@ -287,3 +286,66 @@ def test_admin_moves_appear_in_the_audit_log_with_labels(sam):
     admin_move(sam, cid, "unpublish", "Old")
     page = get(sam, "/audit").text
     assert "Approved course" in page and "Unpublished course" in page and "Python" in page
+
+
+def test_course_management_lists_columns_and_the_filter_form(sam):
+    cid = published(sam, "Python")
+    as_admin(sam)
+    page = get(sam, ADMIN).text
+    assert "Course Management" in page and "Academy courses" not in page
+    for column in ("Category", "Availability"):
+        assert f">{column}</th>" in page
+    assert "General" in page and "Open" in page
+    form = re.search(r'<form[^>]*method="get".*?</form>', page, re.S).group(0)
+    for name in ("q", "status", "category", "author", "waiting"):
+        assert f'name="{name}"' in form
+    assert "Waiting for review" in form and "Clear" in form and "Approved" in form and "Sam" in form
+    assert cid in page
+
+
+def test_filtered_urls_narrow_the_list_and_unknown_ids_give_an_empty_list(sam):
+    published(sam, "Python")
+    make(sam, "Draft one")
+    as_admin(sam)
+    narrowed = get(sam, f"{ADMIN}?q=draft").text
+    assert "Draft one" in narrowed and ">Python</a>" not in narrowed
+    assert ">Draft one</a>" not in get(sam, f"{ADMIN}?waiting=1").text
+    for query in ("status=nope", "category=nope", "author=nope"):
+        reply = get(sam, f"{ADMIN}?{query}")
+        assert reply.status_code == 200 and "</a>" in reply.text and ">Python</a>" not in reply.text
+
+
+def test_the_admin_deletes_a_course_without_learners_and_is_refused_with_learners(sam):
+    cid = published(sam, "Python")
+    switch(sam, "kim")
+    post(sam, f"{COURSES}/{cid}/enrol")
+    as_admin(sam)
+    page = get(sam, f"{ADMIN}/{cid}").text
+    assert f'action="{ADMIN}/{cid}/delete"' in page and "_csrf_token" in page
+    refused = post(sam, f"{ADMIN}/{cid}/delete")
+    assert refused.status_code == 200 and "unpublish" in refused.text.lower()
+    assert get(sam, f"{ADMIN}/{cid}").status_code == 200
+    switch(sam, "sam")
+    free = published(sam, "Go", ("One",))
+    as_admin(sam)
+    reply = post(sam, f"{ADMIN}/{free}/delete")
+    assert reply.status_code == 303 and reply.headers["location"].startswith(ADMIN)
+    assert "Course deleted." in get(sam, reply.headers["location"]).text
+    assert get(sam, f"{ADMIN}/{free}").status_code == 404
+    assert post(sam, f"{ADMIN}/nope/delete").status_code == 404
+
+
+def test_staff_get_403_on_delete_and_titles_are_escaped(sam):
+    cid = make(sam, "<script>alert(1)</script>")
+    assert post(sam, f"{ADMIN}/{cid}/delete").status_code == 403
+    as_admin(sam)
+    page = get(sam, ADMIN).text
+    assert "<script>alert(1)</script>" not in page and "&lt;script&gt;" in page
+
+
+def test_the_delete_form_asks_through_the_confirm_script_not_an_inline_handler(sam):
+    cid = published(sam, "Python")
+    as_admin(sam)
+    page = get(sam, f"{ADMIN}/{cid}").text
+    assert 'data-confirm="Delete this course? This cannot be undone."' in page and "onsubmit" not in page
+    assert '/static/components/confirm/confirm.js' in page

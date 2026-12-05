@@ -65,6 +65,12 @@
   {% call card("Ratings") %}
     <div class="p-3">{{ comment_list(course.comments) }}</div>
   {% endcall %}
+  {% call card("Delete course") %}
+    <div class="p-3">
+      <p class="text-muted">Deleting removes the course, its lessons, ratings and review history for good. A course with learners cannot be deleted; unpublish it instead.</p>
+      {{ post_button(base ~ "/delete", "Delete course", "la-trash", confirm="Delete this course? This cannot be undone.", tone="btn-link-danger") }}
+    </div>
+  {% endcall %}
   {% call card("Lessons") %}
     <div class="p-3">
       {% if course.lessons %}<ol class="mb-0">{% for lesson in course.lessons %}<li>{{ lesson }}</li>{% endfor %}</ol>
