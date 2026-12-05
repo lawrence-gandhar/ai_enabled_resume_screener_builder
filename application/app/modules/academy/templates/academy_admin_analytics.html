@@ -1,0 +1,26 @@
+{% extends "layout/layout.html" %}
+{% from "page_header/page_header.html" import page_header %}
+{% from "page_grid/page_grid.html" import page_stack %}
+{% from "card/card.html" import card %}
+{% from "tile/tile.html" import tile_grid %}
+{% from "bar_list/bar_list.html" import bar_list %}
+{% from "empty_state/empty_state.html" import empty_state %}
+{% block content %}
+{{ page_header(title, subtitle) }}
+{% call page_stack() %}
+  {{ tile_grid(tiles) }}
+  {% call card("Courses by status") %}{{ bar_list(by_status, "No courses have been created yet.") }}{% endcall %}
+  {% call card("Courses by category") %}{{ bar_list(by_category, "No courses have been created yet.") }}{% endcall %}
+  {% call card("New courses per week") %}{{ bar_list(weekly, "No courses were created in the last eight weeks.") }}{% endcall %}
+  {% call card("Most popular courses") %}
+    {% if top %}
+    <div class="ui-table"><table class="table mb-0">
+      <thead><tr><th scope="col">Course</th><th scope="col">Learners</th><th scope="col">Completions</th></tr></thead>
+      <tbody>{% for item in top %}
+        <tr><td><a href="{{ item.view }}">{{ item.title }}</a></td><td>{{ item.learners }}</td><td>{{ item.completions }}</td></tr>
+      {% endfor %}</tbody>
+    </table></div>
+    {% else %}{{ empty_state("No course has a learner yet.", "la-user-graduate") }}{% endif %}
+  {% endcall %}
+{% endcall %}
+{% endblock %}

@@ -1,8 +1,8 @@
-{% macro post_button(action, label, icon, name="", value="") %}
-  <form method="post" action="{{ action }}" class="d-inline">
+{% macro post_button(action, label, icon, name="", value="", confirm="", tone="btn-light") %}
+  <form method="post" action="{{ action }}" class="d-inline"{% if confirm %} data-confirm="{{ confirm }}"{% endif %}>
     <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
     {% if name %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endif %}
-    <button type="submit" class="btn btn-sm btn-light"><i class="las {{ icon }}"></i>{{ label }}</button>
+    <button type="submit" class="btn btn-sm {{ tone }}"><i class="las {{ icon }}"></i>{{ label }}</button>
   </form>
 {% endmacro %}
 {% macro progress_bar(done, total, percent) %}

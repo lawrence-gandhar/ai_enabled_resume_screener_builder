@@ -1,13 +1,14 @@
-"""The course statuses every installation starts with: key, label, tone, sort, in_catalog, author_can_edit, is_initial."""
+"""The course statuses every installation starts with: key, label, tone, sort, in_catalog, author_can_edit, is_initial,
+awaiting_review."""
 
 SEED_STATUSES = (
-    ("draft", "Draft", "neutral", 10, False, True, True),
-    ("submitted", "Submitted", "warning", 20, False, False, False),
-    ("in_review", "In review", "warning", 30, False, False, False),
-    ("changes_requested", "Changes requested", "danger", 40, False, True, False),
-    ("on_hold", "On hold", "neutral", 50, False, False, False),
-    ("approved", "Approved", "success", 60, True, True, False),
-    ("unpublished", "Unpublished", "neutral", 70, False, True, False),
+    ("draft", "Draft", "neutral", 10, False, True, True, False),
+    ("submitted", "Submitted", "warning", 20, False, False, False, True),
+    ("in_review", "In review", "warning", 30, False, False, False, True),
+    ("changes_requested", "Changes requested", "danger", 40, False, True, False, False),
+    ("on_hold", "On hold", "neutral", 50, False, False, False, False),
+    ("approved", "Approved", "success", 60, True, True, False, False),
+    ("unpublished", "Unpublished", "neutral", 70, False, True, False, False),
 )
 
 # action, label, from_key, to_key, role, needs_feedback, sort: the moves between statuses and who may make them.

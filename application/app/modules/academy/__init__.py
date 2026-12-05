@@ -7,7 +7,9 @@ from litestar import Request
 from service_kit.app import Resources
 
 from app.module import DashboardSection, ExamGateway, LearningReport, Module
+from app.modules.academy.admin.analytics import AnalyticsService
 from app.modules.academy.admin.service import AdminService
+from app.modules.academy.categories.admin import CategoryAdminService
 from app.modules.academy.categories.service import CategoryService
 from app.modules.academy.courses.service import CourseService
 from app.modules.academy.learning.service import EnrolmentService
@@ -17,8 +19,10 @@ from app.modules.academy.resources.service import ResourceService
 from app.modules.academy.reviews.service import ReviewService
 from app.modules.academy.services import Services
 from app.modules.academy.statuses.service import StatusService
-from app.modules.academy.presenters.admin import PATH as ADMIN_PATH, tiles
+from app.modules.academy.presenters.admin import BASE, PATH as ADMIN_PATH, tiles
 from app.modules.academy.web.admin import PAGES as ADMIN_PAGES
+from app.modules.academy.web.analytics import PAGES as ANALYTICS_PAGES
+from app.modules.academy.web.categories import PAGES as CATEGORY_PAGES
 from app.modules.academy.web.courses import PAGES as COURSE_PAGES
 from app.modules.academy.web.learning import PAGES as LEARNING_PAGES
 from app.modules.academy.web.ratings import PAGES as RATING_PAGES
@@ -47,7 +51,11 @@ def build(settings: object, resources: Resources, *, exams: ExamGateway) -> Modu
     reviews = ReviewService(repository, statuses, resources.audit, exams)
     return Module(
         name="Academy",
-        navigation=(("Courses", ADMIN_PATH, "la-graduation-cap"),),
+        navigation=(("Analytics", f"{BASE}/analytics", "la-chart-bar"),
+                    ("Category Management", f"{BASE}/categories", "la-sitemap"),
+                    ("Course Management", ADMIN_PATH, "la-tasks")),
+        menu_name="Academy Management",
+        menu_icon="la-graduation-cap",
         staff_navigation=MENU,
         staff_menu_icon="la-graduation-cap",
         audit_actions={"resource.add": "Added resource", "resource.update": "Changed resource",
@@ -62,10 +70,15 @@ def build(settings: object, resources: Resources, *, exams: ExamGateway) -> Modu
                        "course.request_changes": "Requested course changes", "course.hold": "Put course on hold",
                        "course.resume_review": "Resumed course review", "course.unpublish": "Unpublished course",
                        "course.republish": "Republished course", "course.dates": "Changed course dates",
-                       "course.reviewers": "Changed course reviewers"},
-        handlers=[*ADMIN_PAGES, *RATING_PAGES, *LEARNING_PAGES, *RESOURCE_PAGES, *COURSE_PAGES, *REVIEW_PAGES],
+                       "course.reviewers": "Changed course reviewers",
+                       "category.create": "Added course category", "category.rename": "Renamed course category",
+                       "category.move": "Moved course category", "category.activate": "Activated course category",
+                       "category.deactivate": "Deactivated course category"},
+        handlers=[*ADMIN_PAGES, *ANALYTICS_PAGES, *CATEGORY_PAGES, *RATING_PAGES, *LEARNING_PAGES, *RESOURCE_PAGES, *COURSE_PAGES, *REVIEW_PAGES],
         state={"academy": Services(exams, found, courses, learning, ratings,
-                                         AdminService(repository, resources.audit, exams, statuses), statuses, categories, reviews)},
+                                         AdminService(repository, resources.audit, exams, statuses, categories), statuses, categories, reviews,
+                                         CategoryAdminService(repository, resources.audit),
+                                         AnalyticsService(repository, statuses, categories))},
         dashboard=_dashboard,
         templates=Path(__file__).parent / "templates",
     )

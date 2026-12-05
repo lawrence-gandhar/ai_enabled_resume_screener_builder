@@ -12,7 +12,7 @@ NAMES = ["layout", "sidebar", "topbar", "table", "pagination", "offcanvas", "til
          "form_field", "toast", "empty_state", "auth_card",
          "button", "badge", "card", "page_header", "connection_route",
          "form_section", "form_actions", "search", "page_grid",
-         "cv_document", "file_upload", "match_row", "badge_list", "pick_list", "job_progress", "section", "profile_section", "question_review", "copy_field", "quiz_question", "countdown", "answer_review", "batch_status", "verdict_badge", "compare_matrix", "compare_bar", "progress_card", "timeline"]
+         "cv_document", "file_upload", "match_row", "badge_list", "pick_list", "job_progress", "section", "profile_section", "question_review", "copy_field", "quiz_question", "countdown", "answer_review", "batch_status", "verdict_badge", "compare_matrix", "compare_bar", "progress_card", "timeline", "bar_list"]
 
 
 def render(source: str, **data) -> str:
@@ -421,3 +421,35 @@ def test_timeline_without_events_renders_nothing():
 def test_timeline_styles_use_tokens_only():
     css = (COMPONENT_DIR / "timeline" / "timeline.css").read_text()
     assert not re.search(r"#[0-9a-fA-F]{3,8}\b", css) and "var(--ui-" in css
+
+
+def test_bar_list_sizes_each_bar_against_the_largest_value():
+    rows = [{"label": "Draft", "value": 4}, {"label": "Live", "value": 2, "hint": "of all"}, {"label": "Held", "value": 1}]
+    html = render(use("bar_list") + '{{ bar_list(r, "Nothing yet") }}', r=rows)
+    assert "style=" not in html
+    assert re.findall(r'<progress[^>]*value="(\d+)" max="(\d+)"', html) == [("4", "4"), ("2", "4"), ("1", "4")]
+    assert html.count("<li") == 3 and "Nothing yet" not in html and "of all" in html
+    assert "Draft" in html and ">4<" in html
+
+
+def test_bar_list_shows_the_empty_text_without_rows_or_with_only_zeros():
+    for rows in ([], [{"label": "A", "value": 0}, {"label": "B", "value": 0}]):
+        html = render(use("bar_list") + '{{ bar_list(r, "Nothing yet") }}', r=rows)
+        assert "Nothing yet" in html and "<li" not in html
+
+
+def test_bar_list_escapes_labels_and_hints():
+    rows = [{"label": "<script>x</script>", "value": 1, "hint": "<b>h</b>"}]
+    html = render(use("bar_list") + '{{ bar_list(r, "e") }}', r=rows)
+    assert "<script>" not in html and "<b>h" not in html and "&lt;script&gt;" in html
+
+
+def test_bar_list_styles_use_tokens_only():
+    css = (COMPONENT_DIR / "bar_list" / "bar_list.css").read_text()
+    assert not re.search(r"#[0-9a-fA-F]{3,8}\b", css) and "var(--ui-" in css and "progress-value" in css
+
+
+def test_the_confirm_script_asks_before_a_form_with_data_confirm_is_sent():
+    assert "components/confirm/confirm.js" in component_scripts()
+    script = (COMPONENT_DIR / "confirm" / "confirm.js").read_text()
+    assert 'addEventListener("submit"' in script and "form[data-confirm]" in script and "preventDefault" in script

@@ -39,7 +39,7 @@ def app_page(request: Request, template_name: str, active: str, **context) -> Te
     product = request.app.state.product
     staff = bool(request.session.get("staff"))
     items = product.staff_navigation if staff else product.navigation
-    menus = product.staff_menus if staff else {}
+    menus = product.staff_menus if staff else product.menus
     nav = [NavItem(label, href, icon, href == active, group, menus.get(group, ""))
            for label, href, icon, group in items]
     return page(request, template_name, nav=nav, actor_name=request.session.get("user"), **context)

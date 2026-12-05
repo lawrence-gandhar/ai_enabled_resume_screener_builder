@@ -213,6 +213,8 @@ class Module:
     exams: ExamGateway | None = None  # set by the module that owns the exams
     staff_navigation: tuple[tuple[str, str, str], ...] = ()  # label, address, icon: what staff see
     staff_menu_icon: str = ""  # when set, the staff items form a dropdown titled with the module's name
+    menu_name: str = ""  # the title of the Admin dropdown; the module's name when empty
+    menu_icon: str = ""  # when set, the Admin items form a dropdown titled `menu_name or name`
 
 
 @dataclass(frozen=True)

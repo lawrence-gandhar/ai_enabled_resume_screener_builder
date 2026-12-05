@@ -27,8 +27,9 @@ def admin(world):  # noqa: F811
     Base.metadata.create_all(engine)
     with Session(engine) as session:  # the Academy's statuses come from its migration, which these tests skip
         session.add_all([CourseStatus(key=key, label=label, tone=tone, sort=sort, in_catalog=in_catalog,
-                                      author_can_edit=author_can_edit, is_initial=is_initial)
-                         for key, label, tone, sort, in_catalog, author_can_edit, is_initial in SEED_STATUSES])
+                                      author_can_edit=author_can_edit, is_initial=is_initial, awaiting_review=awaiting_review)
+                         for key, label, tone, sort, in_catalog, author_can_edit, is_initial,
+                         awaiting_review in SEED_STATUSES])
         session.add(Category(name="General"))
         session.flush()
         ids = {status.key: status.id for status in session.scalars(select(CourseStatus)).all()}

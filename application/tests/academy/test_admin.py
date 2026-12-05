@@ -1,6 +1,6 @@
 from datetime import datetime, timedelta, timezone
 
-from app.modules.academy.models import Course, Rating
+from app.modules.academy.models import Rating
 from app.module import CourseProgress
 from tests.academy.conftest import approve, status_key
 
@@ -159,5 +159,104 @@ def test_admin_moves_are_audited_with_the_admin_as_actor(run):
         assert len(events) == before + 2
         assert ("root", "course.unpublish", "Title") in events
         assert ("root", "course.republish", "Title") in events
+
+    run(scenario)
+
+
+# ---- Course Management: filters, window and delete ----
+
+from datetime import date  # noqa: E402
+
+from ai_kit.errors import Rejected  # noqa: E402
+import pytest  # noqa: E402
+
+from app.modules.academy import models as academy_models  # noqa: E402
+from app.modules.academy.admin.service import AdminService, CourseFilters  # noqa: E402
+from app.modules.academy.errors import admin_message, message  # noqa: E402
+
+
+async def mixed(s):
+    """A published course by Ann, a draft by Bea in another category, and one in review."""
+    s.staff.extend([("a", "Ann"), ("b", "Bea")])
+    other = academy_models.Category(name="Other")
+    await s.repository.add(other)
+    live = await published(s, "a", "Python Basics")
+    draft = (await s.courses.create("b", "Bea", "Go Intro", "", other.id)).id
+    waiting = (await s.courses.create("a", "Ann", "Rust", "", s.general)).id
+    await s.courses.add_lesson("a", "Ann", waiting, "L", "n", "")
+    await s.reviews.move(waiting, viewer="a", admin=False, who="Ann", action="submit")
+    return live, draft, waiting, other.id
+
+
+def test_filters_each_alone_and_combined(run):
+    async def scenario(s):
+        live, draft, waiting, other = await mixed(s)
+
+        async def ids(**kw):
+            return {r.course.id for r in await s.admin.courses(CourseFilters(**kw))}
+
+        assert await ids() == {live, draft, waiting}
+        assert await ids(text="PYTHON") == {live}
+        assert await ids(status_id=s.ids["draft"]) == {draft}
+        assert await ids(category_id=other) == {draft}
+        assert await ids(author_id="a") == {live, waiting}
+        assert await ids(waiting=True) == {waiting}
+        assert await ids(author_id="a", status_id=s.ids["approved"]) == {live}
+        assert await ids(author_id="b", waiting=True) == set()
+        assert await ids(status_id="nope") == set() and await ids(category_id="nope") == set()
+        assert await ids(author_id="nope") == set()
+        by_id = {r.course.id: r for r in await s.admin.courses()}
+        assert by_id[draft].category == "Other" and by_id[live].category == "General"
+
+    run(scenario)
+
+
+def test_window_follows_the_status_flag_and_the_dates_on_the_edge_days(run):
+    async def scenario(s):
+        live, draft, _, _ = await mixed(s)
+        await s.reviews.set_dates("Admin", live, date(2026, 5, 10), date(2026, 5, 20))
+
+        async def window(day, course=live):
+            admin = AdminService(s.repository, s.audit, s.exams, s.statuses, s.categories, today=lambda: day)
+            return {r.course.id: r.window for r in await admin.courses()}[course]
+
+        assert await window(date(2026, 5, 9)) == "Not started"
+        assert await window(date(2026, 5, 10)) == "Open"
+        assert await window(date(2026, 5, 20)) == "Open"
+        assert await window(date(2026, 5, 21)) == "Ended"
+        assert await window(date(2026, 5, 15), draft) == "Not in catalog"
+
+    run(scenario)
+
+
+def test_delete_refuses_with_learners_and_removes_nothing(run):
+    async def scenario(s):
+        live, *_ = await mixed(s)
+        await s.learning.enrol("c", "Cy", live)
+        with pytest.raises(Rejected) as error:
+            await s.admin.delete("Admin", live)
+        assert error.value.code == "has_learners"
+        assert await s.repository.get(academy_models.Course, live) is not None
+        assert len(await s.repository.lessons_of(live)) == 2
+        assert "unpublish" in admin_message("has_learners").lower()
+        assert message("has_learners") == "Learners are enrolled in this course, so it cannot be deleted."
+
+    run(scenario)
+
+
+def test_delete_removes_the_course_with_its_parts_and_audits_once(run):
+    async def scenario(s):
+        live, *_ = await mixed(s)
+        await s.learning.enrol("c", "Cy", live)
+        await s.learning.unenrol("c", "Cy", live)
+        await s.ratings.rate_course("c", "Cy", live, 5, "")
+        assert await s.admin.delete("Admin", live) is True
+        assert await s.repository.get(academy_models.Course, live) is None
+        assert await s.repository.lessons_of(live) == []
+        assert await s.repository.ratings_for("course", live) == []
+        assert await s.repository.enrolments_for_course(live) == []
+        events = [(e.actor, e.action, e.target) for e in await s.audit.recent(50) if e.action == "course.delete"]
+        assert len(events) == 1 and events[0][0] == "Admin" and "Python Basics" in str(events[0])
+        assert await s.admin.delete("Admin", "nope") is False
 
     run(scenario)

@@ -106,3 +106,11 @@ def test_enrolment_is_refused_for_a_course_whose_status_is_not_in_catalog(run):
         assert (await s.learning.enrol("b", "Bob", course)).course_id == course
 
     run(scenario)
+
+
+def test_awaiting_ids_returns_the_flagged_statuses(run):
+    async def scenario(s):
+        by_key = {x.key: x.id for x in await s.statuses.all()}
+        assert await s.statuses.awaiting_ids() == {by_key["submitted"], by_key["in_review"]}
+
+    run(scenario)

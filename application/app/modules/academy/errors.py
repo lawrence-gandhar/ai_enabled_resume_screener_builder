@@ -23,9 +23,22 @@ MESSAGES = {
     "bad_dates": "The end date cannot be before the start date.",
     "bad_date": "Enter dates as year-month-day.",
     "not_editable": "This course cannot be edited in its current status.",
+    "bad_name": "Enter a category name.",
+    "duplicate_name": "A category with this name already exists here.",
+    "bad_parent": "Choose a top-level category as the parent.",
+    "parent_has_courses": "This category already has courses, so it cannot be split into sub-categories.",
     "has_learners": "Learners are enrolled in this course, so it cannot be deleted.",
+}
+
+# What the Admin is told where it differs from what the author is told.
+ADMIN_MESSAGES = {
+    "has_learners": "Learners are enrolled in this course, so it cannot be deleted. Unpublish it instead.",
 }
 
 
 def message(code: str) -> str:
     return shared_message(code, MESSAGES)
+
+
+def admin_message(code: str) -> str:
+    return message(code) if code not in ADMIN_MESSAGES else ADMIN_MESSAGES[code]
