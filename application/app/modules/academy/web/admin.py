@@ -1,10 +1,10 @@
 """The Admin's Academy pages: every course, its learners, comments, review, reviewers and dates."""
 
 from ai_kit.errors import Rejected
-from litestar import Controller, Request, get, post
+from litestar import Controller, Request, Response, get, post
 from litestar.response import Redirect, Template
 from service_kit.auth.guards import require
-from service_kit.web import actor, app_page
+from service_kit.web import actor, app_page, redirect, refused
 
 from app.modules.academy.errors import admin_message as message
 from app.modules.academy.permissions import Permission
@@ -51,11 +51,11 @@ class AdminController(Controller):
         found = services(request)
         return app_page(request, "academy_admin_courses.html", PATH, title="Course Management",
                         subtitle="Every course, its author, availability and learners.",
-                        courses=present.rows(await found.admin.courses(shown)), filters=shown, clear=PATH,
-                        filtered=shown != present.filters({}),
-                        statuses=present.options([(s.id, s.label) for s in await found.statuses.all()]),
-                        categories=present.options(sorted((await found.categories.labels()).items(), key=lambda pair: pair[1])),
-                        authors=present.options(await found.exams.staff_members()),
+                        fields=present.filter_fields(
+                            shown, [(s.id, s.label) for s in await found.statuses.all()],
+                            sorted((await found.categories.labels()).items(), key=lambda pair: pair[1]),
+                            await found.exams.staff_members()),
+                        table_data=present.courses_table(await found.admin.courses(shown), shown != present.filters({})), clear=PATH,
                         notice=present.NOTICES.get(request.query_params.get("notice", ""), ""))
 
     @get("/{course_id:str}")
@@ -63,14 +63,14 @@ class AdminController(Controller):
         return await course_page(request, course_id, notice=present.NOTICES.get(notice, ""))
 
     @post("/{course_id:str}/delete", status_code=200)
-    async def delete(self, request: Request, course_id: str) -> Redirect | Template:
+    async def delete(self, request: Request, course_id: str) -> Response | Template:
         try:
             deleted = await services(request).admin.delete(actor(request), course_id)
         except Rejected as refusal:
-            return await course_page(request, course_id, error=message(refusal.code))
+            return refused(request, message(refusal.code))
         if not deleted:
             raise _missing()
-        return Redirect(f"{PATH}?notice=deleted", status_code=303)
+        return redirect(f"{PATH}?notice=deleted")
 
     @post("/{course_id:str}/move", status_code=200)
     async def move(self, request: Request, course_id: str) -> Redirect | Template:

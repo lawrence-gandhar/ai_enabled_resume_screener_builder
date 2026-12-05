@@ -26,7 +26,7 @@ def test_the_admin_sees_every_course_with_author_status_learners_and_rating(sam)
     switch(sam, "sam")
     make(sam, "Draft one")
     as_admin(sam)
-    page = get(sam, ADMIN).text.split("<table", 1)[1]  # the table, not the filter form
+    page = get(sam, ADMIN).text.split('id="courses-table"', 1)[1]  # the table, not the filter form
     assert "Python" in page and "Draft one" in page and f"{ADMIN}/{cid}" in page
     assert "Sam" in page and "Approved" in page and "Draft" in page
     assert "4.0 (1)" in page and "Unpublish" not in page and "Lessons" in page and "Learners" in page
@@ -40,7 +40,7 @@ def test_the_admin_list_has_an_empty_state(sam):
 def test_the_admin_list_no_longer_offers_and_the_old_routes_no_longer_accept_unpublish_and_republish(sam):
     cid = published(sam)
     as_admin(sam)
-    table = get(sam, ADMIN).text.split("<table", 1)[1]
+    table = get(sam, ADMIN).text.split('id="courses-table"', 1)[1]
     assert "Unpublish" not in table and "Republish" not in table
     assert post(sam, f"{ADMIN}/{cid}/unpublish").status_code == 404
     assert post(sam, f"{ADMIN}/{cid}/republish").status_code == 404
@@ -276,7 +276,7 @@ def test_admin_page_escapes_feedback_and_names(sam):
 
 def test_course_list_has_no_inline_actions(sam):
     cid = submitted(sam)
-    page = get(sam, ADMIN).text.split("<table", 1)[1]
+    page = get(sam, ADMIN).text.split('id="courses-table"', 1)[1]
     assert "<form" not in page and "Approve" not in page and f"{ADMIN}/{cid}/move" not in page
 
 
@@ -288,19 +288,31 @@ def test_admin_moves_appear_in_the_audit_log_with_labels(sam):
     assert "Approved course" in page and "Unpublished course" in page and "Python" in page
 
 
-def test_course_management_lists_columns_and_the_filter_form(sam):
+def test_course_management_lists_columns_through_the_table_and_the_filter_fields(sam):
     cid = published(sam, "Python")
     as_admin(sam)
     page = get(sam, ADMIN).text
     assert "Course Management" in page and "Academy courses" not in page
-    for column in ("Category", "Availability"):
+    for column in ("Title", "Author", "Category", "Status", "Availability", "Lessons", "Learners", "Rating"):
         assert f">{column}</th>" in page
-    assert "General" in page and "Open" in page
+    table = page.split('id="courses-table"', 1)[1]
+    assert "General" in table and 'title="Open"' in table and "ui-table__action" in table
+    assert f'href="{ADMIN}/{cid}"' in table and "badge" in table
     form = re.search(r'<form[^>]*method="get".*?</form>', page, re.S).group(0)
     for name in ("q", "status", "category", "author", "waiting"):
         assert f'name="{name}"' in form
-    assert "Waiting for review" in form and "Clear" in form and "Approved" in form and "Sam" in form
-    assert cid in page
+    assert 'type="checkbox"' not in form and 'class="btn btn-primary ui-button"' in form
+    assert "Waiting for review" in form and "Clear" in form and "btn btn-light ui-button" in form
+    assert "Approved" in form and "Sam" in form and 'class="ui-field"' in form and "f_q" not in page
+    assert "<option value=\"1\"" in form
+
+
+def test_the_filter_fields_keep_their_values(sam):
+    published(sam, "Python")
+    as_admin(sam)
+    page = get(sam, f"{ADMIN}?q=pyth&waiting=1").text
+    form = re.search(r'<form[^>]*method="get".*?</form>', page, re.S).group(0)
+    assert 'value="pyth"' in form and re.search(r'<option value="1" selected>', form)
 
 
 def test_filtered_urls_narrow_the_list_and_unknown_ids_give_an_empty_list(sam):
@@ -308,11 +320,16 @@ def test_filtered_urls_narrow_the_list_and_unknown_ids_give_an_empty_list(sam):
     make(sam, "Draft one")
     as_admin(sam)
     narrowed = get(sam, f"{ADMIN}?q=draft").text
-    assert "Draft one" in narrowed and ">Python</a>" not in narrowed
-    assert ">Draft one</a>" not in get(sam, f"{ADMIN}?waiting=1").text
+    assert "Draft one" in narrowed and "Python</td>" not in narrowed
+    assert "Draft one</td>" not in get(sam, f"{ADMIN}?waiting=1").text
     for query in ("status=nope", "category=nope", "author=nope"):
         reply = get(sam, f"{ADMIN}?{query}")
-        assert reply.status_code == 200 and "</a>" in reply.text and ">Python</a>" not in reply.text
+        assert reply.status_code == 200 and "No courses match." in reply.text and "Python</td>" not in reply.text
+
+
+def htmx(web, path):
+    return web.post(path, headers={"x-csrftoken": web.cookies.get("app_csrftoken"), "hx-request": "true"},
+                    follow_redirects=False)
 
 
 def test_the_admin_deletes_a_course_without_learners_and_is_refused_with_learners(sam):
@@ -320,19 +337,18 @@ def test_the_admin_deletes_a_course_without_learners_and_is_refused_with_learner
     switch(sam, "kim")
     post(sam, f"{COURSES}/{cid}/enrol")
     as_admin(sam)
-    page = get(sam, f"{ADMIN}/{cid}").text
-    assert f'action="{ADMIN}/{cid}/delete"' in page and "_csrf_token" in page
-    refused = post(sam, f"{ADMIN}/{cid}/delete")
+    refused = htmx(sam, f"{ADMIN}/{cid}/delete")
     assert refused.status_code == 200 and "unpublish" in refused.text.lower()
+    assert refused.headers["hx-reswap"] == "none" and "hx-redirect" not in refused.headers
     assert get(sam, f"{ADMIN}/{cid}").status_code == 200
     switch(sam, "sam")
     free = published(sam, "Go", ("One",))
     as_admin(sam)
-    reply = post(sam, f"{ADMIN}/{free}/delete")
-    assert reply.status_code == 303 and reply.headers["location"].startswith(ADMIN)
-    assert "Course deleted." in get(sam, reply.headers["location"]).text
+    reply = htmx(sam, f"{ADMIN}/{free}/delete")
+    assert reply.status_code == 204 and reply.headers["hx-redirect"] == f"{ADMIN}?notice=deleted"
+    assert "Course deleted." in get(sam, reply.headers["hx-redirect"]).text
     assert get(sam, f"{ADMIN}/{free}").status_code == 404
-    assert post(sam, f"{ADMIN}/nope/delete").status_code == 404
+    assert htmx(sam, f"{ADMIN}/nope/delete").status_code == 404
 
 
 def test_staff_get_403_on_delete_and_titles_are_escaped(sam):
@@ -343,9 +359,12 @@ def test_staff_get_403_on_delete_and_titles_are_escaped(sam):
     assert "<script>alert(1)</script>" not in page and "&lt;script&gt;" in page
 
 
-def test_the_delete_form_asks_through_the_confirm_script_not_an_inline_handler(sam):
+def test_delete_is_a_header_button_with_an_htmx_confirm_and_no_card_or_inline_handler(sam):
     cid = published(sam, "Python")
     as_admin(sam)
     page = get(sam, f"{ADMIN}/{cid}").text
-    assert 'data-confirm="Delete this course? This cannot be undone."' in page and "onsubmit" not in page
-    assert '/static/components/confirm/confirm.js' in page
+    assert f'hx-post="{ADMIN}/{cid}/delete"' in page and 'hx-swap="none"' in page
+    assert 'hx-confirm="Delete this course? This cannot be undone."' in page
+    assert "la-trash" in page and "Delete course" in page and "onsubmit" not in page
+    assert f'action="{ADMIN}/{cid}/delete"' not in page and "data-confirm=\"Delete this course" not in page
+    assert ">Delete course</h" not in page and "Deleting removes" not in page

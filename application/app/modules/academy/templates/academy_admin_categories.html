@@ -1,46 +1,22 @@
 {% extends "layout/layout.html" %}
-{% from "badge/badge.html" import badge %}
 {% from "page_header/page_header.html" import page_header %}
 {% from "page_grid/page_grid.html" import page_stack %}
 {% from "card/card.html" import card %}
+{% from "table/table.html" import table %}
 {% from "form_field/form_field.html" import form_field %}
-{% from "empty_state/empty_state.html" import empty_state %}
-{% from "academy_actions.html" import post_button with context %}
+{% from "form_actions/form_actions.html" import form_actions %}
 {% block content %}
 {{ page_header(title, subtitle) }}
 {% call page_stack() %}
-  {% if error %}<div class="alert alert-danger" role="alert">{{ error }}</div>{% endif %}
   {% if notice %}<div class="alert alert-success" role="status">{{ notice }}</div>{% endif %}
   {% call card("Add category") %}
-    <form method="post" action="{{ base }}" class="p-3 d-flex flex-wrap gap-3 align-items-end" novalidate>
-      <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
-      {% for field in fields %}{{ form_field(field) }}{% endfor %}
-      <button type="submit" class="btn btn-sm btn-light"><i class="las la-plus"></i>Add</button>
-    </form>
+  <form method="post" action="{{ base }}" novalidate class="p-3">
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+    {% if errors %}<div class="alert alert-danger" role="alert">Fix the highlighted fields.</div>{% endif %}
+    {% for field in fields %}{{ form_field(field) }}{% endfor %}
+    {% call form_actions() %}<button type="submit" class="btn btn-primary ui-button"><i class="las la-plus"></i>Add category</button>{% endcall %}
+  </form>
   {% endcall %}
-  {% call card("Categories") %}
-    {% if rows %}
-    <div class="ui-table"><table class="table mb-0">
-      <thead><tr><th scope="col">Name</th><th scope="col">State</th><th scope="col">Courses</th><th scope="col">Actions</th></tr></thead>
-      <tbody>{% for row in rows %}
-        <tr>
-          <td class="category-name{% if row.nested %} ps-4{% endif %}">{{ row.name }}</td>
-          <td>{{ badge(row.state) }}</td>
-          <td>{{ row.courses }}</td>
-          <td>
-            <form method="post" action="{{ row.base }}/rename" class="d-inline-flex gap-1" novalidate>
-              <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
-              <input class="form-control form-control-sm" name="name" value="{{ row.name }}" aria-label="Rename {{ row.name }}">
-              <button type="submit" class="btn btn-sm btn-light"><i class="las la-pen"></i>Rename</button>
-            </form>
-            {% if row.can_move_up %}{{ post_button(row.base ~ "/move", "Up", "la-arrow-up", "direction", "up") }}{% endif %}
-            {% if row.can_move_down %}{{ post_button(row.base ~ "/move", "Down", "la-arrow-down", "direction", "down") }}{% endif %}
-            {{ post_button(row.base ~ "/active", row.toggle_label, row.toggle_icon, "active", row.toggle_value) }}
-          </td>
-        </tr>
-      {% endfor %}</tbody>
-    </table></div>
-    {% else %}{{ empty_state("No categories have been added yet.", "la-sitemap") }}{% endif %}
-  {% endcall %}
+  {% call card() %}{{ table(table_data) }}{% endcall %}
 {% endcall %}
 {% endblock %}

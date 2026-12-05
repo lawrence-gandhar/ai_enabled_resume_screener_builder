@@ -2,7 +2,7 @@
 
 from datetime import timedelta
 
-from ui_kit import Tile
+from ui_kit import Action, Actions, Column, Table, Tile
 
 from app.modules.academy.admin.analytics import Analytics, Count, TopCourse
 from app.modules.academy.presenters.admin import BASE, PATH as COURSES
@@ -40,5 +40,9 @@ def bars(counts: list[Count]) -> list[dict]:
     return [{"label": count.label, "value": count.value} for count in counts]
 
 
-def top_rows(top: list[TopCourse]) -> list[dict]:
-    return [{"title": c.title, "learners": c.learners, "completions": c.completions, "view": f"{COURSES}/{c.id}"} for c in top]
+def top_table(top: list[TopCourse]) -> Table:
+    columns = [Column("title", "Course"), Column("learners", "Learners"), Column("completions", "Completions"),
+               Column("actions", "")]
+    rows = [{"title": c.title, "learners": c.learners, "completions": c.completions,
+             "actions": Actions([Action("Open", "la-eye", href=f"{COURSES}/{c.id}")])} for c in top]
+    return Table("top-courses-table", columns, rows, "No course has a learner yet.")
