@@ -152,7 +152,7 @@ class LessonResource(Base):
 
 
 class Image(Base):
-    """A picture uploaded into a course's lessons. A draft's pictures belong to the live course."""
+    """A picture or video uploaded into a course's lessons. A draft's uploads belong to the live course."""
 
     __tablename__ = "academy_image"
 

@@ -16,6 +16,10 @@
   {% elif block.type == "code" %}<div class="ui-blocks__code"><button type="button" class="btn btn-sm btn-light" data-copy-code title="Copy" aria-label="Copy"><i class="las la-copy"></i></button><pre><code>{{ data.code }}</code></pre></div>
   {% elif block.type in callout_icons %}<div class="ui-blocks__callout ui-blocks__callout--{{ block.type }}"><i class="las {{ callout_icons[block.type] }}"></i><div>{{ data.text | safe }}</div></div>
   {% elif block.type == "image" %}<figure><img src="{{ data.file.url }}" alt="{{ data.caption | striptags }}">{% if data.caption %}<figcaption>{{ data.caption | safe }}</figcaption>{% endif %}</figure>
+  {% elif block.type == "video" %}<figure class="ui-blocks__video">
+    {% if data.embed %}<iframe src="{{ data.embed }}" title="{{ data.caption | striptags or "Video" }}" allow="fullscreen; encrypted-media; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" loading="lazy"></iframe>
+    {% else %}<video controls preload="metadata" src="{{ data.url }}"></video>{% endif %}
+    {% if data.caption %}<figcaption>{{ data.caption | safe }}</figcaption>{% endif %}</figure>
   {% elif block.type == "resource" %}<div class="ui-blocks__resource"><i class="las la-paperclip"></i><span>Resource: {{ data.title }}{% if data.id in ratings %} · Rating: {{ ratings[data.id].average }}{% endif %}</span>
     {% if data.open %}<a class="btn btn-sm btn-light ui-button" href="{{ data.open }}" target="_blank" rel="noopener noreferrer"><i class="las la-external-link-alt"></i>Open</a>
     {% elif data.download %}<a class="btn btn-sm btn-light ui-button" href="{{ data.download }}"><i class="las la-download"></i>Download</a>{% endif %}</div>

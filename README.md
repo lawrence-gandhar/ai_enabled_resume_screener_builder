@@ -371,11 +371,15 @@ Admin, with the username and password the Admin gave them on the **Participants*
      see a tick on finished lessons. Authors **Add topic**, rename, reorder and delete topics (only empty ones), and move
      a lesson by choosing its topic. Topics go one level deep. Upgrading needs migration `0028`.
    - **Lesson pages**: while editing, type on the page and press **/** or the **+** button to add a block: text, heading
-     (or start a line with `#`, `##`, `###`), list, **Info**, **Warning**, **Success**, **Error**, image, code,
+     (or start a line with `#`, `##`, `###`), list, **Info**, **Warning**, **Success**, **Error**, image, video, code,
      resource (one of your own) or expand. Enter starts a new block; Shift+Enter a new line. **Save page** saves; leaving
      with unsaved changes warns you. Images are uploaded (PNG, JPEG, GIF, WebP, up to 5 MB), stored with the academy
      files and shown only to people who can open the course. Upgrading needs a rebuild (the editor is added to the
      image) and migration `0029`, which turns old notes and resources into page blocks.
+   - **Videos**: the **Video** block uploads an MP4 or WebM file (up to 500 MB, with progress) or takes a YouTube or
+     Vimeo link. Uploads live in the academy files volume, so it and its backups grow quickly; they are not converted, so
+     use a codec browsers play (H.264 or VP9). Lesson pages may embed players from `youtube-nocookie.com` and
+     `player.vimeo.com` only, and linked videos need internet access.
    **Ratings:** anyone who has enrolled in a course (even if they later left) can rate it from 1 to 5 stars with an
    optional comment on the course page, and can change the rating later (it cannot be removed); the course's author
    cannot rate their own course. The same learners can rate each resource used in one of the course's lessons, except

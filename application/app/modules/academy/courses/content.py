@@ -2,6 +2,7 @@
 
 import json
 import re
+from urllib.parse import parse_qs, urlsplit
 
 import nh3
 from ai_kit.errors import Rejected
@@ -9,6 +10,10 @@ from ai_kit.errors import Rejected
 CALLOUTS = ("info", "warning", "success", "error")
 LIST_STYLES = ("unordered", "ordered", "checklist")
 IMAGE_URL = "/academy/images/"
+VIDEO_URL = "/academy/videos/"
+FRAMES = ("https://www.youtube-nocookie.com", "https://player.vimeo.com")  # the only players a page may embed
+_YOUTUBE = {"youtube.com", "www.youtube.com", "m.youtube.com", "youtu.be", "www.youtube-nocookie.com"}
+_VIMEO = {"vimeo.com", "www.vimeo.com", "player.vimeo.com"}
 MAX_CHARS = 500_000
 MAX_BLOCKS = 500
 MAX_DEPTH = 5  # of a nested list
@@ -32,6 +37,43 @@ def _id(value) -> str:
     if not _ID.fullmatch(_text(value)):
         raise Rejected("bad_content")
     return value
+
+
+def video_url(value) -> str:
+    """An uploaded video's address, or a YouTube or Vimeo link in its one standard form."""
+    url = _text(value).strip()
+    if url.startswith(VIDEO_URL):
+        return VIDEO_URL + _id(url.removeprefix(VIDEO_URL))
+    try:
+        parts = urlsplit(url)
+        host, path = parts.hostname, [step for step in parts.path.split("/") if step]
+    except ValueError:
+        raise Rejected("bad_video") from None
+    if parts.scheme in ("http", "https") and host in _YOUTUBE:
+        if host == "youtu.be":
+            found = path[0] if path else ""
+        elif len(path) == 2 and path[0] in ("embed", "shorts", "live"):
+            found = path[1]
+        else:
+            found = parse_qs(parts.query).get("v", [""])[0] if path == ["watch"] else ""
+        if re.fullmatch(r"[A-Za-z0-9_-]{11}", found):
+            return f"https://www.youtube.com/watch?v={found}"
+    if parts.scheme in ("http", "https") and host in _VIMEO:
+        steps = path[1:] if path[:1] == ["video"] else path
+        secret = steps[1] if len(steps) > 1 else parse_qs(parts.query).get("h", [""])[0]  # of an unlisted video
+        if steps and re.fullmatch(r"\d{1,12}", steps[0]) and re.fullmatch(r"[0-9a-f]{0,20}", secret):
+            return f"https://vimeo.com/{steps[0]}" + (f"/{secret}" if secret else "")
+    raise Rejected("bad_video")
+
+
+def embed(url: str) -> str:
+    """The player address for a stored link; empty for an uploaded video."""
+    if url.startswith("https://www.youtube.com/watch?v="):
+        return f"{FRAMES[0]}/embed/{url.rsplit('=', 1)[1]}"
+    if url.startswith("https://vimeo.com/"):
+        number, _, secret = url.removeprefix("https://vimeo.com/").partition("/")
+        return f"{FRAMES[1]}/video/{number}" + (f"?h={secret}" if secret else "")
+    return ""
 
 
 def _items(items, depth: int = 0) -> list[dict]:
@@ -61,6 +103,10 @@ def _data(kind: str, data: dict) -> dict | None:
         if not url.startswith(IMAGE_URL):
             raise Rejected("bad_content")
         return {"file": {"url": IMAGE_URL + _id(url.removeprefix(IMAGE_URL))}, "caption": inline(data.get("caption", ""))}
+    if kind == "video":
+        if not data.get("url"):
+            return None
+        return {"url": video_url(data["url"]), "caption": inline(data.get("caption", ""))}
     if kind == "resource":
         return {"resource_id": _id(data["resource_id"])} if data.get("resource_id") else None
     if kind == "expand":
@@ -96,6 +142,12 @@ def loads(content: str) -> list[dict]:
 
 def resource_ids(blocks: list[dict]) -> list[str]:
     return list(dict.fromkeys(b["data"]["resource_id"] for b in blocks if b["type"] == "resource"))
+
+
+def video_ids(blocks: list[dict]) -> list[str]:
+    """The uploaded videos; linked ones have no file here."""
+    return [b["data"]["url"].removeprefix(VIDEO_URL) for b in blocks
+            if b["type"] == "video" and b["data"]["url"].startswith(VIDEO_URL)]
 
 
 def image_ids(blocks: list[dict]) -> list[str]:

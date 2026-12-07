@@ -52,6 +52,83 @@ document.addEventListener("DOMContentLoaded", () => {
     save() { return { title: this.title.value, text: this.text.value }; }
   }
 
+  // A video: an uploaded file, or a YouTube or Vimeo link, which the server checks when the page is saved.
+  let uploading = 0;
+
+  class VideoBlock {
+    static get toolbox() { return { title: "Video", icon: icon("&#9654;") }; }
+    constructor({ data }) { this.data = { url: data.url || "", caption: data.caption || "" }; }
+    render() {
+      this.box = element("div", "ui-block-editor__video");
+      this.draw();
+      return this.box;
+    }
+    draw() {
+      if (!this.data.url) return this.drawChoice();
+      const shown = this.data.url.startsWith("/academy/videos/")
+        ? element("video", "", { controls: true, preload: "metadata", src: this.data.url })
+        : element("div", "ui-block-editor__link", { textContent: `Linked video: ${this.data.url}` });
+      const caption = element("input", "form-control mb-2", { placeholder: "Caption (optional)", value: this.data.caption });
+      caption.setAttribute("aria-label", "Video caption");
+      caption.addEventListener("input", () => { this.data.caption = caption.value; });
+      const change = element("button", "btn btn-sm btn-light", { type: "button", textContent: "Choose another video" });
+      change.addEventListener("click", () => { this.data.url = ""; this.draw(); });
+      this.box.replaceChildren(shown, caption, change);
+    }
+    drawChoice() {
+      const file = element("input", "form-control", { type: "file", accept: "video/mp4,video/webm" });
+      file.setAttribute("aria-label", `Upload a video of up to ${root.dataset.videoMb} MB`);
+      const link = element("input", "form-control", { placeholder: "or paste a YouTube or Vimeo link and press Enter" });
+      link.setAttribute("aria-label", "Video link");
+      this.status = element("div", "ui-block-editor__status", { textContent: `MP4 or WebM, up to ${root.dataset.videoMb} MB.` });
+      const use = () => {
+        if (!link.value.trim()) return;
+        this.data.url = link.value.trim();
+        this.draw();
+      };
+      link.addEventListener("keydown", (event) => {
+        if (event.key !== "Enter") return;
+        event.preventDefault();
+        event.stopPropagation();  // otherwise the editor starts a new block
+        use();
+      });
+      link.addEventListener("change", use);
+      file.addEventListener("change", () => { if (file.files[0]) this.upload(file); });
+      this.box.replaceChildren(file, link, this.status);
+    }
+    upload(input) {
+      const video = input.files[0];
+      if (video.size > root.dataset.videoMb * 1024 * 1024) {
+        this.status.textContent = `The video is larger than ${root.dataset.videoMb} MB.`;
+        return;
+      }
+      const request = new XMLHttpRequest();  // fetch cannot report how much has been sent
+      const body = new FormData();
+      body.append("video", video);
+      input.disabled = true;
+      uploading += 1;
+      request.upload.addEventListener("progress", (event) => {
+        if (event.lengthComputable) this.status.textContent = `Uploading ${Math.round((100 * event.loaded) / event.total)}%`;
+      });
+      request.addEventListener("loadend", () => {
+        uploading -= 1;
+        input.disabled = false;
+        let answer = {};
+        try { answer = JSON.parse(request.responseText); } catch { /* not JSON: the message below is shown */ }
+        if (request.status === 200 && answer.url) {
+          this.data.url = answer.url;
+          this.draw();
+        } else {
+          this.status.textContent = answer.error || answer.detail || "The video could not be uploaded.";
+        }
+      });
+      request.open("POST", root.dataset.video);
+      request.setRequestHeader("x-csrftoken", root.dataset.csrf);
+      request.send(body);
+    }
+    save() { return { ...this.data }; }
+  }
+
   const state = root.querySelector(".ui-block-editor__state");
   let dirty = false;
   let ready = false;
@@ -69,6 +146,7 @@ document.addEventListener("DOMContentLoaded", () => {
       error: { class: callout("error", "Error", "&#10005;"), inlineToolbar: true },
       image: { class: ImageTool, config: { endpoints: { byFile: root.dataset.upload }, field: "image",
         types: "image/png,image/jpeg,image/gif,image/webp", additionalRequestHeaders: { "x-csrftoken": root.dataset.csrf } } },
+      video: VideoBlock,
       code: CodeTool,
       resource: { class: ResourceBlock, config: { resources: JSON.parse(root.dataset.resources) } },
       expand: ExpandBlock,
@@ -97,6 +175,10 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   const save = async () => {
+    if (uploading) {
+      state.textContent = "Wait for the video to finish uploading.";
+      return;
+    }
     state.textContent = "Saving";
     try {
       const body = new FormData();
@@ -112,5 +194,5 @@ document.addEventListener("DOMContentLoaded", () => {
   };
 
   root.querySelector("[data-editor-save]").addEventListener("click", save);
-  window.addEventListener("beforeunload", (event) => { if (dirty) event.preventDefault(); });
+  window.addEventListener("beforeunload", (event) => { if (dirty || uploading) event.preventDefault(); });
 });

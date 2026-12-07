@@ -1,4 +1,6 @@
+import shutil
 from pathlib import Path, PurePosixPath
+from typing import BinaryIO
 
 from ai_kit.errors import Rejected
 
@@ -36,15 +38,25 @@ class FileStore:
     def __init__(self, folder: Path, suffix: str = ".pdf") -> None:
         self._folder, self._suffix = folder, suffix
 
-    def _path(self, item_id: str) -> Path:
+    def path(self, item_id: str) -> Path:
         return self._folder / f"{item_id}{self._suffix}"
 
     def save(self, item_id: str, data: bytes) -> None:
         self._folder.mkdir(parents=True, exist_ok=True)
-        self._path(item_id).write_bytes(data)
+        self.path(item_id).write_bytes(data)
+
+    def save_stream(self, item_id: str, source: BinaryIO) -> None:
+        """Copy a large upload to disk in pieces; nothing is left behind if it fails."""
+        self._folder.mkdir(parents=True, exist_ok=True)
+        try:
+            with self.path(item_id).open("wb") as target:
+                shutil.copyfileobj(source, target)
+        except BaseException:
+            self.delete(item_id)
+            raise
 
     def read(self, item_id: str) -> bytes:
-        return self._path(item_id).read_bytes()
+        return self.path(item_id).read_bytes()
 
     def delete(self, item_id: str) -> None:
-        self._path(item_id).unlink(missing_ok=True)
+        self.path(item_id).unlink(missing_ok=True)
