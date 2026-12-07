@@ -1,4 +1,4 @@
-"""The Admin's Category Management pages: add, rename, order and switch categories on and off."""
+"""The Admin's Categories pages: add, rename, order and switch categories on and off."""
 
 from ai_kit.errors import Rejected
 from litestar import Controller, Request, Response, get, post
@@ -25,7 +25,7 @@ def _done(notice: str) -> str:
 async def page(request: Request, notice: str = "", name: str = "", parent_id: str = "", code: str = "") -> Template:
     """The category list with its add form; a refused add re-renders it with the reason on the field."""
     nodes = await services(request).category_admin.tree()
-    return app_page(request, "academy_admin_categories.html", PATH, title="Category Management",
+    return app_page(request, "academy_admin_categories.html", PATH, title="Categories",
                     subtitle="Add, rename, order and switch off the course categories.",
                     fields=present.add_fields(nodes, name, parent_id, code, message(code) if code else ""),
                     errors={code: True} if code else {}, table_data=present.categories_table(nodes), base=PATH,

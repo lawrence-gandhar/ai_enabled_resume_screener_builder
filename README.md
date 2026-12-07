@@ -8,7 +8,7 @@ One web application, running in Docker, made of modules:
 | Resume Builder | Analyzes PDF CVs, rates the CVs you choose against requirements and generates tailored CVs |
 | Interview Management | Stores PDF documents, writes interview questions from them, and manages the people invited to tests |
 | Staff Learning | Lets staff take tests as often as they like, see their growth by requirement and download study materials; the Admin follows each person's progress |
-| Academy | Staff-made courses and resources for staff to learn from. Staff have the Academy menu, a working **Resources** page (add a PDF or a link, edit, share, delete, download, and read what others shared), and **Create Course** and **Course Catalog** (create a course of ordered lessons in a category, submit it for review, read other staff's approved courses), **Reviews** (courses assigned to you to review), and **My Learning** (enrol, start, pause, resume and leave a course, mark lessons done and follow progress), and **ratings** (stars and comments on courses and the resources used in them; averages for all, comments for the author), plus the Admin's **Academy Management** dropdown (Analytics, Category Management, Course Management) |
+| Academy | Staff-made courses and resources for staff to learn from. Staff have the Academy menu, a working **Resources** page (add a PDF or a link, edit, share, delete, download, and read what others shared), and **Create Course** and **Course Catalog** (create a course of ordered lessons in a category, submit it for review, read other staff's approved courses), **Reviews** (courses assigned to you to review), and **My Learning** (enrol, start, pause, resume and leave a course, mark lessons done and follow progress), and **ratings** (stars and comments on courses and the resources used in them; averages for all, comments for the author), plus the Admin's **Academy** dropdown (Analytics, Categories, Courses) |
 | Settings | Sets the AI gateway, upload limits and the portal's link address from the browser, without a Docker restart |
 
 The modules share one Admin sign-in, menu, dashboard and audit log. Test takers use a separate portal. In Data Management, choosing tables,
@@ -319,7 +319,7 @@ Admin, with the username and password the Admin gave them on the **Participants*
 
 | Role | Signs in at | Sees |
 |---|---|---|
-| Admin | The Admin app | Everything, plus **Study materials** and **Staff progress** under Staff Learning, and the **Academy Management** dropdown (Analytics, Category Management, Course Management) |
+| Admin | The Admin app | Everything, plus the **Academy** dropdown (Analytics, Categories, Courses, Study materials, Staff progress) |
 | Staff | The Admin app | Only their own menu: **Dashboard**, **Tests**, **My results** and an **Academy** dropdown (**My Learning**, **Course Catalog**, **Create Course**, **Resources**, **Reviews**). No Admin page opens for them |
 | Candidate | The test portal | Only their assigned tests. A candidate cannot sign in to the Admin app |
 
@@ -377,12 +377,12 @@ Admin, with the username and password the Admin gave them on the **Participants*
 7. **Staff progress** (Admin): a list of staff with tests taken, passed, average, best and growth, and a page
    for each person with first, latest and change in rating, monthly averages, their requirements and every
    finished attempt. The **Dashboard** adds Staff Learning tiles (staff members, staff tests taken, staff passed,
-   average rating this month) and the organisation's average rating by month.
+   average rating this month) and the organisation's average rating by month, with no heading of their own: they follow the Academy section.
 8. **Courses** (Admin): the person's page has a **Courses** card listing the courses they enrolled in with the
    author, their state (Enrolled, In progress, Paused, Completed or Left) and `done of total` lessons; with none it says
    "This person has not enrolled in any course yet." The data comes from the [Academy](docs/academy/design.md) through a
    contract, so Staff Learning never imports it.
-9. **Academy courses** (Admin): **Academy Management > Course Management** lists every course with its author, status (for example Draft, Approved
+9. **Academy courses** (Admin): **Academy > Courses** lists every course with its author, status (for example Draft, Approved
    or **Unpublished**, from the status table), lessons, learners and rating. A course's page shows its learners with state and progress,
    every rating comment with the rater's name (plain text, escaped; line breaks are not kept for now) and the lesson titles. The
    course page has four cards. **Review** shows the status and the moves open to the Admin, with one feedback box
@@ -407,9 +407,9 @@ Admin, with the username and password the Admin gave them on the **Participants*
    `academy_status_transition`: action, from status, to status, role `author`, `reviewer` or `admin`, feedback needed; 15 rows
    seeded), every move is stored in `academy_review_event` in the same step as the status change, and reviewers are assigned per
    course in `academy_course_reviewer`. The sidebar scrolls on a short window, with a thin scrollbar.
-11. **Academy Management** (Academy phase 9, Admin only; staff get 403): the Admin sidebar has one dropdown, **Academy
+11. **Academy dropdown** (Academy phase 9, Admin only; staff get 403): the Admin sidebar has one dropdown, **Academy
    Management**, with three pages, and it stays open on any of them.
-   - **Category Management** (`/academy/admin/categories`) shows the category tree with each category's course count and
+   - **Categories** (`/academy/admin/categories`) shows the category tree with each category's course count and
      state in the shared table (a sub-category is shown with a "— " before its name). The Admin adds a category in the form
      above the table; each row has icon-only actions: **Open** (the category's details page, where it is renamed),
      **Move up**, **Move down** and **Activate**/**Deactivate**.
@@ -419,7 +419,7 @@ Admin, with the username and password the Admin gave them on the **Participants*
      into sub-categories."). Deactivating a parent also blocks its children and reactivating restores them. Categories are
      never deleted and cannot be re-parented. Each change is audited ("Added course category", "Renamed course category",
      "Moved course category", "Activated course category", "Deactivated course category").
-   - **Course Management** (`/academy/admin/courses`) is the course list with filters, which combine: **Search** (title,
+   - **Courses** (`/academy/admin/courses`) is the course list with filters, which combine: **Search** (title,
      `q`), **Status** (`status`), **Category** (`category`), **Author** (`author`) and **Waiting for review** (`waiting=1`), built from the shared form fields (selects) and shown in the shared table with an icon-only **Open**
      action per row.
      "Waiting for review" uses the `awaiting_review` flag of the status table (seeded on for Submitted and In review), not
@@ -436,7 +436,7 @@ Admin, with the username and password the Admin gave them on the **Participants*
 
 12. **Academy on the shared components** (Academy phase 10): the older Academy pages (Resources, Create Course and
    Edit course, Course Catalog, My Learning, the course page, Reviews and the Admin course page) now use the same
-   building blocks as the Category Management and Course Management pages. Lists are the shared table with icon-only row
+   building blocks as the Categories and Courses pages. Lists are the shared table with icon-only row
    actions (Open, Edit, Delete, Move up and down, Enrol, Leave, Remove, Mark done, Download; hover for the name);
    destructive actions ask for confirmation first; a refused action (for example deleting a resource a lesson uses)
    shows its reason as a toast message instead of reloading the page; ratings are a shared table, lesson progress
@@ -591,6 +591,6 @@ docker stop rs-throwaway
 | `shared/ui_kit/` | Reusable components, one folder each with its template, CSS and, where needed, script (the CSP blocks inline handlers and styles, so components use classes and `hx-` attributes only) |
 | `shared/service_kit/` | Settings, logging, audit, login, web setup, data access and paging |
 | `shared/ai_kit/` | Model client, PDF reading, text vectors, file storage, background jobs, and `graph/`: the batch kit (retry, pause, per-item workers, checkpoints, runner) |
-| `docs/` | [Architecture](docs/architecture.md), and each module's design and plans. [Staff Learning](docs/staff_learning/design.md) is built; see the Staff Learning section above. The [Academy](docs/academy/design.md) (staff-made courses) is built through phase 10 (the menu, Resources, courses, enrolment with progress, ratings, Admin oversight, categories and statuses, the review workflow, and Academy Management with category administration, course filters, delete and analytics, and the older pages moved onto the shared components) |
+| `docs/` | [Architecture](docs/architecture.md), and each module's design and plans. [Staff Learning](docs/staff_learning/design.md) is built; see the Staff Learning section above. The [Academy](docs/academy/design.md) (staff-made courses) is built through phase 10 (the menu, Resources, courses, enrolment with progress, ratings, Admin oversight, categories and statuses, the review workflow, and the Academy dropdown with category administration, course filters, delete and analytics, and the older pages moved onto the shared components) |
 | `system_designs/` | System and data flow diagrams |
 | `.claude/skills/git-workflow/` | Rules for commits, commit messages, branches and merges |

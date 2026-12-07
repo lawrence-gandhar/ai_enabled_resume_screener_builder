@@ -163,7 +163,7 @@ def test_admin_moves_are_audited_with_the_admin_as_actor(run):
     run(scenario)
 
 
-# ---- Course Management: filters, window and delete ----
+# ---- Courses: filters, window and delete ----
 
 from datetime import date  # noqa: E402
 

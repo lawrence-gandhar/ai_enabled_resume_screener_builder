@@ -513,3 +513,11 @@ def test_form_field_id_is_used_for_input_label_and_error_while_name_stays():
 def test_form_field_id_defaults_to_the_name():
     html = render(use("form_field") + "{{ form_field(f) }}", f=Field("title", "Title", "textarea", error="Bad"))
     assert 'id="title"' in html and 'for="title"' in html and 'id="title-error"' in html
+
+
+def test_section_shows_its_title_escaped_and_no_heading_when_the_title_is_empty():
+    source = '{% from "section/section.html" import section_block %}' + '{% call section_block(title) %}BODY{% endcall %}'
+    assert '<h2 class="ui-section__title">Academy</h2>' in render(source, title="Academy")
+    assert "&lt;b&gt;" in render(source, title="<b>")
+    empty = render(source, title="")
+    assert "<h2" not in empty and "BODY" in empty and '<section class="ui-section">' in empty

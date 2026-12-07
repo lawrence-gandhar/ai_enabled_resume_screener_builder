@@ -18,7 +18,7 @@ async def section(progress: ProgressService, exams: ExamGateway, now: datetime) 
     table = Table("staff-monthly", [Column("month", "Month"), Column("average", "Average rating")],
                   [{"month": month, "average": rating(tenths)} for month, tenths in monthly],
                   "No finished staff tests yet.")  # shown only once there is data, like the other sections
-    return DashboardSection("Staff Learning", [
+    return DashboardSection("", [
         Tile("Staff members", str(len(staff)), "la-user-tie"),
         Tile("Staff tests taken", str(taken), "la-poll"),
         Tile("Staff passed", str(passed), "la-trophy", "success" if passed else "neutral"),

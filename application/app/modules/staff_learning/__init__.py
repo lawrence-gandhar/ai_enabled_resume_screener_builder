@@ -28,6 +28,9 @@ def build(settings: object, resources: Resources, *, exams: ExamGateway,
         name="Staff Learning",
         navigation=(("Study materials", "/learning/materials", "la-book"),
                     ("Staff progress", "/learning/staff", "la-user-graduate")),
+        # one Admin dropdown with the Academy module: same title and icon, items next to each other
+        menu_name="Academy",
+        menu_icon="la-graduation-cap",
         staff_navigation=(("Dashboard", "/staff", "la-th-large"), ("Tests", "/staff/tests", "la-clipboard-check"),
                           ("My results", "/staff/results", "la-poll")),
         # the four domain.* labels are history only: Domains were removed, old audit lines still read well

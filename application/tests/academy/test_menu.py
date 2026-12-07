@@ -60,17 +60,26 @@ def test_academy_needs_a_sign_in(admin, web, address):  # noqa: F811
     assert reply.status_code == 303 and reply.headers["location"].startswith("/login")
 
 
-def test_the_admin_menu_has_the_academy_management_dropdown_but_not_the_staff_pages(admin, web):  # noqa: F811
+ADMIN_ITEMS = (("Analytics", "/academy/admin/analytics"), ("Categories", "/academy/admin/categories"),
+               ("Courses", "/academy/admin/courses"), ("Study materials", "/learning/materials"),
+               ("Staff progress", "/learning/staff"))
+
+
+def test_the_admin_menu_has_one_academy_dropdown_with_the_staff_learning_pages(admin, web):  # noqa: F811
     sign_in(web, "admin", ADMIN_PASSWORD)
     page = get(web, "/").text
-    assert page.count("<details") == 1 and "Academy Management" in page
+    assert page.count('<nav class="ui-sidebar"') == 1
+    sidebar = page.split('<nav class="ui-sidebar"', 1)[1].split("</nav>", 1)[0]
+    assert "<details" in sidebar and "Academy" in sidebar.split("</summary>", 1)[0] and "Analytics" in sidebar
+    assert page.count("<details") == 1 and "Academy Management" not in sidebar and "Staff Learning" not in sidebar
     dropdown = page.split("<details", 1)[1].split("</details>", 1)[0]
-    hrefs = ("/academy/admin/analytics", "/academy/admin/categories", "/academy/admin/courses")
-    positions = [dropdown.index(f'href="{address}"') for address in hrefs]
+    assert "<summary" in dropdown and "Academy" in dropdown.split("</summary>", 1)[0]
+    positions = [dropdown.index(f'href="{address}"') for _, address in ADMIN_ITEMS]
     assert positions == sorted(positions)
-    labels = [dropdown.index(label) for label in ("Analytics", "Category Management", "Course Management")]
-    assert labels == sorted(labels)
-    assert ">Courses<" not in dropdown and "open" not in opening(page)
+    for label, address in ADMIN_ITEMS:
+        assert f">{label}<" in dropdown.split(f'href="{address}"', 1)[1].split("</a>", 1)[0] + "<"
+    assert "Category Management" not in sidebar and "Course Management" not in sidebar
+    assert "open" not in opening(page)
     for staff_only in ("/academy/created", "/academy/catalog", "/academy/resources"):
         assert f'href="{staff_only}"' not in page
     assert 'href="/academy"' not in page
@@ -78,10 +87,19 @@ def test_the_admin_menu_has_the_academy_management_dropdown_but_not_the_staff_pa
         assert flat in page.split("</details>", 1)[0] + page.split("</details>", 1)[1]
 
 
-def test_the_admin_dropdown_is_open_on_a_course_management_page(admin, web):  # noqa: F811
+@pytest.mark.parametrize("address", [address for _, address in ADMIN_ITEMS])
+def test_the_admin_dropdown_is_open_on_each_of_its_pages(admin, web, address):  # noqa: F811
     sign_in(web, "admin", ADMIN_PASSWORD)
-    reply = get(web, "/academy/admin/courses")
+    reply = get(web, address)
     assert reply.status_code == 200 and "open" in opening(reply.text)
+
+
+@pytest.mark.parametrize("address, title", [("/academy/admin/categories", "Categories"),
+                                            ("/academy/admin/courses", "Courses")])
+def test_the_admin_list_pages_are_titled_like_their_menu_items(admin, web, address, title):  # noqa: F811
+    sign_in(web, "admin", ADMIN_PASSWORD)
+    page = get(web, address).text
+    assert f'class="ui-page-header__title">{title}</h1>' in page
 
 
 def test_the_academy_menu_labels_come_in_order(admin, web):  # noqa: F811

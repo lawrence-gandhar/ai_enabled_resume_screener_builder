@@ -49,9 +49,10 @@ def build_modules(
         modules.data_management.build(settings, resources, adapters=adapters, resolve=resolve),
         resume,
         interviews,
+        # Academy before Staff Learning: their Admin items share one dropdown, Academy's items first
+        academy,
         modules.staff_learning.build(settings, resources, exams=interviews.exams, requirements=resume.requirements,
                                      learning=modules.academy.report(academy)),
-        academy,
     ]
 
 

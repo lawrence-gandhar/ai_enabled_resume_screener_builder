@@ -52,9 +52,9 @@ def build(settings: object, resources: Resources, *, exams: ExamGateway) -> Modu
     return Module(
         name="Academy",
         navigation=(("Analytics", f"{BASE}/analytics", "la-chart-bar"),
-                    ("Category Management", f"{BASE}/categories", "la-sitemap"),
-                    ("Course Management", ADMIN_PATH, "la-tasks")),
-        menu_name="Academy Management",
+                    ("Categories", f"{BASE}/categories", "la-sitemap"),
+                    ("Courses", ADMIN_PATH, "la-tasks")),
+        menu_name="Academy",
         menu_icon="la-graduation-cap",
         staff_navigation=MENU,
         staff_menu_icon="la-graduation-cap",
