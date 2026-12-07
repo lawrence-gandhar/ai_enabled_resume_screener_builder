@@ -5,22 +5,28 @@ from dataclasses import dataclass
 from datetime import date
 
 from ai_kit.errors import Rejected
+from ai_kit.files import FileStore
 from service_kit.audit.service import AuditService
 from service_kit.columns import new_id
 
 from app.modules.academy.authors import ADMIN
 from app.modules.academy.categories.service import CategoryService
 from app.modules.academy.clock import utc_today
-from app.modules.academy.models import Course, CourseStatus, Lesson, Resource
+from app.modules.academy.courses import content as blocks_of
+from app.modules.academy.models import Course, CourseStatus, Image, Lesson, Resource, Topic
 from app.modules.academy.repository import Repository
 from app.modules.academy.resources.service import ResourceService
 from app.modules.academy.statuses.service import StatusService
 
 
+MAX_IMAGE_MB = 5
+
+
 @dataclass(frozen=True)
 class LessonView:
     lesson: Lesson
-    resource: Resource | None
+    blocks: list[dict]
+    resources: dict[str, Resource]  # those the blocks use, by ID
 
 
 @dataclass(frozen=True)
@@ -29,6 +35,7 @@ class CourseView:
     lessons: list[LessonView]
     status: CourseStatus
     available: bool = False  # open for enrolment today: in the catalog and inside its dates
+    topics: tuple[Topic, ...] = ()
 
 
 def frozen(course: Course) -> bool:
@@ -43,11 +50,41 @@ def _title(title: str) -> str:
     return title
 
 
+def _topic_title(title: str) -> str:
+    title = title.strip()
+    if not title:
+        raise Rejected("bad_topic_title")
+    return title
+
+
+def _lesson_title(title: str) -> str:
+    title = title.strip()
+    if not title:
+        raise Rejected("bad_lesson")
+    return title
+
+
+def _image_type(data: bytes) -> str:
+    if len(data) > MAX_IMAGE_MB * 1024 * 1024:
+        raise Rejected("image_too_large")
+    if data.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "image/png"
+    if data.startswith(b"\xff\xd8\xff"):
+        return "image/jpeg"
+    if data.startswith((b"GIF87a", b"GIF89a")):
+        return "image/gif"
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return "image/webp"
+    raise Rejected("not_image")
+
+
 class CourseService:
     def __init__(self, repository: Repository, resources: ResourceService, statuses: StatusService,
-                 categories: CategoryService, audit: AuditService, today: Callable[[], date] = utc_today) -> None:
+                 categories: CategoryService, audit: AuditService, images: FileStore,
+                 today: Callable[[], date] = utc_today) -> None:
         self._repository, self._resources, self._statuses = repository, resources, statuses
         self._categories, self._audit, self._today = categories, audit, today
+        self._images = images
 
     async def mine(self, owner_id: str) -> list[tuple[Course, int]]:
         courses = await self._repository.find(Course, Course.owner_id == owner_id, order=Course.created_at.desc())
@@ -68,9 +105,10 @@ class CourseService:
             return None
         lessons = []
         for lesson in await self._repository.lessons_of(course_id):
-            resource = await self._repository.get(Resource, lesson.resource_id) if lesson.resource_id else None
-            lessons.append(LessonView(lesson, resource))
-        return CourseView(course, lessons, status, available)
+            blocks = blocks_of.loads(lesson.content)
+            used = [await self._repository.get(Resource, rid) for rid in blocks_of.resource_ids(blocks)]
+            lessons.append(LessonView(lesson, blocks, {resource.id: resource for resource in used if resource}))
+        return CourseView(course, lessons, status, available, tuple(await self._repository.topics_of(course_id)))
 
     async def create(self, owner_id: str, who: str, title: str, description: str,
                      category_id: str) -> Course:
@@ -101,30 +139,107 @@ class CourseService:
             raise Rejected("not_editable")
         if await self._repository.has_learners(course_id):
             raise Rejected("has_learners")
-        await self._repository.delete_course(course_id)
+        for image_id in await self._repository.delete_course(course_id):
+            self._images.delete(image_id)
         await self._log(who, "course.delete", course)
         return True
 
-    async def add_lesson(self, owner_id: str, who: str, course_id: str, title: str, note: str,
-                         resource_id: str) -> Lesson | None:
+    async def add_lesson(self, owner_id: str, who: str, course_id: str, title: str, topic_id: str = "",
+                         content: str = "") -> Lesson | None:
         course = await self._editable_course(owner_id, course_id)
         if course is None:
             return None
-        values = await self._lesson_values(owner_id, title, note, resource_id)
-        position = len(await self._repository.lessons_of(course_id))
-        lesson = Lesson(id=new_id(), course_id=course_id, position=position, **values)
-        await self._repository.add(lesson)
+        title = _lesson_title(title)
+        content, used = await self._content(owner_id, course, content)
+        await self._check_topic(course_id, topic_id)
+        position = await self._count_in(course_id, topic_id)
+        lesson = Lesson(id=new_id(), course_id=course_id, topic_id=topic_id, position=position, title=title,
+                        content=content)
+        await self._repository.add_lesson(lesson, used)
         await self._log(who, "lesson.change", course)
         return await self._repository.get(Lesson, lesson.id)
 
-    async def update_lesson(self, owner_id: str, who: str, course_id: str, lesson_id: str, title: str, note: str,
-                            resource_id: str) -> Lesson | None:
+    async def update_lesson(self, owner_id: str, who: str, course_id: str, lesson_id: str, title: str,
+                            topic_id: str | None = None) -> Lesson | None:
+        """A topic ID of None leaves the lesson where it is."""
         course, lesson = await self._editable_lesson(owner_id, course_id, lesson_id)
         if lesson is None:
             return None
-        await self._repository.change(Lesson, lesson_id, **await self._lesson_values(owner_id, title, note, resource_id))
+        title = _lesson_title(title)
+        if topic_id is not None and topic_id != lesson.topic_id:
+            await self._check_topic(course_id, topic_id)
+            await self._repository.move_to_topic(course_id, lesson_id, topic_id)
+        await self._repository.change(Lesson, lesson_id, title=title)
         await self._log(who, "lesson.change", course)
         return await self._repository.get(Lesson, lesson_id)
+
+    async def save_content(self, owner_id: str, who: str, course_id: str, lesson_id: str, content: str) -> bool:
+        course, lesson = await self._editable_lesson(owner_id, course_id, lesson_id)
+        if lesson is None:
+            return False
+        content, used = await self._content(owner_id, course, content)
+        await self._repository.set_content(lesson_id, content, used)
+        await self._log(who, "lesson.change", course)
+        return True
+
+    async def add_image(self, owner_id: str, course_id: str, data: bytes) -> str | None:
+        """Keep a picture for the course and answer its ID."""
+        course = await self._editable_course(owner_id, course_id)
+        if course is None:
+            return None
+        image = Image(id=new_id(), course_id=course.draft_of or course.id, content_type=_image_type(data))
+        self._images.save(image.id, data)
+        try:
+            await self._repository.add(image)
+        except BaseException:
+            self._images.delete(image.id)
+            raise
+        return image.id
+
+    async def image(self, viewer_id: str, image_id: str) -> tuple[str, bytes] | None:
+        """A picture's type and bytes, for whoever may open its course."""
+        image = await self._repository.get(Image, image_id)
+        if image is None or await self.view(viewer_id, image.course_id) is None:
+            return None
+        try:
+            return image.content_type, self._images.read(image_id)
+        except FileNotFoundError:
+            return None
+
+    async def add_topic(self, owner_id: str, who: str, course_id: str, title: str) -> Topic | None:
+        course = await self._editable_course(owner_id, course_id)
+        if course is None:
+            return None
+        topic = Topic(id=new_id(), course_id=course_id, title=_topic_title(title),
+                      position=len(await self._repository.topics_of(course_id)))
+        await self._repository.add(topic)
+        await self._log(who, "lesson.change", course)
+        return await self._repository.get(Topic, topic.id)
+
+    async def rename_topic(self, owner_id: str, who: str, course_id: str, topic_id: str, title: str) -> bool:
+        course, topic = await self._editable_topic(owner_id, course_id, topic_id)
+        if topic is None:
+            return False
+        await self._repository.change(Topic, topic_id, title=_topic_title(title))
+        await self._log(who, "lesson.change", course)
+        return True
+
+    async def delete_topic(self, owner_id: str, who: str, course_id: str, topic_id: str) -> bool:
+        course, topic = await self._editable_topic(owner_id, course_id, topic_id)
+        if topic is None:
+            return False
+        if await self._count_in(course_id, topic_id):
+            raise Rejected("topic_not_empty")
+        await self._repository.delete_topic(course_id, topic_id)
+        await self._log(who, "lesson.change", course)
+        return True
+
+    async def move_topic(self, owner_id: str, who: str, course_id: str, topic_id: str, direction: str) -> bool:
+        course, topic = await self._editable_topic(owner_id, course_id, topic_id)
+        if topic is None:
+            return False
+        await self._swap(Topic, await self._repository.topics_of(course_id), topic_id, direction, who, course)
+        return True
 
     async def delete_lesson(self, owner_id: str, who: str, course_id: str, lesson_id: str) -> bool:
         course, lesson = await self._editable_lesson(owner_id, course_id, lesson_id)
@@ -140,27 +255,46 @@ class CourseService:
         course, lesson = await self._editable_lesson(owner_id, course_id, lesson_id)
         if lesson is None:
             return False
-        lessons = await self._repository.lessons_of(course_id)
-        index = next(i for i, item in enumerate(lessons) if item.id == lesson_id)
-        target = index - 1 if direction == "up" else index + 1
-        if 0 <= target < len(lessons):
-            await self._repository.swap_lessons(lesson, lessons[target])
-            await self._log(who, "lesson.change", course)
+        siblings = [item for item in await self._repository.lessons_of(course_id) if item.topic_id == lesson.topic_id]
+        await self._swap(Lesson, siblings, lesson_id, direction, who, course)
         return True
+
+    async def _swap(self, model, items: list, item_id: str, direction: str, who: str, course: Course) -> None:
+        index = next(i for i, item in enumerate(items) if item.id == item_id)
+        target = index - 1 if direction == "up" else index + 1
+        if 0 <= target < len(items):
+            await self._repository.swap_positions(model, items[index], items[target])
+            await self._log(who, "lesson.change", course)
+
+    async def _count_in(self, course_id: str, topic_id: str) -> int:
+        return sum(item.topic_id == topic_id for item in await self._repository.lessons_of(course_id))
+
+    async def _check_topic(self, course_id: str, topic_id: str) -> None:
+        if topic_id and topic_id not in {topic.id for topic in await self._repository.topics_of(course_id)}:
+            raise Rejected("bad_topic")
+
+    async def _editable_topic(self, owner_id: str, course_id: str, topic_id: str) -> tuple[Course | None, Topic | None]:
+        course = await self._editable_course(owner_id, course_id)
+        topic = await self._repository.get(Topic, topic_id) if course is not None else None
+        return course, topic if topic is not None and topic.course_id == course_id else None
 
     async def _with_counts(self, courses: list[Course]) -> list[tuple[Course, int]]:
         counts = await self._repository.lesson_counts([c.id for c in courses])
         return [(course, counts.get(course.id, 0)) for course in courses]
 
-    async def _lesson_values(self, owner_id: str, title: str, note: str, resource_id: str) -> dict:
-        title, note, resource_id = title.strip(), note.strip(), resource_id.strip()
-        if not title or not (note or resource_id):
-            raise Rejected("bad_lesson")
-        if resource_id:
+    async def _content(self, owner_id: str, course: Course, raw: str) -> tuple[str, list[str]]:
+        """The content to store and the resources it uses; both must be the author's and the course's own."""
+        blocks = blocks_of.parse(raw)
+        used = blocks_of.resource_ids(blocks)
+        for resource_id in used:
             resource = await self._repository.get(Resource, resource_id)
             if resource is None or resource.owner_id != owner_id:
                 raise Rejected("bad_resource")
-        return {"title": title, "note": note, "resource_id": resource_id}
+        for image_id in blocks_of.image_ids(blocks):
+            image = await self._repository.get(Image, image_id)
+            if image is None or image.course_id != (course.draft_of or course.id):
+                raise Rejected("bad_content")
+        return blocks_of.dumps(blocks), used
 
     async def _owned_course(self, owner_id: str, course_id: str) -> Course | None:
         course = await self._repository.get(Course, course_id)

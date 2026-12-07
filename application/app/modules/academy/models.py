@@ -116,18 +116,49 @@ class CourseReviewer(Base):
     reviewer_id: Mapped[str] = mapped_column(Text, index=True)  # a participant ID
 
 
-class Lesson(Base):
-    """One step of a course: a note, a resource, or both. The resource ID is plain text, empty for none."""
+class Topic(Base):
+    """A folder of lessons in a course's outline."""
 
-    __tablename__ = "academy_lesson"
+    __tablename__ = "academy_topic"
 
     id: Mapped[str] = primary_id()
     course_id: Mapped[str] = owner("academy_course")
     position: Mapped[int] = mapped_column(Integer)
     title: Mapped[str] = mapped_column(Text)
-    note: Mapped[str] = mapped_column(Text, default="")
-    resource_id: Mapped[str] = mapped_column(Text, default="")
+
+
+class Lesson(Base):
+    """One page of a course."""
+
+    __tablename__ = "academy_lesson"
+
+    id: Mapped[str] = primary_id()
+    course_id: Mapped[str] = owner("academy_course")
+    topic_id: Mapped[str] = mapped_column(Text, default="")  # empty: above the topics
+    position: Mapped[int] = mapped_column(Integer)  # within its topic
+    title: Mapped[str] = mapped_column(Text)
+    content: Mapped[str] = mapped_column(Text, default="")  # the editor's blocks as JSON, empty for none
     origin_id: Mapped[str] = mapped_column(Text, default="")  # in a draft, the live Lesson ID it was copied from
+
+
+class LessonResource(Base):
+    """A resource a lesson's content uses, kept beside the content so it can be searched."""
+
+    __tablename__ = "academy_lesson_resource"
+
+    id: Mapped[str] = primary_id()
+    lesson_id: Mapped[str] = owner("academy_lesson")
+    resource_id: Mapped[str] = mapped_column(Text, index=True)
+
+
+class Image(Base):
+    """A picture uploaded into a course's lessons. A draft's pictures belong to the live course."""
+
+    __tablename__ = "academy_image"
+
+    id: Mapped[str] = primary_id()
+    course_id: Mapped[str] = mapped_column(Text, index=True)
+    content_type: Mapped[str] = mapped_column(Text)
 
 
 class Enrolment(Base):

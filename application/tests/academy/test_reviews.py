@@ -4,13 +4,13 @@ import pytest
 from ai_kit.errors import Rejected
 
 from app.modules.academy.models import Course, CourseReviewer, ReviewEvent
-from tests.academy.conftest import status_key
+from tests.academy.conftest import add_page, status_key
 
 
 async def make(s, status="draft", lessons=1, owner="a"):
     course = await s.courses.create(owner, "Ann", "C", "", s.general)
     for _ in range(lessons):
-        await s.courses.add_lesson(owner, "Ann", course.id, "L", "n", "")
+        await add_page(s, owner, "Ann", course.id, "L", "n", "")
     if status != "draft":
         await s.repository.change(Course, course.id, status_id=s.ids[status])
     return course.id

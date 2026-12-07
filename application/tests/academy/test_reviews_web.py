@@ -193,7 +193,7 @@ def test_the_reviewer_review_card_is_one_htmx_form_with_the_feedback_and_text_bu
                          form)
     assert 'class="ui-form-actions"' in form
     unique_ids(page)
-    assert page.count("<table") >= 1  # the lessons, outside the form
+    assert "ui-content-tree" not in form and "ui-content-tree" in page  # the outline, outside the form
 
 
 def test_a_move_posted_as_the_page_does_keeps_the_action_and_the_feedback(sam):

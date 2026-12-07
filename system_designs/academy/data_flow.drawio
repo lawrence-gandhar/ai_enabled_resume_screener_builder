@@ -96,7 +96,7 @@
             </Array>
           </mxGeometry>
         </mxCell>
-      <mxCell id="admin-versions" value="Admin course: Publish / Unpublish, no review.&lt;br&gt;Edits go to a draft row (draft_of);&lt;br&gt;Publish applies it to the live course as the next version" style="shape=note;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="40" y="-120" width="360" height="80" as="geometry"/></mxCell></root>
+      <mxCell id="admin-versions" value="Admin course: Publish / Unpublish, no review.&lt;br&gt;Edits go to a draft row (draft_of);&lt;br&gt;Publish applies it to the live course as the next version" style="shape=note;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="40" y="-120" width="360" height="80" as="geometry"/></mxCell><mxCell id="course-outline" value="Outline: Course &amp;gt; Topic (academy_topic) &amp;gt; Lesson.&lt;br&gt;Drafts copy topics; Publish replaces the live topics" style="shape=note;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="420" y="-120" width="320" height="80" as="geometry"/></mxCell><mxCell id="lesson-pages" value="Lesson page: editor JSON &amp;gt; content.py (check, clean) &amp;gt; academy_lesson.content&lt;br&gt;+ academy_lesson_resource; pictures: academy_image + files" style="shape=note;whiteSpace=wrap;html=1;" vertex="1" parent="1"><mxGeometry x="760" y="-120" width="380" height="80" as="geometry"/></mxCell></root>
     </mxGraphModel>
   </diagram>
   <diagram name="Academy - Categories and Review" id="ac-review">

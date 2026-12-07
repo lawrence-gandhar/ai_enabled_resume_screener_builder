@@ -185,6 +185,22 @@ Builder's calls:
 - Changes to a published course are held in a second `academy_course` row (`draft_of`), whose lessons remember the lesson they copy (`origin_id`). Publishing updates the live rows in place, so lesson IDs and progress survive. Old versions are not kept; `version` is a counter and the history lists each publish.
 - Versions apply to Admin courses only. Delete is still refused while anyone is enrolled.
 
+## Course outline (2026-12-07)
+
+A course is `Course > Topic > Lesson`, one level of topics; a lesson may have none and then sits above the topics.
+`academy_topic` holds course, position and title; `academy_lesson.topic_id` is empty for none and `position` orders
+lessons within their topic. The view and edit pages show the outline beside the content (`content_tree` component);
+`?lesson=<id>` picks a lesson. A topic is deleted only when empty. An Admin draft copies the topics, and publishing
+replaces the live topics with the draft's. 
+## Lesson pages (2026-12-07)
+
+A lesson's content is Editor.js JSON in `academy_lesson.content`, replacing `note` and `resource_id` (migration `0029`).
+`courses/content.py` checks every block and cleans inline formatting with `nh3` on save; pages are rendered on the
+server (`block_content` component). `academy_lesson_resource` mirrors the resource blocks so resource access, "in use"
+and ratings can be queried. `academy_image` records uploads; a draft's pictures belong to the live course and are
+deleted with it. The editor page alone gets a per-response style nonce in its content security policy, and
+`block_editor_nonce.js` tags the styles Editor.js adds. Editor.js files come from npm in the Dockerfile.
+
 ## Left to the builder
 Page layout with ui_kit components (new components, such as the dropdown group and a rating control, get their own folder and CSS); permission names; migration numbering (next after 0024); table names.
 

@@ -4,7 +4,7 @@ from sqlalchemy import update
 
 from app.modules.academy.admin.analytics import review_durations, week_starts
 from app.modules.academy.models import Course, ReviewEvent
-from tests.academy.conftest import approve
+from tests.academy.conftest import add_page, approve
 
 TODAY = date(2026, 12, 5)  # a Saturday; its Monday is 30 Nov
 
@@ -12,7 +12,7 @@ TODAY = date(2026, 12, 5)  # a Saturday; its Monday is 30 Nov
 async def made(s, owner="a", title="C", lessons=1, category=None):
     course = (await s.courses.create(owner, "Ann", title, "", category or s.general)).id
     for number in range(lessons):
-        await s.courses.add_lesson(owner, "Ann", course, f"L{number}", "n", "")
+        await add_page(s, owner, "Ann", course, f"L{number}", "n", "")
     return course
 
 

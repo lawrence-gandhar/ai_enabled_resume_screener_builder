@@ -8,6 +8,8 @@
 {% from "form_field/form_field.html" import form_field %}
 {% from "form_actions/form_actions.html" import form_actions %}
 {% from "timeline/timeline.html" import timeline %}
+{% from "block_content/block_content.html" import block_content %}
+{% from "content_tree/content_tree.html" import content_split, content_tree %}
 {% from "academy_actions.html" import move_form with context %}
 {% macro rating_form(form) %}
   <form method="post" action="{{ form.action }}" novalidate class="p-3">
@@ -24,9 +26,31 @@
   {% if learner %}{% for button in learner.buttons %}<button type="button" class="btn btn-light ui-button" hx-post="{{ button.action }}" hx-swap="none" hx-disabled-elt="this"{% if button.confirm %} hx-confirm="{{ button.confirm }}"{% endif %}><i class="las {{ button.icon }}"></i>{{ button.label }}</button>
   {% endfor %}{% endif %}
 {% endcall %}
+{% call content_split() %}
+{{ content_tree(outline) }}
 {% call page_stack() %}
   {% if error %}<div class="alert alert-danger" role="alert">{{ error }}</div>{% endif %}
   {% if notice %}<div class="alert alert-success" role="status">{{ notice }}</div>{% endif %}
+  {% if selected %}
+  {% set lesson = selected.row %}
+  {% call card(lesson.title) %}
+    <div class="p-3">
+      {% if done %}<p>{{ badge({"label": "Done", "tone": "success"}) }}</p>{% endif %}
+      {{ block_content(selected.blocks, resource_ratings) }}
+    </div>
+    {% call form_actions() %}
+      {% if selected.previous %}<a class="btn btn-light ui-button" href="{{ selected.previous }}"><i class="las la-angle-left"></i>Previous</a>{% endif %}
+      {% if learner %}<button type="button" class="btn {{ "btn-light" if done else "btn-primary" }} ui-button" hx-post="{{ base }}/lessons/{{ lesson.id }}/{{ "undone" if done else "done" }}" hx-swap="none" hx-disabled-elt="this"><i class="las {{ "la-undo" if done else "la-check" }}"></i>{{ "Undo" if done else "Mark done" }}</button>{% endif %}
+      {% if selected.next %}<a class="btn btn-light ui-button" href="{{ selected.next }}">Next<i class="las la-angle-right"></i></a>{% endif %}
+    {% endcall %}
+  {% endcall %}
+  {% for block in selected.blocks if block.type == "resource" %}
+  {% set used = resource_ratings.get(block.data.id) %}
+  {% if used and used.form %}
+  {% call card("Rate " ~ used.title) %}{{ rating_form(used.form) }}{% endcall %}
+  {% endif %}
+  {% endfor %}
+  {% else %}
   {% call card("About this course") %}
     <div class="p-3">
       <p class="mb-1">By {{ course.author }}{% if own %} {{ badge({"label": course.status, "tone": course.status_tone}) }}{% endif %}</p>
@@ -46,13 +70,9 @@
     </div>
   {% endcall %}
   {% endif %}
-  {% call card("Lessons") %}{{ table(lessons) }}{% endcall %}
   {% if rating.form %}
   {% call card("Rate this course") %}{{ rating_form(rating.form) }}{% endcall %}
   {% endif %}
-  {% for used in resource_ratings.values() %}{% if used.form %}
-  {% call card("Rate " ~ used.title) %}{{ rating_form(used.form) }}{% endcall %}
-  {% endif %}{% endfor %}
   {% if show_history %}
   {% call card("History") %}
     <div class="p-3">{% if history %}{{ timeline(history) }}{% else %}<p class="mb-0 text-muted">Nothing has happened yet.</p>{% endif %}</div>
@@ -64,5 +84,7 @@
   {% call card("Ratings of " ~ owned.title ~ " (" ~ owned.average ~ ")") %}{{ table(owned.comments) }}{% endcall %}
   {% endfor %}
   {% endif %}
+  {% endif %}
+{% endcall %}
 {% endcall %}
 {% endblock %}

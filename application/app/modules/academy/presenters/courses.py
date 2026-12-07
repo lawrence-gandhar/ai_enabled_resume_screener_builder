@@ -85,17 +85,12 @@ def catalog_table(rows: list[Row], empty: str) -> Table:
 class LessonRow:
     number: int
     title: str
-    note: str
-    resource_title: str
-    open: str  # the address a link resource opens, or empty
-    download: str  # the download address of a file resource, or empty
     # the author's controls
     id: str
     action: str
     delete: str
     move: str
-    resource_id: str
-    course: str = ""
+    topic_id: str = ""
 
 
 def lessons(view: CourseView) -> list[LessonRow]:
@@ -103,11 +98,25 @@ def lessons(view: CourseView) -> list[LessonRow]:
 
 
 def _lesson(course: Course, number: int, item: LessonView) -> LessonRow:
-    base, resource = f"{PATH}/{course.id}/lessons/{item.lesson.id}", item.resource
-    return LessonRow(number, item.lesson.title, item.lesson.note, resource.title if resource else "",
-                     resource.url if resource and resource.kind == "link" else "",
-                     f"/academy/resources/{resource.id}/download" if resource and resource.kind == "file" else "",
-                     item.lesson.id, base, f"{base}/delete", f"{base}/move", item.lesson.resource_id, course.id)
+    base = f"{PATH}/{course.id}/lessons/{item.lesson.id}"
+    return LessonRow(number, item.lesson.title, item.lesson.id, base, f"{base}/delete", f"{base}/move",
+                     item.lesson.topic_id)
+
+
+def page_blocks(item: LessonView) -> list[dict]:
+    """A lesson's blocks for reading: a resource block carries what to show and where it opens."""
+    shown = []
+    for block in item.blocks:
+        if block["type"] != "resource":
+            shown.append(block)
+            continue
+        resource = item.resources.get(block["data"]["resource_id"])
+        if resource is not None:
+            shown.append({"type": "resource", "data": {
+                "id": resource.id, "title": resource.title,
+                "open": resource.url if resource.kind == "link" else "",
+                "download": f"/academy/resources/{resource.id}/download" if resource.kind == "file" else ""}})
+    return shown
 
 
 @dataclass(frozen=True)
@@ -120,27 +129,10 @@ def choices(resources: list[Resource]) -> list[Choice]:
     return [Choice(resource.id, resource.title) for resource in resources]
 
 
-LESSONS = "lessons-table"
-
-
-def lessons_table(rows: list[LessonRow]) -> Table:
-    """The lessons in order, with the author's controls as icons."""
-    columns = [Column("number", "#"), Column("title", "Lesson"), Column("resource", "Resource"), Column("actions", "")]
-    return Table(LESSONS, columns, [
-        {"number": r.number, "title": Stacked(r.title, r.note), "resource": r.resource_title,
-         "actions": Actions([
-             Action("Edit", "la-pen", get=f"{PATH}/{r.course}/lessons/{r.id}/edit"),
-             Action("Move up", "la-arrow-up", post=r.move, target=f"#{LESSONS}", values={"direction": "up"}),
-             Action("Move down", "la-arrow-down", post=r.move, target=f"#{LESSONS}", values={"direction": "down"}),
-             Action("Delete", "la-trash", post=r.delete, target=f"#{LESSONS}", confirm="Delete this lesson?")])}
-        for r in rows], "This course has no lessons yet.")
-
-
-def lesson_fields(values: dict, resources: list["Choice"], prefix: str = "add-lesson") -> list[Field]:
+def lesson_fields(values: dict, prefix: str = "add-lesson", topics: tuple = ()) -> list[Field]:
     return [Field("title", "Title", "text", str(values.get("title", "")), required=True, id=f"{prefix}-title"),
-            Field("note", "Note", "textarea", str(values.get("note", "")), id=f"{prefix}-note"),
-            Field("resource_id", "Resource", "select", str(values.get("resource_id", "")),
-                  options=[("", "No resource"), *[(c.id, c.title) for c in resources]], id=f"{prefix}-resource")]
+            Field("topic_id", "Topic", "select", str(values.get("topic_id") or ""),
+                  options=[("", "No topic"), *[(t.id, t.title) for t in topics]], id=f"{prefix}-topic")]
 
 
 @dataclass(frozen=True)
@@ -188,28 +180,82 @@ def page(view: CourseView, author: str) -> Page:
                 view.status.in_catalog, when(course.created_at), view.status.author_can_edit and not frozen(course))
 
 
-READER = "course-lessons-table"
+def topic_fields(title: str = "", prefix: str = "add-topic") -> list[Field]:
+    return [Field("title", "Title", "text", title, required=True, id=f"{prefix}-title")]
 
 
-def reader_table(rows: list[LessonRow], base: str, ratings: dict[str, str], done_ids: frozenset[str] | None) -> Table:
-    """The lessons for a reader. A learner (done_ids is not None) also sees what is done and Mark done or Undo."""
-    columns = [Column("number", "#"), Column("title", "Lesson"), Column("resource", "Resource")]
-    if done_ids is not None:
-        columns.append(Column("state", "Status"))
-    columns.append(Column("actions", ""))
-    shown = []
-    for r in rows:
-        items = []
-        if r.open:
-            items.append(Action("Open", "la-external-link-alt", href=r.open, new_tab=True))
-        elif r.download:
-            items.append(Action("Download", "la-download", href=r.download))
-        row = {"number": r.number, "title": Stacked(r.title, r.note),
-               "resource": Stacked(r.resource_title, f"Rating: {ratings[r.resource_id]}" if r.resource_id in ratings else "")}
-        if done_ids is not None:
-            done = r.id in done_ids
-            row["state"] = Badge("Done", "success") if done else ""
-            items.append(Action("Undo", "la-undo", post=f"{base}/lessons/{r.id}/undone", target=f"#{READER}") if done
-                         else Action("Mark done", "la-check", post=f"{base}/lessons/{r.id}/done", target=f"#{READER}"))
-        shown.append({**row, "actions": Actions(items)})
-    return Table(READER, columns, shown, "This course has no lessons yet.")
+OUTLINE = "course-outline"
+
+
+@dataclass(frozen=True)
+class Node:
+    title: str
+    href: str
+    current: bool = False
+    done: bool = False
+
+
+@dataclass(frozen=True)
+class Folder:
+    title: str
+    nodes: list[Node]
+    tools: Actions | None = None
+
+
+@dataclass(frozen=True)
+class Outline:
+    id: str
+    overview: Node
+    nodes: list[Node]  # lessons without a topic
+    folders: list[Folder]
+
+
+def outline(view: CourseView, base: str, selected: str = "", done_ids: frozenset[str] = frozenset(),
+            editable: bool = False) -> Outline:
+    """The course as a tree. `base` is the page address; an editable tree also has the topic controls."""
+    def nodes(topic_id: str) -> list[Node]:
+        return [Node(item.lesson.title, f"{base}?lesson={item.lesson.id}", item.lesson.id == selected,
+                     item.lesson.id in done_ids) for item in view.lessons if item.lesson.topic_id == topic_id]
+
+    def tools(topic_id: str) -> Actions:
+        root = f"{PATH}/{view.course.id}"
+        topic, target = f"{root}/topics/{topic_id}", f"#{OUTLINE}"
+        return Actions([
+            Action("Add lesson", "la-plus", get=f"{root}/lessons/new?topic={topic_id}"),
+            Action("Rename topic", "la-pen", get=f"{topic}/edit"),
+            Action("Move up", "la-arrow-up", post=f"{topic}/move", target=target, values={"direction": "up"}),
+            Action("Move down", "la-arrow-down", post=f"{topic}/move", target=target, values={"direction": "down"}),
+            Action("Delete topic", "la-trash", post=f"{topic}/delete", target=target, confirm="Delete this topic?")])
+
+    return Outline(OUTLINE, Node("Course overview", base, not selected), nodes(""),
+                   [Folder(topic.title, nodes(topic.id), tools(topic.id) if editable else None) for topic in view.topics])
+
+
+def lesson_tools(row: LessonRow) -> Actions:
+    target = f"#{OUTLINE}"
+    return Actions([
+        Action("Edit", "la-pen", get=f"{row.action}/edit"),
+        Action("Move up", "la-arrow-up", post=row.move, target=target, values={"direction": "up"}),
+        Action("Move down", "la-arrow-down", post=row.move, target=target, values={"direction": "down"}),
+        Action("Delete", "la-trash", post=row.delete, target=target, confirm="Delete this lesson?")])
+
+
+@dataclass(frozen=True)
+class Selected:
+    """The lesson on show, with its neighbours in outline order."""
+
+    row: LessonRow
+    previous: str
+    next: str
+    blocks: list[dict]  # for reading
+    source: list[dict]  # as stored, for the editor
+
+
+def selected(view: CourseView, base: str, lesson_id: str) -> Selected | None:
+    rows = lessons(view)
+    for index, row in enumerate(rows):
+        if row.id == lesson_id:
+            return Selected(row, f"{base}?lesson={rows[index - 1].id}" if index else "",
+                            f"{base}?lesson={rows[index + 1].id}" if index + 1 < len(rows) else "",
+                            page_blocks(view.lessons[index]), view.lessons[index].blocks)
+    return None

@@ -36,7 +36,7 @@ def mark(web, cid, number, action="done"):
 
 
 def _ids(web, cid):
-    return re.findall(rf"{COURSES}/{cid}/lessons/([0-9a-f]+)/done", get(web, f"{COURSES}/{cid}").text)
+    return re.findall(rf'{COURSES}/{cid}\?lesson=([0-9a-f]+)"', get(web, f"{COURSES}/{cid}").text)
 
 
 def test_a_learner_enrols_from_the_catalog_and_sees_the_course_in_my_learning(sam):
@@ -82,7 +82,7 @@ def test_marking_lessons_updates_progress_and_completes_the_course(sam):
     cid = enrolled(sam)
     LESSONS[cid] = _ids(sam, cid)
     reply = mark(sam, cid, 0)
-    assert reply.status_code == 303 and reply.headers["location"] == f"{COURSES}/{cid}"
+    assert reply.status_code == 303 and reply.headers["location"].startswith(f"{COURSES}/{cid}?lesson=")
     for path in (f"{COURSES}/{cid}", LEARNING):
         page = get(sam, path).text
         assert "In progress" in page and "1 of 2" in page and "50%" in page
@@ -95,7 +95,7 @@ def test_marking_lessons_updates_progress_and_completes_the_course(sam):
     assert f"{COURSES}/{cid}/pause" not in get(sam, f"{COURSES}/{cid}").text
     assert mark(sam, cid, 1, "undone").status_code == 303
     page = get(sam, f"{COURSES}/{cid}").text
-    assert "In progress" in page and "1 of 2" in page and "50%" in page and "Undo" in page
+    assert "In progress" in page and "1 of 2" in page and "50%" in page and "ui-content-tree__done" in page
 
 
 def test_a_paused_learner_gets_a_message_instead_of_marking(sam):
@@ -254,7 +254,7 @@ def test_titles_and_notes_stay_escaped_on_the_learning_pages(sam):
 def _owned_and_joined(web):
     """Sam owns a published course with one lesson; kim is enrolled. Returns (course id, lesson id)."""
     cid = published(web, lessons=("One",))
-    lid = re.findall(rf"{COURSES}/{cid}/lessons/([0-9a-f]+)/delete", get(web, f"{COURSES}/{cid}/edit").text)[0]
+    lid = re.findall(rf'{COURSES}/{cid}/edit\?lesson=([0-9a-f]+)"', get(web, f"{COURSES}/{cid}/edit").text)[0]
     switch(web, "kim")
     post(web, f"{COURSES}/{cid}/enrol")
     return cid, lid
@@ -380,21 +380,23 @@ def test_a_paused_learner_marking_by_htmx_is_refused_with_a_message(sam):
     assert htmx(sam, f"{COURSES}/{cid}/start").headers["hx-reswap"] == "none"
 
 
-def test_the_course_page_marks_lessons_with_icon_actions_and_redirects(sam):
+def test_a_lesson_page_marks_done_ticks_the_outline_and_links_its_neighbours(sam):
     cid = enrolled(sam)
-    page = get(sam, f"{COURSES}/{cid}").text
+    first, second = _ids(sam, cid)
+    address = f"{COURSES}/{cid}?lesson={first}"
+    page = get(sam, address).text
     clean(page)
-    ids = _ids(sam, cid)
-    assert page.count('title="Mark done"') == 2 and "Undo" not in page and 'class="ui-progress"' in page
-    assert re.search(rf'title="Mark done"[^>]*hx-post="{COURSES}/{cid}/lessons/{ids[0]}/done"', page, re.S)
-    reply = htmx(sam, f"{COURSES}/{cid}/lessons/{ids[0]}/done")
-    assert reply.status_code == 204 and reply.headers["hx-redirect"] == f"{COURSES}/{cid}"
-    page = get(sam, f"{COURSES}/{cid}").text
-    clean(page)
-    assert page.count('title="Mark done"') == 1 and page.count('title="Undo"') == 1 and "Done" in page
-    assert "1 of 2 lessons" in page and 'value="1" max="2"' in page
-    assert htmx(sam, f"{COURSES}/{cid}/lessons/{ids[0]}/undone").status_code == 204
-    assert 'title="Undo"' not in get(sam, f"{COURSES}/{cid}").text
+    assert f'hx-post="{COURSES}/{cid}/lessons/{first}/done"' in page and "ui-content-tree__done" not in page
+    assert "Next<" in page and "Previous<" not in page
+    reply = htmx(sam, f"{COURSES}/{cid}/lessons/{first}/done")
+    assert reply.status_code == 204 and reply.headers["hx-redirect"] == address
+    page = get(sam, address).text
+    assert f'hx-post="{COURSES}/{cid}/lessons/{first}/undone"' in page and "ui-content-tree__done" in page
+    assert "Previous<" in get(sam, f"{COURSES}/{cid}?lesson={second}").text
+    assert "1 of 2 lessons" in get(sam, f"{COURSES}/{cid}").text
+    assert htmx(sam, f"{COURSES}/{cid}/lessons/{first}/undone").status_code == 204
+    assert "ui-content-tree__done" not in get(sam, address).text
+    assert get(sam, f"{COURSES}/{cid}?lesson=nothing").status_code == 404
 
 
 def test_the_course_page_has_header_buttons_for_enrol_leave_and_edit(sam):
@@ -425,12 +427,13 @@ def test_lesson_resources_open_in_a_new_tab_or_download(sam):
     lesson(sam, cid, "Browse", "", links[0])
     approve_in_database(sam, cid)
     switch(sam, "kim")
-    page = get(sam, f"{COURSES}/{cid}").text
+    first, second = _ids(sam, cid)
+    page = get(sam, f"{COURSES}/{cid}?lesson={first}").text
     clean(page)
-    assert re.search(rf'href="{RESOURCES}/{rid}/download"[^>]*title="Download" aria-label="Download"', page)
-    assert re.search(r'href="https://example.org/docs" target="_blank" rel="noopener noreferrer"[^>]*title="Open"', page)
-    assert "Handbook" in page and "Docs" in page
-    assert not icon(page, "Mark done")  # not enrolled: nothing to mark
+    assert f'href="{RESOURCES}/{rid}/download"' in page and "Handbook" in page
+    assert "Mark done" not in page  # not enrolled: nothing to mark
+    page = get(sam, f"{COURSES}/{cid}?lesson={second}").text
+    assert 'href="https://example.org/docs" target="_blank" rel="noopener noreferrer"' in page and "Docs" in page
 
 
 def test_the_course_page_stays_escaped_and_clean_for_a_reviewer_view(sam):

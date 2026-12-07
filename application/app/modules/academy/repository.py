@@ -7,7 +7,8 @@ from sqlalchemy import and_, case, delete, func, not_, or_, select, update
 
 from app.modules.academy.models import (
     Category, Course, CourseReviewer, CourseStatus, Enrolment, Lesson, LessonProgress, Rating, Resource, ReviewEvent,
-    StatusTransition)
+    StatusTransition,
+    Topic, Image, LessonResource)
 
 
 class Repository(SharedRepository):
@@ -31,10 +32,17 @@ class Repository(SharedRepository):
             return {category_id: count for category_id, count in await session.execute(query)}
 
     async def lessons_of(self, course_id: str) -> list[Lesson]:
-        return await self.find(Lesson, Lesson.course_id == course_id, order=Lesson.position)
+        """The lessons in outline order: those without a topic first, then topic by topic."""
+        query = (select(Lesson).outerjoin(Topic, Topic.id == Lesson.topic_id).where(Lesson.course_id == course_id)
+                 .order_by(func.coalesce(Topic.position, -1), Lesson.position))
+        async with self._sessions() as session:
+            return list(await session.scalars(query))
+
+    async def topics_of(self, course_id: str) -> list[Topic]:
+        return await self.find(Topic, Topic.course_id == course_id, order=Topic.position)
 
     async def resource_in_use(self, resource_id: str) -> bool:
-        return bool(await self.find(Lesson, Lesson.resource_id == resource_id))
+        return bool(await self.find(LessonResource, LessonResource.resource_id == resource_id))
 
     async def categories(self) -> list[Category]:
         """Every category, parents first by their sort and name, each followed by its children."""
@@ -76,15 +84,15 @@ class Repository(SharedRepository):
             return {course_id: label for course_id, label in await session.execute(query)}
 
     async def resource_in_catalog_course(self, resource_id: str, today: date) -> bool:
-        query = (select(Lesson.id).join(Course, Course.id == Lesson.course_id)
+        query = (select(Lesson.id).join(LessonResource, LessonResource.lesson_id == Lesson.id).join(Course, Course.id == Lesson.course_id)
                  .join(CourseStatus, CourseStatus.id == Course.status_id)
-                 .where(Lesson.resource_id == resource_id, self._available(today)).limit(1))
+                 .where(LessonResource.resource_id == resource_id, self._available(today)).limit(1))
         async with self._sessions() as session:
             return await session.scalar(query) is not None
 
     async def resource_in_reviewed_course(self, reviewer_id: str, resource_id: str) -> bool:
-        query = (select(Lesson.id).join(CourseReviewer, CourseReviewer.course_id == Lesson.course_id)
-                 .where(Lesson.resource_id == resource_id, CourseReviewer.reviewer_id == reviewer_id).limit(1))
+        query = (select(Lesson.id).join(LessonResource, LessonResource.lesson_id == Lesson.id).join(CourseReviewer, CourseReviewer.course_id == Lesson.course_id)
+                 .where(LessonResource.resource_id == resource_id, CourseReviewer.reviewer_id == reviewer_id).limit(1))
         async with self._sessions() as session:
             return await session.scalar(query) is not None
 
@@ -172,8 +180,8 @@ class Repository(SharedRepository):
         return bool(await self.learner_counts([course_id]))
 
     async def resource_in_enrolled_course(self, learner_id: str, resource_id: str) -> bool:
-        query = (select(Lesson.id).join(Enrolment, Enrolment.course_id == Lesson.course_id)
-                 .where(Lesson.resource_id == resource_id, Enrolment.learner_id == learner_id,
+        query = (select(Lesson.id).join(LessonResource, LessonResource.lesson_id == Lesson.id).join(Enrolment, Enrolment.course_id == Lesson.course_id)
+                 .where(LessonResource.resource_id == resource_id, Enrolment.learner_id == learner_id,
                         Enrolment.state != "unenrolled").limit(1))
         async with self._sessions() as session:
             return await session.scalar(query) is not None
@@ -207,13 +215,45 @@ class Repository(SharedRepository):
             return {target: (int(total), count) for target, total, count in await session.execute(query)}
 
     async def lesson_uses(self, course_id: str, resource_id: str) -> bool:
-        return bool(await self.find(Lesson, Lesson.course_id == course_id, Lesson.resource_id == resource_id))
+        query = (select(Lesson.id).join(LessonResource, LessonResource.lesson_id == Lesson.id)
+                 .where(Lesson.course_id == course_id, LessonResource.resource_id == resource_id).limit(1))
+        async with self._sessions() as session:
+            return await session.scalar(query) is not None
+
+    async def add_lesson(self, lesson: Lesson, resource_ids: list[str]) -> None:
+        async with self._sessions.begin() as session:
+            session.add(lesson)
+            await session.flush()
+            session.add_all([LessonResource(lesson_id=lesson.id, resource_id=rid) for rid in resource_ids])
+
+    async def set_content(self, lesson_id: str, content: str, resource_ids: list[str]) -> None:
+        async with self._sessions.begin() as session:
+            await session.execute(update(Lesson).where(Lesson.id == lesson_id).values(content=content))
+            await self._link(session, lesson_id, resource_ids)
+
+    @staticmethod
+    async def _link(session, lesson_id: str, resource_ids: list[str]) -> None:
+        """Replace a lesson's resource links."""
+        await session.execute(delete(LessonResource).where(LessonResource.lesson_id == lesson_id))
+        session.add_all([LessonResource(lesson_id=lesson_id, resource_id=rid) for rid in resource_ids])
+
+    async def resource_links(self, course_id: str) -> dict[str, list[str]]:
+        """The resource IDs of each lesson of a course; a lesson with none is absent."""
+        query = (select(LessonResource.lesson_id, LessonResource.resource_id)
+                 .join(Lesson, Lesson.id == LessonResource.lesson_id).where(Lesson.course_id == course_id))
+        found: dict[str, list[str]] = {}
+        async with self._sessions() as session:
+            for lesson_id, resource_id in await session.execute(query):
+                found.setdefault(lesson_id, []).append(resource_id)
+        return found
 
     async def delete_ratings(self, kind: str, target_id: str) -> None:
         await self.remove(Rating, Rating.target_kind == kind, Rating.target_id == target_id)
 
-    async def delete_course(self, course_id: str) -> None:
-        """The progress, enrolments, lessons, review rows and the course go together or not at all."""
+    async def delete_course(self, course_id: str) -> list[str]:
+        """The progress, enrolments, lessons, review rows and the course go together or not at all.
+
+        Answers the IDs of the pictures removed, whose files the caller deletes."""
         draft = await self.draft_of(course_id)
         if draft is not None:
             await self.delete_course(draft.id)
@@ -221,21 +261,30 @@ class Repository(SharedRepository):
             enrolments = select(Enrolment.id).where(Enrolment.course_id == course_id)
             await session.execute(delete(LessonProgress).where(LessonProgress.enrolment_id.in_(enrolments)))
             await session.execute(delete(Enrolment).where(Enrolment.course_id == course_id))
+            lessons = select(Lesson.id).where(Lesson.course_id == course_id)
+            await session.execute(delete(LessonResource).where(LessonResource.lesson_id.in_(lessons)))
             await session.execute(delete(Lesson).where(Lesson.course_id == course_id))
+            images = list(await session.scalars(select(Image.id).where(Image.course_id == course_id)))
+            await session.execute(delete(Image).where(Image.course_id == course_id))
+            await session.execute(delete(Topic).where(Topic.course_id == course_id))
             await session.execute(delete(Rating).where(Rating.target_kind == "course", Rating.target_id == course_id))
             await session.execute(delete(ReviewEvent).where(ReviewEvent.course_id == course_id))
             await session.execute(delete(CourseReviewer).where(CourseReviewer.course_id == course_id))
             await session.execute(delete(Course).where(Course.id == course_id))
+        return images
 
     async def draft_of(self, course_id: str) -> Course | None:
         found = await self.find(Course, Course.draft_of == course_id)
         return found[0] if found else None
 
-    async def add_draft(self, draft: Course, lessons: list[Lesson]) -> None:
+    async def add_draft(self, draft: Course, topics: list[Topic], lessons: list[Lesson],
+                        links: list[LessonResource]) -> None:
         async with self._sessions.begin() as session:
             session.add(draft)
             await session.flush()
-            session.add_all(lessons)
+            session.add_all([*topics, *lessons])
+            await session.flush()
+            session.add_all(links)
 
     async def publish(self, course_id: str, draft_id: str, version: int, event: ReviewEvent) -> None:
         """Apply the draft, if any, and put the course in the catalog, all in one transaction.
@@ -249,16 +298,25 @@ class Repository(SharedRepository):
                 course.category_id = draft.category_id
                 live = {lesson.id: lesson for lesson in await session.scalars(
                     select(Lesson).where(Lesson.course_id == course_id))}
+                # Nothing refers to a topic but its lessons, so the draft's topics simply replace the live ones.
+                await session.execute(delete(Topic).where(Topic.course_id == course_id))
+                await session.execute(update(Topic).where(Topic.course_id == draft_id).values(course_id=course_id))
                 for lesson in await session.scalars(select(Lesson).where(Lesson.course_id == draft_id)):
                     kept = live.pop(lesson.origin_id, None)
                     if kept is None:
                         lesson.course_id, lesson.origin_id = course_id, ""
                         continue
                     kept.position, kept.title = lesson.position, lesson.title
-                    kept.note, kept.resource_id = lesson.note, lesson.resource_id
+                    kept.topic_id = lesson.topic_id
+                    kept.content = lesson.content
+                    used = await session.scalars(
+                        select(LessonResource.resource_id).where(LessonResource.lesson_id == lesson.id))
+                    await self._link(session, kept.id, list(used))
+                    await session.execute(delete(LessonResource).where(LessonResource.lesson_id == lesson.id))
                     await session.delete(lesson)
                 for gone in live.values():
                     await session.execute(delete(LessonProgress).where(LessonProgress.lesson_id == gone.id))
+                    await session.execute(delete(LessonResource).where(LessonResource.lesson_id == gone.id))
                     await session.delete(gone)
                 await session.flush()
                 await session.delete(draft)
@@ -266,19 +324,41 @@ class Repository(SharedRepository):
             session.add(event)
 
     async def delete_lesson(self, course_id: str, lesson_id: str) -> None:
-        """Remove a lesson and renumber the rest from 0 in one transaction."""
+        """Remove a lesson and renumber the rest of its topic in one transaction."""
         async with self._sessions.begin() as session:
+            lesson = await session.get(Lesson, lesson_id)
             await session.execute(delete(LessonProgress).where(LessonProgress.lesson_id == lesson_id))
-            await session.execute(delete(Lesson).where(Lesson.id == lesson_id))
-            rest = await session.scalars(select(Lesson).where(Lesson.course_id == course_id).order_by(Lesson.position))
-            for position, lesson in enumerate(rest):
-                lesson.position = position
+            await session.execute(delete(LessonResource).where(LessonResource.lesson_id == lesson_id))
+            await session.delete(lesson)
+            await session.flush()
+            await self._renumber(session, Lesson, Lesson.course_id == course_id, Lesson.topic_id == lesson.topic_id)
 
-    async def swap_lessons(self, first: Lesson, second: Lesson) -> None:
-        """Exchange the places of two lessons in one transaction."""
+    async def move_to_topic(self, course_id: str, lesson_id: str, topic_id: str) -> None:
+        """Put a lesson last in another topic and close the gap it leaves."""
         async with self._sessions.begin() as session:
-            await session.execute(update(Lesson).where(Lesson.id == first.id).values(position=second.position))
-            await session.execute(update(Lesson).where(Lesson.id == second.id).values(position=first.position))
+            lesson = await session.get(Lesson, lesson_id)
+            old = lesson.topic_id
+            lesson.position = await session.scalar(select(func.count()).select_from(Lesson).where(
+                Lesson.course_id == course_id, Lesson.topic_id == topic_id))
+            lesson.topic_id = topic_id
+            await session.flush()
+            await self._renumber(session, Lesson, Lesson.course_id == course_id, Lesson.topic_id == old)
+
+    async def delete_topic(self, course_id: str, topic_id: str) -> None:
+        async with self._sessions.begin() as session:
+            await session.execute(delete(Topic).where(Topic.id == topic_id))
+            await self._renumber(session, Topic, Topic.course_id == course_id)
+
+    @staticmethod
+    async def _renumber(session, model, *where) -> None:
+        for position, item in enumerate(await session.scalars(select(model).where(*where).order_by(model.position))):
+            item.position = position
+
+    async def swap_positions(self, model, first, second) -> None:
+        """Exchange the places of two lessons or two topics in one transaction."""
+        async with self._sessions.begin() as session:
+            await session.execute(update(model).where(model.id == first.id).values(position=second.position))
+            await session.execute(update(model).where(model.id == second.id).values(position=first.position))
 
     async def transition(self, action: str, from_status_id: str, roles: set[str]) -> StatusTransition | None:
         """The move that action makes from that status for one of the roles, if any."""

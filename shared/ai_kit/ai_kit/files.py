@@ -33,11 +33,11 @@ def clean_filename(name: str, default: str = "document.pdf") -> str:
 class FileStore:
     """Uploaded files, named only by their ID."""
 
-    def __init__(self, folder: Path) -> None:
-        self._folder = folder
+    def __init__(self, folder: Path, suffix: str = ".pdf") -> None:
+        self._folder, self._suffix = folder, suffix
 
     def _path(self, item_id: str) -> Path:
-        return self._folder / f"{item_id}.pdf"
+        return self._folder / f"{item_id}{self._suffix}"
 
     def save(self, item_id: str, data: bytes) -> None:
         self._folder.mkdir(parents=True, exist_ok=True)

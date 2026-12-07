@@ -65,7 +65,7 @@ def test_changes_wait_for_publish_and_learners_keep_finished_lessons(sam):
     act(sam, cid, "publish")
     switch(sam, "kim")
     post(sam, f"{COURSES}/{cid}/enrol")
-    one = re.findall(rf"{COURSES}/{cid}/lessons/([0-9a-f]+)/done", get(sam, f"{COURSES}/{cid}").text)[0]
+    one = re.findall(rf'{COURSES}/{cid}\?lesson=([0-9a-f]+)"', get(sam, f"{COURSES}/{cid}").text)[0]
     htmx_post(sam, f"{COURSES}/{cid}/lessons/{one}/done")
     as_admin(sam)
     assert lesson(sam, cid, "Sneaky").status_code == 200  # the live version is not editable
@@ -82,8 +82,8 @@ def test_changes_wait_for_publish_and_learners_keep_finished_lessons(sam):
     assert get(sam, f"{COURSES}/{draft}/edit").status_code == 404
     switch(sam, "kim")
     page = get(sam, f"{COURSES}/{cid}").text
-    assert "Safety first" in page and "Three" in page and ">Two<" not in page
-    assert f"{COURSES}/{cid}/lessons/{one}/undone" in page  # still ticked
+    assert "Safety first" in page and "Three" in page and ">Two</span>" not in page
+    assert f"{COURSES}/{cid}/lessons/{one}/undone" in get(sam, f"{COURSES}/{cid}?lesson={one}").text  # still ticked
 
 
 def test_discarding_changes_and_deleting(sam):
