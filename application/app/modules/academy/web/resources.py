@@ -6,7 +6,7 @@ from litestar import Controller, Request, get, post
 from litestar.datastructures import UploadFile
 from litestar.response import Redirect, Response, Template
 from service_kit.auth.guards import require
-from service_kit.web import app_page, pdf_response
+from service_kit.web import app_page, pdf_response, redirect, refused
 
 from app.modules.academy.errors import message
 from app.modules.academy.permissions import Permission
@@ -37,11 +37,12 @@ class ResourceController(Controller):
         others = await found.shared_by_others(me) if me else []
         names = dict(await services(request).exams.staff_members())
         ratings = await services(request).ratings.summaries("resource", [r.id for r in owned])
-        return app_page(request, "academy_resources.html", PATH, title="Resources", subtitle=SUBTITLE, empty=EMPTY,
-                        notice=notice, error=error, mine=present.mine(owned, ratings), others=present.shared(others, names),
-                        file_fields=present.file_fields(file_values or {}),
-                        link_fields=present.link_fields(link_values or {}),
-                        upload_hint=upload_hint(request.app.state.live.current().max_upload_mb))
+        return app_page(request, "academy_resources.html", PATH, title="Resources", subtitle=SUBTITLE,
+                        notice=notice, error=error, mine_table=present.mine(owned, ratings, EMPTY),
+                        others_table=present.shared(others, names),
+                        file_fields=present.add_file_fields(
+                            file_values or {}, upload_hint(request.app.state.live.current().max_upload_mb)),
+                        link_fields=present.add_link_fields(link_values or {}))
 
     @post("/file", status_code=200)
     async def add_file(self, request: Request) -> Redirect | Template:
@@ -88,9 +89,9 @@ class ResourceController(Controller):
         fields = present.link_fields(values) if resource.kind == "link" else present.file_fields(values)
         names = dict(await services(request).exams.staff_members())
         heard = await services(request).ratings.comments(me, "resource", resource_id) or []
+        table = ratings_present.comments_table("resource-ratings", ratings_present.lines(heard, names))
         return app_page(request, "academy_resource_edit.html", PATH, title="Edit resource", subtitle=SUBTITLE,
-                        error=error, fields=fields, resource_id=resource_id, shared=bool(values.get("shared")),
-                        comments=ratings_present.lines(heard, names), back=PATH)
+                        error=error, fields=fields, resource_id=resource_id, comments=table, back=PATH)
 
     @post("/{resource_id:str}", status_code=200)
     async def update(self, request: Request, resource_id: str) -> Redirect | Template:
@@ -109,17 +110,17 @@ class ResourceController(Controller):
         return _done("updated")
 
     @post("/{resource_id:str}/delete", status_code=200)
-    async def delete(self, request: Request, resource_id: str) -> Redirect | Template:
+    async def delete(self, request: Request, resource_id: str) -> Response | Template:
         me = await _me(request)
         if me is None:
             raise not_found("resource")
         try:
             deleted = await services(request).resources.delete(me, await _who(request, me), resource_id)
         except Rejected as refusal:
-            return await self._index(request, message(refusal.code))
+            return refused(request, message(refusal.code))
         if not deleted:
             raise not_found("resource")
-        return _done("deleted")
+        return redirect(f"{PATH}?notice=deleted")
 
     @get("/{resource_id:str}/download")
     async def download(self, request: Request, resource_id: str) -> Response:

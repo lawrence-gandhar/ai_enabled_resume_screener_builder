@@ -113,9 +113,61 @@ def test_the_owner_edits_and_deletes(sam):
     add_file(sam, "Gone")
     gone = [m for m in re.findall(rf"{BASE}/([0-9a-f]+)/edit", get(sam, BASE).text) if m != rid][0]
     reply = post(sam, f"{BASE}/{gone}/delete")
-    assert reply.status_code == 303 and reply.headers["location"] == f"{BASE}?notice=deleted"
+    assert reply.status_code == 204 and reply.headers["hx-redirect"] == f"{BASE}?notice=deleted"
     assert "Gone" not in get(sam, BASE).text
     assert get(sam, f"{BASE}/{gone}/download").status_code == 404
+
+
+def test_both_lists_render_through_the_shared_table_with_icon_actions(sam):
+    add_file(sam, "Handbook")
+    add_link(sam, "Docs")
+    page = get(sam, BASE).text
+    assert page.count("<table") == 1 and "style=" not in page and "text-bg-light" not in page
+    for label in ("Open", "Download", "Edit", "Delete"):
+        assert f'title="{label}" aria-label="{label}"' in page
+    assert re.search(r'ui-table__action[^>]*title="Delete"[^>]*hx-post="' + BASE + r'/[0-9a-f]+/delete"[^>]*hx-confirm', page, re.S)
+    assert not re.search(r"</i>\s*(Open|Download|Edit|Delete)\s*</(a|button)>", page)
+    assert "ui-badge" in page and "PDF" in page and "Link" in page
+    assert 'name="file"' in page and 'type="file"' in page and 'name="url"' in page
+    switch(sam, "kim")
+    other = get(sam, BASE).text
+    assert "Nobody has shared a resource yet." in other
+    assert "You have not added any resource yet." in other
+    switch(sam, "sam")
+    rid = only_id(get(sam, BASE).text)
+    post(sam, f"{BASE}/{rid}", {"title": "Handbook", "description": "", "url": "https://x.org", "shared": "1"})
+    switch(sam, "kim")
+    shared = get(sam, BASE).text
+    assert "Sam" in shared and shared.count("<table") == 1 and 'title="Edit"' not in shared
+
+
+def test_the_add_file_input_offers_only_pdfs(sam):
+    assert re.search(r'<input[^>]*name="file"[^>]*accept="application/pdf,\.pdf"', get(sam, BASE).text)
+
+
+def test_every_id_is_unique_and_every_label_points_at_one(sam):
+    add_link(sam, "Docs")
+    rid = only_id(get(sam, BASE).text)
+    for path in (BASE, f"{BASE}/{rid}/edit"):
+        page = get(sam, path).text
+        ids = re.findall(r'\sid="([^"]*)"', page)
+        assert len(ids) == len(set(ids)), sorted(i for i in ids if ids.count(i) > 1)
+        for target in re.findall(r'<label[^>]*\sfor="([^"]*)"', page):
+            assert target in ids, target
+    page = get(sam, BASE).text
+    for name in ("title", "description"):  # the posted names are unchanged
+        assert page.count(f'name="{name}"') == 2
+
+
+def test_the_edit_page_is_a_details_page_with_the_shared_tick(sam):
+    add_link(sam, "Old")
+    rid = only_id(get(sam, BASE).text)
+    page = get(sam, f"{BASE}/{rid}/edit").text
+    assert "Save changes" in page and "style=" not in page and "form-check-input" in page
+    assert f'hx-post="{BASE}/{rid}/delete"' in page and 'hx-swap="none"' in page and "hx-confirm" in page
+    assert 'value="1"' in page and " checked" not in page.split('id="shared"')[1].split(">")[0]
+    post(sam, f"{BASE}/{rid}", {"title": "Old", "description": "", "url": "https://x.org", "shared": "1"})
+    assert " checked" in get(sam, f"{BASE}/{rid}/edit").text.split('id="shared"')[1].split(">")[0]
 
 
 def test_escaping(sam):

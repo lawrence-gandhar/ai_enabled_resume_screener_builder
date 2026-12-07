@@ -21,7 +21,7 @@ class ReviewController(Controller):
         found = await services(request).reviews.assigned_to(me) if me else []
         names = dict(await services(request).exams.staff_members())
         return app_page(request, "academy_reviews.html", REVIEWS.address, title=REVIEWS.title,
-                        subtitle=REVIEWS.subtitle, empty=REVIEWS.empty, courses=review.assigned(found, names, present.FORMER))
+                        subtitle=REVIEWS.subtitle, courses=review.assigned(found, names, present.FORMER, REVIEWS.empty))
 
 
 PAGES = [ReviewController]

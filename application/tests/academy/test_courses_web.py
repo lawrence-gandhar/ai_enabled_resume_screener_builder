@@ -158,7 +158,8 @@ def test_a_resource_used_in_a_lesson_cannot_be_deleted_and_the_page_says_why(sam
     cid = make(sam)
     lesson(sam, cid, "Read", "", rid)
     reply = post(sam, f"{RESOURCES}/{rid}/delete")
-    assert reply.status_code == 200 and "This resource is used in a lesson." in reply.text and "Docs" in reply.text
+    assert reply.status_code == 200 and "This resource is used in a lesson." in reply.text
+    assert reply.headers["hx-reswap"] == "none" and "hx-redirect" not in reply.headers
     assert "Docs" in get(sam, RESOURCES).text
 
 
@@ -169,6 +170,7 @@ def test_deleting_the_last_lesson_of_an_approved_course_shows_a_message(sam):
     lid = lesson_ids(sam, cid)[0]
     reply = post(sam, f"{COURSES}/{cid}/lessons/{lid}/delete")
     assert reply.status_code == 200 and "An approved course needs at least one lesson." in reply.text
+    assert reply.headers["hx-reswap"] == "none" and "hx-redirect" not in reply.headers
     assert len(lesson_ids(sam, cid)) == 1
     bad = lesson(sam, cid, "", "")
     assert bad.status_code == 200 and "Give the lesson a title and a note or a resource." in bad.text
@@ -200,13 +202,13 @@ def test_lesson_order_controls_work(sam):
         page = get(sam, f"{COURSES}/{cid}/edit").text
         return sorted(("A1", "B2", "C3"), key=page.index)
 
-    assert post(sam, f"{COURSES}/{cid}/lessons/{first}/move", {"direction": "down"}).status_code == 303
-    assert order() == ["B2", "A1", "C3"]
-    assert post(sam, f"{COURSES}/{cid}/lessons/{first}/move", {"direction": "up"}).status_code == 303
-    assert order() == ["A1", "B2", "C3"]
-    assert post(sam, f"{COURSES}/{cid}/lessons/{first}/move", {"direction": "up"}).status_code == 303
-    assert order() == ["A1", "B2", "C3"]
-    assert post(sam, f"{COURSES}/{cid}/lessons/{second}/delete").status_code == 303
+    edit = f"{COURSES}/{cid}/edit?notice=saved"
+    for direction, expected in (("down", ["B2", "A1", "C3"]), ("up", ["A1", "B2", "C3"]), ("up", ["A1", "B2", "C3"])):
+        reply = post(sam, f"{COURSES}/{cid}/lessons/{first}/move", {"direction": direction})
+        assert reply.status_code == 204 and reply.headers["hx-redirect"] == edit
+        assert order() == expected
+    reply = post(sam, f"{COURSES}/{cid}/lessons/{second}/delete")
+    assert reply.status_code == 204 and reply.headers["hx-redirect"] == edit
     assert len(lesson_ids(sam, cid)) == 2 and "B2" not in get(sam, f"{COURSES}/{cid}/edit").text
 
 
@@ -229,7 +231,7 @@ def test_a_lesson_cannot_use_somebody_elses_resource_or_belong_to_another_course
     assert lesson_ids(sam, other) == [foreign]
 
 
-def test_notes_and_titles_are_escaped_and_line_breaks_survive(sam):
+def test_notes_and_titles_are_escaped_and_both_note_lines_show_without_a_white_space_style(sam):
     cid = make(sam, "<script>x</script>", "<b>bold</b>")
     lesson(sam, cid, "<i>t</i>", "line one\nline two <script>y</script>")
     for page in (get(sam, f"{COURSES}/{cid}").text, get(sam, f"{COURSES}/{cid}/edit").text,
@@ -237,7 +239,7 @@ def test_notes_and_titles_are_escaped_and_line_breaks_survive(sam):
         assert "&lt;script&gt;" in page and "<script>x</script>" not in page and "<script>y</script>" not in page
         assert "<b>bold</b>" not in page and "<i>t</i>" not in page
     view = get(sam, f"{COURSES}/{cid}").text
-    assert "line one" in view and "line two" in view and "white-space: pre-line" in view
+    assert "line one" in view and "line two" in view and "white-space" not in view
 
 
 def test_creating_and_editing_a_course_need_a_title_and_deleting_works(sam):
@@ -251,8 +253,8 @@ def test_creating_and_editing_a_course_need_a_title_and_deleting_works(sam):
     assert ok.headers["location"] == f"{COURSES}/{cid}/edit?notice=saved"
     assert "Renamed" in get(sam, f"{COURSES}/{cid}/edit").text
     reply = post(sam, f"{COURSES}/{cid}/delete")
-    assert reply.headers["location"] == "/academy/created?notice=deleted"
-    assert "Course deleted." in get(sam, reply.headers["location"]).text
+    assert reply.status_code == 204 and reply.headers["hx-redirect"] == "/academy/created?notice=deleted"
+    assert "Course deleted." in get(sam, reply.headers["hx-redirect"]).text
     assert get(sam, f"{COURSES}/{cid}").status_code == 404
     assert "Course created." in get(sam, "/academy/created?notice=created").text
 
@@ -347,3 +349,144 @@ def test_a_hand_made_post_with_a_foreign_category_id_gets_the_message_not_a_500(
     assert bad.status_code == 200 and "Choose an active category for the course." in bad.text
     missing = post(sam, f"{COURSES}/{cid}", {"title": "T", "description": ""})
     assert missing.status_code == 200 and "Choose an active category for the course." in missing.text
+
+
+def no_old_markup(page):
+    assert "style=" not in page and "onsubmit" not in page and "data-confirm" not in page
+    assert not re.search(r"<[^>]* on\w+=", page) and 'class="badge' not in page
+
+
+def test_create_course_page_uses_the_shared_form_and_table(sam):
+    cid = make(sam, "<script>x</script>")
+    lesson(sam, cid)
+    page = get(sam, "/academy/created").text
+    no_old_markup(page)
+    assert page.count("<table") == 1 and "ui-table" in page and "&lt;script&gt;" in page
+    assert page.index("Add a course") < page.index("My courses")
+    assert re.search(r'<button type="submit" class="btn btn-primary ui-button">Create course</button>', page)
+    for name in ("title", "description", "category_id"):
+        assert f'name="{name}"' in page
+    row = next(r for r in re.findall(r"<tr>.*?</tr>", page, re.S) if "script" in r)
+    assert re.search(r'<span class="ui-badge ui-badge--\w+">Draft</span>', row)
+    for label in ("Open", "View"):
+        assert f'title="{label}" aria-label="{label}"' in row
+    assert f'href="{COURSES}/{cid}/edit"' in row and "Edit</a>" not in row
+
+
+def test_create_course_page_shows_the_latest_feedback_and_the_empty_state(admin, sam):  # noqa: F811
+    assert "You have not created any course yet." in get(sam, "/academy/created").text
+    cid = make(sam)
+    lesson(sam, cid)
+    htmx_post(sam, f"{COURSES}/{cid}/move", {"action": "submit"})
+    assert "Latest feedback" in get(sam, "/academy/created").text
+
+
+def test_edit_page_is_built_from_shared_components(sam):
+    add_link(sam, "Docs")
+    rid = only_id(get(sam, RESOURCES).text)
+    cid = make(sam)
+    lesson(sam, cid, "First", "<b>n</b>", rid)
+    lesson(sam, cid, "Second")
+    page = get(sam, f"{COURSES}/{cid}/edit").text
+    no_old_markup(page)
+    assert page.count("<table") == 1 and "<b>n</b>" not in page
+    for card in ("Details", "Lessons", "Add a lesson", "History"):
+        assert card in page
+    assert "Save changes" in page and "Save lesson" not in page
+    assert re.search(r'<button type="submit" class="btn btn-primary ui-button">Add lesson</button>', page)
+    first = next(r for r in re.findall(r"<tr>.*?</tr>", page, re.S) if "First" in r)
+    for label in ("Edit", "Move up", "Move down", "Delete"):
+        assert f'title="{label}" aria-label="{label}"' in first
+    assert f'hx-post="{COURSES}/{cid}/lessons/' in first and "hx-confirm" in first and "Docs" in first
+    up, down = re.findall(r"""hx-vals='([^']*)'""", first)
+    assert '"direction": "up"' in up and '"direction": "down"' in down
+    assert not re.search(r"<button[^>]*>\s*<i[^>]*></i>\s*(Move up|Move down|Delete)", first)
+    assert f'hx-post="{COURSES}/{cid}/delete"' in page and 'hx-confirm="Delete this course and its lessons?"' in page
+    assert 'hx-post="' + f'{COURSES}/{cid}/move"' in page and "Submit for review" in page
+
+
+def test_edit_page_header_buttons_follow_the_status(sam):
+    cid = make(sam)
+    lesson(sam, cid)
+    page = get(sam, f"{COURSES}/{cid}/edit").text
+    assert "Submit for review" in page and "Withdraw" not in page
+    assert htmx_post(sam, f"{COURSES}/{cid}/move", {"action": "submit"}).status_code == 204
+    page = get(sam, f"{COURSES}/{cid}/edit").text
+    no_old_markup(page)
+    assert "Withdraw</button>" in page and "Submit for review</button>" not in page and "Delete course" not in page
+    assert "<table" not in page and "Add a lesson" not in page
+
+
+def htmx_post(web, path, data=None):
+    return web.post(path, data=data or {}, headers={"x-csrftoken": web.cookies.get("app_csrftoken"),
+                                                     "HX-Request": "true"}, follow_redirects=False)
+
+
+def test_submit_and_withdraw_from_the_header_answer_by_htmx_redirect_or_message(sam):
+    cid = make(sam)
+    reply = htmx_post(sam, f"{COURSES}/{cid}/move", {"action": "submit"})
+    assert reply.status_code == 200 and reply.headers["hx-reswap"] == "none" and "hx-redirect" not in reply.headers
+    lesson(sam, cid)
+    reply = htmx_post(sam, f"{COURSES}/{cid}/move", {"action": "submit"})
+    assert reply.status_code == 204 and reply.headers["hx-redirect"] == f"{COURSES}/{cid}/edit?notice=submit"
+    assert "Submitted for review." in get(sam, reply.headers["hx-redirect"]).text
+    reply = htmx_post(sam, f"{COURSES}/{cid}/move", {"action": "approve"})
+    assert reply.status_code == 200 and "That is not possible for this course now." in reply.text
+    reply = htmx_post(sam, f"{COURSES}/{cid}/move", {"action": "withdraw"})
+    assert reply.headers["hx-redirect"] == f"{COURSES}/{cid}/edit?notice=withdraw"
+
+
+def test_a_lesson_is_edited_from_its_icon_and_a_failed_save_keeps_the_values(sam):
+    cid = make(sam)
+    lesson(sam, cid, "First", "Keep me")
+    lid = lesson_ids(sam, cid)[0]
+    assert "Save lesson" not in get(sam, f"{COURSES}/{cid}/edit").text
+    page = get(sam, f"{COURSES}/{cid}/edit?lesson={lid}").text
+    assert "Save lesson" in page and f'action="{COURSES}/{cid}/lessons/{lid}"' in page and "Keep me" in page
+    bad = post(sam, f"{COURSES}/{cid}/lessons/{lid}", {"title": "", "note": "", "resource_id": ""})
+    assert bad.status_code == 200 and "Give the lesson a title and a note or a resource." in bad.text
+    assert "Save lesson" in bad.text
+    ok = post(sam, f"{COURSES}/{cid}/lessons/{lid}", {"title": "Renamed", "note": "n", "resource_id": ""})
+    assert ok.status_code == 303 and "Renamed" in get(sam, f"{COURSES}/{cid}/edit").text
+
+
+def test_a_failed_add_keeps_the_values_in_the_add_card(sam):
+    cid = make(sam)
+    bad = lesson(sam, cid, "Typed title", "")
+    assert bad.status_code == 200 and "Give the lesson a title and a note or a resource." in bad.text
+    assert "Typed title" in bad.text
+
+
+def test_kim_gets_404_for_the_row_actions_in_the_new_style(sam):
+    cid = make(sam)
+    lesson(sam, cid)
+    lid = lesson_ids(sam, cid)[0]
+    switch(sam, "kim")
+    for path, data in ((f"{COURSES}/{cid}/lessons/{lid}/move", {"direction": "up"}),
+                       (f"{COURSES}/{cid}/lessons/{lid}/delete", {}), (f"{COURSES}/{cid}/delete", {}),
+                       (f"{COURSES}/{cid}/move", {"action": "submit"})):
+        assert htmx_post(sam, path, data).status_code == 404, path
+
+
+def test_every_id_on_the_edit_page_is_unique_and_every_label_points_at_one(sam):
+    cid = make(sam)
+    lesson(sam, cid, "First", "Keep me")
+    lid = lesson_ids(sam, cid)[0]
+    page = get(sam, f"{COURSES}/{cid}/edit?lesson={lid}").text
+    assert "Save lesson" in page
+    ids = re.findall(r'\sid="([^"]*)"', page)
+    assert len(ids) == len(set(ids)), sorted(i for i in ids if ids.count(i) > 1)
+    for target in re.findall(r'<label[^>]*\sfor="([^"]*)"', page):
+        assert target in ids, target
+    for name in ("title", "note", "resource_id"):  # the posted names are unchanged
+        assert page.count(f'name="{name}"') >= 2
+
+
+def test_an_unknown_or_foreign_lesson_id_shows_the_plain_edit_page(sam):
+    cid, other = make(sam), make(sam, "Other")
+    lesson(sam, other, "Elsewhere")
+    foreign = lesson_ids(sam, other)[0]
+    for wanted in ("nope", foreign):
+        reply = get(sam, f"{COURSES}/{cid}/edit?lesson={wanted}")
+        assert reply.status_code == 200 and "Edit lesson" not in reply.text and "Save lesson" not in reply.text
+        assert 'role="alert"' not in reply.text and "Add a lesson" in reply.text

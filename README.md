@@ -374,7 +374,7 @@ Admin, with the username and password the Admin gave them on the **Participants*
    resources they own. Everyone who can see a course sees its average (`4.3 (5)` or `No ratings yet`) on the course
    page and in the **Catalog**, and the author's **Resources** page has a Rating column. Comments and rater names are
    private to the author: the course's author sees them in a **Ratings** card on the course page, and a resource's owner
-   sees them on the resource's edit page. Others get only averages. Comments are plain text, escaped, with line breaks kept.
+   sees them on the resource's edit page. Others get only averages. Comments are plain text, escaped (line breaks are not kept for now).
 7. **Staff progress** (Admin): a list of staff with tests taken, passed, average, best and growth, and a page
    for each person with first, latest and change in rating, monthly averages, their domains and every
    finished attempt. The **Dashboard** adds Staff Learning tiles (staff members, staff tests taken, staff passed,
@@ -385,7 +385,7 @@ Admin, with the username and password the Admin gave them on the **Participants*
    contract, so Staff Learning never imports it.
 9. **Academy courses** (Admin): **Academy Management > Course Management** lists every course with its author, status (for example Draft, Approved
    or **Unpublished**, from the status table), lessons, learners and rating. A course's page shows its learners with state and progress,
-   every rating comment with the rater's name (plain text, escaped, line breaks kept) and the lesson titles. The
+   every rating comment with the rater's name (plain text, escaped; line breaks are not kept for now) and the lesson titles. The
    course page has four cards. **Review** shows the status and the moves open to the Admin, with one feedback box
    (required for Request changes, Put on hold and Unpublish): Start review, Approve, Request changes, Put on hold and Resume
    review, and, from Approved only the Admin can **Unpublish** (leaves the Course Catalog; learners already enrolled keep
@@ -434,6 +434,19 @@ Admin, with the username and password the Admin gave them on the **Participants*
      course entering a waiting status to the next move out of one; a resubmission restarts the clock, an author's
      withdrawal is not a review, and it shows "No reviews yet" when there are none. The bars are drawn with `<progress>`
      elements (the `bar_list` component of the shared UI kit) because the app's CSP blocks inline styles.
+
+12. **Academy on the shared components** (Academy phase 10): the older Academy pages (Resources, Create Course and
+   Edit course, Course Catalog, My Learning, the course page, Reviews and the Admin course page) now use the same
+   building blocks as the Domains and Course Management pages. Lists are the shared table with icon-only row
+   actions (Open, Edit, Delete, Move up and down, Enrol, Leave, Remove, Mark done, Download; hover for the name);
+   destructive actions ask for confirmation first; a refused action (for example deleting a resource a lesson uses)
+   shows its reason as a toast message instead of reloading the page; ratings are a shared table, lesson progress
+   is a `progress` bar. The review buttons (Approve, Request changes, ...) stay text buttons, because their words
+   are the choice. Known follow-up: descriptions, lesson notes and rating comments no longer keep their line breaks
+   (they show as one paragraph). New ui_kit pieces: `form_field` types `checkbox` and `file` plus the `accept` and
+   `id` options (so several forms on one page keep unique ids), the `progress` component, and `Action.new_tab` for
+   links that open in a new tab. The old `confirm` component is removed, since no form uses `data-confirm` any
+   more.
 
 Deleting a participant also deletes their attempts, so their staff progress goes with them.
 
@@ -574,9 +587,9 @@ docker stop rs-throwaway
 |---|---|
 | `application/app/` | Sign-in wiring, menu, dashboard and worker |
 | `application/app/modules/<module>/` | One module each (Data Management, Resume Builder, Interview Management, Staff Learning, Academy, Settings); modules never import each other |
-| `shared/ui_kit/` | Reusable components, one folder each with its template, CSS and, where needed, script (the `confirm` script asks before any form with `data-confirm` is sent, since the CSP blocks inline handlers) |
+| `shared/ui_kit/` | Reusable components, one folder each with its template, CSS and, where needed, script (the CSP blocks inline handlers and styles, so components use classes and `hx-` attributes only) |
 | `shared/service_kit/` | Settings, logging, audit, login, web setup, data access and paging |
 | `shared/ai_kit/` | Model client, PDF reading, text vectors, file storage, background jobs, and `graph/`: the batch kit (retry, pause, per-item workers, checkpoints, runner) |
-| `docs/` | [Architecture](docs/architecture.md), and each module's design and plans. [Staff Learning](docs/staff_learning/design.md) is built; see the Staff Learning section above. The [Academy](docs/academy/design.md) (staff-made courses) is built through phase 9 (the menu, Resources, courses, enrolment with progress, ratings, Admin oversight, categories and statuses, the review workflow, and Academy Management with category administration, course filters, delete and analytics) |
+| `docs/` | [Architecture](docs/architecture.md), and each module's design and plans. [Staff Learning](docs/staff_learning/design.md) is built; see the Staff Learning section above. The [Academy](docs/academy/design.md) (staff-made courses) is built through phase 10 (the menu, Resources, courses, enrolment with progress, ratings, Admin oversight, categories and statuses, the review workflow, and Academy Management with category administration, course filters, delete and analytics, and the older pages moved onto the shared components) |
 | `system_designs/` | System and data flow diagrams |
 | `.claude/skills/git-workflow/` | Rules for commits, commit messages, branches and merges |

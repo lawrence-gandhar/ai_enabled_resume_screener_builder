@@ -1,5 +1,7 @@
 # Academy phase 9: Academy Management
 
+> **Note (after the phase 9 review):** the category rename, the Delete card and the course list were revised and now follow the shared components (see the Phase 10 design in `docs/academy/design.md`). The plan body below is the original and is not rewritten.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** The Admin sidebar gets an **Academy Management** dropdown with **Analytics**, **Category Management** and **Course Management**: manage the two-level category tree, audit courses with filters and delete them, and read course analytics.
