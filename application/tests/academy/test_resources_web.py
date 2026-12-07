@@ -128,7 +128,8 @@ def test_both_lists_render_through_the_shared_table_with_icon_actions(sam):
     assert re.search(r'ui-table__action[^>]*title="Delete"[^>]*hx-post="' + BASE + r'/[0-9a-f]+/delete"[^>]*hx-confirm', page, re.S)
     assert not re.search(r"</i>\s*(Open|Download|Edit|Delete)\s*</(a|button)>", page)
     assert "ui-badge" in page and "PDF" in page and "Link" in page
-    assert 'name="file"' in page and 'type="file"' in page and 'name="url"' in page
+    assert 'hx-get="/academy/resources/file/new"' in page and 'hx-get="/academy/resources/link/new"' in page
+    assert 'name="file"' not in page and 'name="url"' not in page and "Add a file" not in page  # forms are in the side panel
     switch(sam, "kim")
     other = get(sam, BASE).text
     assert "Nobody has shared a resource yet." in other
@@ -141,22 +142,35 @@ def test_both_lists_render_through_the_shared_table_with_icon_actions(sam):
     assert "Sam" in shared and shared.count("<table") == 1 and 'title="Edit"' not in shared
 
 
-def test_the_add_file_input_offers_only_pdfs(sam):
-    assert re.search(r'<input[^>]*name="file"[^>]*accept="application/pdf,\.pdf"', get(sam, BASE).text)
+def test_the_add_panels_are_fragments_with_the_forms(sam):
+    file_panel, link_panel = get(sam, f"{BASE}/file/new").text, get(sam, f"{BASE}/link/new").text
+    for panel in (file_panel, link_panel):
+        assert "<html" not in panel and 'hx-target="#panel-body"' in panel and 'name="title"' in panel
+    assert f'hx-post="{BASE}/file"' in file_panel and 'hx-encoding="multipart/form-data"' in file_panel
+    assert re.search(r'<input[^>]*name="file"[^>]*accept="application/pdf,\.pdf"', file_panel)
+    assert f'hx-post="{BASE}/link"' in link_panel and 'name="url"' in link_panel
+    assert "hx-encoding" not in link_panel
+
+
+def test_a_refused_add_re_renders_the_panel_and_a_saved_one_redirects_by_header(sam):
+    bad = post(sam, f"{BASE}/link", {"title": "", "description": "keep me", "url": "https://x.org"})
+    assert bad.status_code == 200 and "<html" not in bad.text and "keep me" in bad.text and 'role="alert"' in bad.text
+    ok = sam.post(f"{BASE}/link", data={"title": "Docs", "description": "", "url": "https://x.org"},
+                  headers={"HX-Request": "true", "x-csrftoken": sam.cookies.get("app_csrftoken")},
+                  follow_redirects=False)
+    assert ok.status_code == 204 and ok.headers["hx-redirect"] == f"{BASE}?notice=added"
+    assert "Docs" in get(sam, BASE).text
 
 
 def test_every_id_is_unique_and_every_label_points_at_one(sam):
     add_link(sam, "Docs")
     rid = only_id(get(sam, BASE).text)
-    for path in (BASE, f"{BASE}/{rid}/edit"):
+    for path in (BASE, f"{BASE}/file/new", f"{BASE}/link/new", f"{BASE}/{rid}/edit"):
         page = get(sam, path).text
         ids = re.findall(r'\sid="([^"]*)"', page)
         assert len(ids) == len(set(ids)), sorted(i for i in ids if ids.count(i) > 1)
         for target in re.findall(r'<label[^>]*\sfor="([^"]*)"', page):
             assert target in ids, target
-    page = get(sam, BASE).text
-    for name in ("title", "description"):  # the posted names are unchanged
-        assert page.count(f'name="{name}"') == 2
 
 
 def test_the_edit_page_is_a_details_page_with_the_shared_tick(sam):

@@ -7,13 +7,15 @@
 {% from "form_field/form_field.html" import form_field %}
 {% from "form_actions/form_actions.html" import form_actions %}
 {% from "timeline/timeline.html" import timeline %}
+{% from "button/button.html" import button %}
 {% block content %}
 {% call page_header(course.title, subtitle) %}
   <a class="btn btn-light ui-button" href="{{ back }}"><i class="las la-arrow-left"></i>Courses</a>
   <a class="btn btn-light ui-button" href="{{ base }}"><i class="las la-eye"></i>View</a>
-  {% for button in buttons %}<button type="button" class="btn {{ button.tone }} ui-button" hx-post="{{ base }}/move" hx-vals='{{ {"action": button.key} | tojson }}' hx-swap="none" hx-disabled-elt="this"><i class="las {{ button.icon }}"></i>{{ button.label }}</button>
+  {% for move in buttons %}<button type="button" class="btn {{ move.tone }} ui-button" hx-post="{{ base }}/move" hx-vals='{{ {"action": move.key} | tojson }}' hx-swap="none" hx-disabled-elt="this"><i class="las {{ move.icon }}"></i>{{ move.label }}</button>
   {% endfor %}
-  {% if course.editable %}<button type="button" class="btn btn-light ui-button" hx-post="{{ base }}/delete" hx-swap="none" hx-confirm="Delete this course and its lessons?"><i class="las la-trash"></i>Delete course</button>{% endif %}
+  {% if course.editable %}{{ button("Add lesson", "la-plus", variant="light", get=base ~ "/lessons/new") }}
+  <button type="button" class="btn btn-light ui-button" hx-post="{{ base }}/delete" hx-swap="none" hx-confirm="Delete this course and its lessons?"><i class="las la-trash"></i>Delete course</button>{% endif %}
 {% endcall %}
 {% call page_stack() %}
   {% if error %}<div class="alert alert-danger" role="alert">{{ error }}</div>{% endif %}
@@ -28,23 +30,6 @@
   </form>
   {% endcall %}
   {% call card("Lessons") %}{{ table(lessons) }}{% endcall %}
-  {% if picked %}
-  {% call card("Edit lesson " ~ picked.number) %}
-  <form method="post" action="{{ picked.action }}" novalidate class="p-3">
-    <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
-    {% for field in edit_fields %}{{ form_field(field) }}{% endfor %}
-    {% call form_actions() %}<button type="submit" class="btn btn-primary ui-button">Save lesson</button>
-      <a class="btn btn-light ui-button" href="{{ base }}/edit">Cancel</a>{% endcall %}
-  </form>
-  {% endcall %}
-  {% endif %}
-  {% call card("Add a lesson") %}
-  <form method="post" action="{{ base }}/lessons" novalidate class="p-3">
-    <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
-    {% for field in lesson_fields %}{{ form_field(field) }}{% endfor %}
-    {% call form_actions() %}<button type="submit" class="btn btn-primary ui-button">Add lesson</button>{% endcall %}
-  </form>
-  {% endcall %}
   {% else %}
   <p class="text-muted">This course cannot be edited while it is {{ course.status }}.</p>
   {% endif %}

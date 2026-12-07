@@ -11,7 +11,7 @@ from service_kit.web import app_page, pdf_response, redirect, refused
 from app.modules.academy.errors import message
 from app.modules.academy.permissions import Permission
 from app.modules.academy.presenters import ratings as ratings_present, resources as present
-from app.modules.academy.web.common import me as _me, not_found, services, text as _text, who as _who
+from app.modules.academy.web.common import me as _me, not_found, go, panel, services, text as _text, who as _who
 from app.modules.academy.web.staff import RESOURCES
 
 PATH = present.PATH
@@ -30,27 +30,39 @@ class ResourceController(Controller):
     async def index(self, request: Request, notice: str = "") -> Template:
         return await self._index(request, notice=present.NOTICES.get(notice, ""))
 
-    async def _index(self, request: Request, error: str = "", notice: str = "", file_values: dict | None = None,
-                     link_values: dict | None = None) -> Template:
+    async def _index(self, request: Request, notice: str = "") -> Template:
         found, me = services(request).resources, await _me(request)
         owned = await found.mine(me) if me else []
         others = await found.shared_by_others(me) if me else []
         names = dict(await services(request).exams.staff_members())
         ratings = await services(request).ratings.summaries("resource", [r.id for r in owned])
-        return app_page(request, "academy_resources.html", PATH, title="Resources", subtitle=SUBTITLE,
-                        notice=notice, error=error, mine_table=present.mine(owned, ratings, EMPTY),
-                        others_table=present.shared(others, names),
-                        file_fields=present.add_file_fields(
-                            file_values or {}, upload_hint(request.app.state.live.current().max_upload_mb)),
-                        link_fields=present.add_link_fields(link_values or {}))
+        return app_page(request, "academy_resources.html", PATH, title="Resources", subtitle=SUBTITLE, notice=notice,
+                        mine_table=present.mine(owned, ratings, EMPTY), others_table=present.shared(others, names))
+
+    def _file_panel(self, request: Request, values: dict, error: str = "") -> Template:
+        hint = upload_hint(request.app.state.live.current().max_upload_mb)
+        return panel(request, "Add file", f"{PATH}/file", present.add_file_fields(values, hint), "Add file",
+                     "la-upload", multipart=True, error=error)
+
+    def _link_panel(self, request: Request, values: dict, error: str = "") -> Template:
+        return panel(request, "Add link", f"{PATH}/link", present.add_link_fields(values), "Add link", "la-link",
+                     error=error)
+
+    @get("/file/new")
+    async def new_file(self, request: Request) -> Template:
+        return self._file_panel(request, {})
+
+    @get("/link/new")
+    async def new_link(self, request: Request) -> Template:
+        return self._link_panel(request, {})
 
     @post("/file", status_code=200)
-    async def add_file(self, request: Request) -> Redirect | Template:
+    async def add_file(self, request: Request) -> Response | Template:
         form = await request.form()
         upload = form.get("file")
         values = {"title": _text(form, "title"), "description": _text(form, "description")}
         if not isinstance(upload, UploadFile) or not upload.filename:
-            return await self._index(request, "Choose a PDF file.", file_values=values)
+            return self._file_panel(request, values, "Choose a PDF file.")
         me = await _me(request)
         if me is None:
             raise not_found("resource")
@@ -59,11 +71,11 @@ class ResourceController(Controller):
                 me, await _who(request, me), values["title"], values["description"], upload.filename,
                 await upload.read(), request.app.state.live.current().max_upload_mb)
         except Rejected as refusal:
-            return await self._index(request, message(refusal.code), file_values=values)
-        return _done("added")
+            return self._file_panel(request, values, message(refusal.code))
+        return go(request, f"{PATH}?notice=added")
 
     @post("/link", status_code=200)
-    async def add_link(self, request: Request) -> Redirect | Template:
+    async def add_link(self, request: Request) -> Response | Template:
         form = await request.form()
         values = {"title": _text(form, "title"), "description": _text(form, "description"), "url": _text(form, "url")}
         me = await _me(request)
@@ -72,8 +84,8 @@ class ResourceController(Controller):
         try:
             await services(request).resources.add_link(me, await _who(request, me), **values)
         except Rejected as refusal:
-            return await self._index(request, message(refusal.code), link_values=values)
-        return _done("added")
+            return self._link_panel(request, values, message(refusal.code))
+        return go(request, f"{PATH}?notice=added")
 
     @get("/{resource_id:str}/edit")
     async def edit(self, request: Request, resource_id: str) -> Template:

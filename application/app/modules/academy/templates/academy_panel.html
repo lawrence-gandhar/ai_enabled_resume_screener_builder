@@ -1,0 +1,8 @@
+{% from "form_field/form_field.html" import form_field %}
+{% from "form_actions/form_actions.html" import form_actions %}
+<form method="post" novalidate hx-post="{{ action }}" hx-target="#panel-body"{% if multipart %} hx-encoding="multipart/form-data"{% endif %}>
+  <h2 class="h4">{{ title }}</h2>
+  {% if error %}<div class="alert alert-danger" role="alert">{{ error }}</div>{% endif %}
+  {% for field in fields %}{{ form_field(field) }}{% endfor %}
+  {% call form_actions() %}<button type="submit" class="btn btn-primary ui-button"><i class="las {{ icon }}"></i>{{ submit }}</button>{% endcall %}
+</form>

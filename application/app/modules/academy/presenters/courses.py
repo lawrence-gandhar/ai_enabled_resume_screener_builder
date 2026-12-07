@@ -129,7 +129,7 @@ def lessons_table(rows: list[LessonRow]) -> Table:
     return Table(LESSONS, columns, [
         {"number": r.number, "title": Stacked(r.title, r.note), "resource": r.resource_title,
          "actions": Actions([
-             Action("Edit", "la-pen", href=f"{PATH}/{r.course}/edit?lesson={r.id}"),
+             Action("Edit", "la-pen", get=f"{PATH}/{r.course}/lessons/{r.id}/edit"),
              Action("Move up", "la-arrow-up", post=r.move, target=f"#{LESSONS}", values={"direction": "up"}),
              Action("Move down", "la-arrow-down", post=r.move, target=f"#{LESSONS}", values={"direction": "down"}),
              Action("Delete", "la-trash", post=r.delete, target=f"#{LESSONS}", confirm="Delete this lesson?")])}

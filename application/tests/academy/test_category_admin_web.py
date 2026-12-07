@@ -39,7 +39,8 @@ def add(web, name, parent_id=""):
 def test_the_page_uses_the_shared_table_with_icon_only_actions(sam):
     as_admin(sam)
     page = get(sam, PAGE).text
-    assert "Add category" in page and "Top level" in page and 'id="categories-table"' in page
+    assert "Add category" in page and 'hx-get="/academy/admin/categories/new"' in page and 'hx-target="#panel-body"' in page
+    assert "Top level" not in page and 'id="categories-table"' in page  # the form is in the side panel
     assert "ui-table__action" in page and 'title="Open"' in page and 'title="Deactivate"' in page
     assert 'title="Move up"' not in page and 'title="Move down"' not in page  # General is alone
     for text in (">Rename<", ">Up<", ">Down<", ">Deactivate<", ">Activate<", "category-name", "ps-4", "<form method=\"post\" action=\"/academy/admin/categories/"):
@@ -79,6 +80,18 @@ def test_adding_redirects_with_a_notice(sam):
     reply = add(sam, "Tech")
     assert reply.status_code == 303 and reply.headers["location"] == f"{PAGE}?notice=added"
     assert "Category added." in get(sam, reply.headers["location"]).text
+
+
+def test_the_add_form_is_a_side_panel_fragment_that_redirects_by_header_and_shows_field_errors(sam):
+    as_admin(sam)
+    panel = get(sam, f"{PAGE}/new").text
+    assert "<html" not in panel and f'hx-post="{PAGE}"' in panel and 'hx-target="#panel-body"' in panel
+    assert "Top level" in panel and 'name="name"' in panel and 'name="parent_id"' in panel
+    bad = htmx(sam, PAGE, {"name": "  ", "parent_id": ""})
+    assert bad.status_code == 200 and "<html" not in bad.text and "Enter a category name." in bad.text
+    ok = htmx(sam, PAGE, {"name": "Tech", "parent_id": ""})
+    assert ok.status_code == 204 and ok.headers["hx-redirect"] == f"{PAGE}?notice=added"
+    assert "Tech" in get(sam, PAGE).text
 
 
 def test_the_details_page_renames_and_shows_errors(sam):
