@@ -201,6 +201,13 @@ and ratings can be queried. `academy_image` records uploads; a draft's pictures 
 deleted with it. The editor page alone gets a per-response style nonce in its content security policy, and
 `block_editor_nonce.js` tags the styles Editor.js adds. Editor.js files come from npm in the Dockerfile.
 
+## Videos (2026-12-07)
+
+A `video` block holds an uploaded address (`/academy/videos/<id>`) or a YouTube or Vimeo link kept in one standard form;
+the player address is built from it, so nothing else can be embedded. Uploads (MP4, WebM, 500 MB, on their own route)
+share `academy_image` and its folder with pictures, are copied to disk in pieces, and are served with byte ranges to
+people who can open the course. Only lesson pages add `frame-src` for the two players to the security policy.
+
 ## Left to the builder
 Page layout with ui_kit components (new components, such as the dropdown group and a rating control, get their own folder and CSS); permission names; migration numbering (next after 0024); table names.
 

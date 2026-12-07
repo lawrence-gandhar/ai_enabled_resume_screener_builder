@@ -98,3 +98,66 @@ def test_old_notes_and_resources_become_blocks():
     assert [b["type"] for b in made] == ["paragraph", "paragraph", "resource"]
     assert made[0]["data"]["text"] == "one &lt;b&gt;<br>line"
     assert migration.blocks("", "") == ""
+
+
+MP4 = b"\x00\x00\x00\x18ftypmp42" + bytes(range(256)) * 20
+
+
+@pytest.mark.parametrize("given, stored, player", [
+    ("https://youtu.be/dQw4w9WgXcQ?t=3", "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+     "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ"),
+    ("https://www.youtube.com/shorts/dQw4w9WgXcQ", "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+     "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ"),
+    ("https://vimeo.com/123456", "https://vimeo.com/123456", "https://player.vimeo.com/video/123456"),
+    ("https://player.vimeo.com/video/123456?h=ab12", "https://vimeo.com/123456/ab12",
+     "https://player.vimeo.com/video/123456?h=ab12")])
+def test_a_youtube_or_vimeo_link_is_kept_in_one_form(given, stored, player):
+    assert content.video_url(given) == stored and content.embed(stored) == player
+
+
+@pytest.mark.parametrize("url", [
+    "https://example.org/v.mp4", "https://youtube.com.evil.org/watch?v=dQw4w9WgXcQ", "javascript:alert(1)",
+    "https://www.youtube.com/watch?v=short", "https://vimeo.com/abc", "/academy/videos/../x", "http://["])
+def test_other_video_links_are_refused(url):
+    with pytest.raises(Rejected):
+        content.video_url(url)
+
+
+def upload_video(web, cid, data=MP4):
+    return web.post(f"{COURSES}/{cid}/videos", files={"video": ("v.mp4", data, "video/mp4")},
+                    headers={"x-csrftoken": web.cookies.get("app_csrftoken")})
+
+
+def test_an_uploaded_video_plays_in_parts_for_those_who_may_open_the_course(sam):
+    cid = make(sam)
+    assert upload_video(sam, cid, b"<html>").status_code == 422
+    url = upload_video(sam, cid).json()["url"]
+    whole = get(sam, url)
+    assert whole.status_code == 200 and whole.content == MP4 and whole.headers["content-type"] == "video/mp4"
+    assert whole.headers["accept-ranges"] == "bytes"
+    for wanted, expected, span in (("bytes=10-19", MP4[10:20], f"10-19/{len(MP4)}"),
+                                   ("bytes=-5", MP4[-5:], f"{len(MP4) - 5}-{len(MP4) - 1}/{len(MP4)}")):
+        part = sam.get(url, headers={"range": wanted})
+        assert part.status_code == 206 and part.content == expected and part.headers["content-range"] == f"bytes {span}"
+    assert sam.get(url, headers={"range": "bytes=999999-"}).status_code == 416
+    assert get(sam, url.replace("videos", "images")).status_code == 404
+    switch(sam, "kim")
+    assert get(sam, url).status_code == 404
+    assert upload_video(sam, cid).status_code == 404
+
+
+def test_video_blocks_show_a_player_and_only_lesson_pages_may_embed_one(sam):
+    cid = make(sam)
+    post(sam, f"{COURSES}/{cid}/lessons", {"title": "Watch"})
+    lid = lesson_ids(sam, cid)[0]
+    url = upload_video(sam, cid).json()["url"]
+    blocks = page(("video", {"url": url}), ("video", {"url": "https://youtu.be/dQw4w9WgXcQ", "caption": "Talk"}))
+    assert save(sam, cid, lid, blocks).status_code == 200
+    reply = get(sam, f"{COURSES}/{cid}?lesson={lid}")
+    assert f'src="{url}"' in reply.text and "youtube-nocookie.com/embed/dQw4w9WgXcQ" in reply.text
+    assert "frame-src https://www.youtube-nocookie.com https://player.vimeo.com" in reply.headers["content-security-policy"]
+    assert "frame-src" not in get(sam, f"{COURSES}/{cid}").headers["content-security-policy"]
+    bad = save(sam, cid, lid, page(("video", {"url": "https://example.org/x"})))
+    assert bad.status_code == 422 and "YouTube or Vimeo" in bad.json()["error"]
+    picture = upload(sam, cid).json()["file"]["url"].replace("images", "videos")
+    assert save(sam, cid, lid, page(("video", {"url": picture}))).status_code == 422  # a picture is not a video

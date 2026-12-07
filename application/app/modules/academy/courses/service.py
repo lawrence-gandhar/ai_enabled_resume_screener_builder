@@ -3,6 +3,8 @@
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date
+from pathlib import Path
+from typing import BinaryIO
 
 from ai_kit.errors import Rejected
 from ai_kit.files import FileStore
@@ -20,6 +22,7 @@ from app.modules.academy.statuses.service import StatusService
 
 
 MAX_IMAGE_MB = 5
+MAX_VIDEO_MB = 500
 
 
 @dataclass(frozen=True)
@@ -76,6 +79,20 @@ def _image_type(data: bytes) -> str:
     if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
         return "image/webp"
     raise Rejected("not_image")
+
+
+def _video_type(source: BinaryIO) -> str:
+    size = source.seek(0, 2)
+    source.seek(0)
+    head = source.read(12)
+    source.seek(0)
+    if size > MAX_VIDEO_MB * 1024 * 1024:
+        raise Rejected("video_too_large")
+    if head[4:8] == b"ftyp" and head[8:12] not in (b"heic", b"heix", b"mif1", b"avif"):  # those are pictures
+        return "video/mp4"
+    if head.startswith(b"\x1a\x45\xdf\xa3"):
+        return "video/webm"
+    raise Rejected("not_video")
 
 
 class CourseService:
@@ -187,24 +204,38 @@ class CourseService:
         course = await self._editable_course(owner_id, course_id)
         if course is None:
             return None
-        image = Image(id=new_id(), course_id=course.draft_of or course.id, content_type=_image_type(data))
-        self._images.save(image.id, data)
-        try:
-            await self._repository.add(image)
-        except BaseException:
-            self._images.delete(image.id)
-            raise
-        return image.id
+        content_type = _image_type(data)
+        return await self._keep(course, content_type, lambda media_id: self._images.save(media_id, data))
 
-    async def image(self, viewer_id: str, image_id: str) -> tuple[str, bytes] | None:
-        """A picture's type and bytes, for whoever may open its course."""
-        image = await self._repository.get(Image, image_id)
-        if image is None or await self.view(viewer_id, image.course_id) is None:
+    async def add_video(self, owner_id: str, course_id: str, source: BinaryIO) -> str | None:
+        """Keep an uploaded video for the course and answer its ID."""
+        course = await self._editable_course(owner_id, course_id)
+        if course is None:
             return None
+        content_type = _video_type(source)
+        return await self._keep(course, content_type,
+                                lambda media_id: self._images.save_stream(media_id, source))
+
+    async def media(self, viewer_id: str, media_id: str, kind: str) -> tuple[str, Path] | None:
+        """The type and file of a picture or video (`kind` is image or video), for whoever may open its course."""
+        found = await self._repository.get(Image, media_id)
+        if found is None or not found.content_type.startswith(f"{kind}/"):
+            return None
+        path = self._images.path(media_id)
+        if await self.view(viewer_id, found.course_id) is None or not path.is_file():
+            return None
+        return found.content_type, path
+
+    async def _keep(self, course: Course, content_type: str, save: Callable[[str], None]) -> str:
+        """Write the file, then its row; a draft's files belong to the live course."""
+        media = Image(id=new_id(), course_id=course.draft_of or course.id, content_type=content_type)
+        save(media.id)
         try:
-            return image.content_type, self._images.read(image_id)
-        except FileNotFoundError:
-            return None
+            await self._repository.add(media)
+        except BaseException:
+            self._images.delete(media.id)
+            raise
+        return media.id
 
     async def add_topic(self, owner_id: str, who: str, course_id: str, title: str) -> Topic | None:
         course = await self._editable_course(owner_id, course_id)
@@ -290,10 +321,12 @@ class CourseService:
             resource = await self._repository.get(Resource, resource_id)
             if resource is None or resource.owner_id != owner_id:
                 raise Rejected("bad_resource")
-        for image_id in blocks_of.image_ids(blocks):
-            image = await self._repository.get(Image, image_id)
-            if image is None or image.course_id != (course.draft_of or course.id):
-                raise Rejected("bad_content")
+        for kind, ids in (("image", blocks_of.image_ids(blocks)), ("video", blocks_of.video_ids(blocks))):
+            for media_id in ids:
+                media = await self._repository.get(Image, media_id)
+                if (media is None or media.course_id != (course.draft_of or course.id)
+                        or not media.content_type.startswith(f"{kind}/")):
+                    raise Rejected("bad_content")
         return blocks_of.dumps(blocks), used
 
     async def _owned_course(self, owner_id: str, course_id: str) -> Course | None:

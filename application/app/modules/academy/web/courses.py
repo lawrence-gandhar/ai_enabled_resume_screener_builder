@@ -10,12 +10,15 @@ from service_kit.auth.guards import require
 from service_kit.web import app_page, redirect, refused
 
 from app.modules.academy import authors
+from app.modules.academy.courses.content import FRAMES
+from app.modules.academy.courses.service import MAX_VIDEO_MB
 from app.modules.academy.categories.service import CategoryChoice
 from app.modules.academy.presenters.admin import PATH as ADMIN_COURSES
 from app.modules.academy.errors import message
 from app.modules.academy.permissions import Permission
 from app.modules.academy.presenters import courses as present, learning as learn, ratings as rate, reviews as review
 from app.modules.academy.web.common import author as _author, me as _me, not_found, go, panel, services, text as _text, who as _who
+from app.modules.academy.web.media import ranged
 from app.modules.academy.web.rating_view import course_ratings
 from app.modules.academy.web.staff import CATALOG, CREATED
 
@@ -42,6 +45,15 @@ def _lesson_values(form) -> dict:
     return values
 
 
+def _page_policy(response: Template, nonce: str = "") -> Template:
+    """A lesson page may embed the video players; the editor's styles are allowed by a token made for this response."""
+    policy = f"{SECURITY_HEADERS['content-security-policy']}; frame-src {' '.join(FRAMES)}"
+    if nonce:
+        policy += f"; style-src 'self' 'nonce-{nonce}'"
+    response.headers["content-security-policy"] = policy
+    return response
+
+
 async def course_page(request: Request, course_id: str, error: str = "", notice: str = "",
                       lesson_id: str = "") -> Template:
     """A course for reading, with the learner's controls; the learning routes re-render it with a refusal."""
@@ -64,7 +76,7 @@ async def course_page(request: Request, course_id: str, error: str = "", notice:
     if lesson_id and chosen is None:
         raise not_found("lesson")
     done_ids = standing.done_ids if standing else frozenset()
-    return app_page(request, "academy_course.html", CATALOG.address, title=found.course.title,
+    response = app_page(request, "academy_course.html", CATALOG.address, title=found.course.title,
                     subtitle=CATALOG.subtitle, course=present.page(found, author),
                     outline=present.outline(found, base, lesson_id, done_ids), selected=chosen,
                     done=lesson_id in done_ids, own=own, error=error, notice=notice, base=base,
@@ -73,6 +85,7 @@ async def course_page(request: Request, course_id: str, error: str = "", notice:
                     show_history=involved, **shown,
                     can_enrol=not own and standing is None and found.available,
                     edit=f"{base}/edit", back=CREATED.address if own else CATALOG.address)
+    return _page_policy(response) if chosen else response
 
 
 class CourseController(Controller):
@@ -171,6 +184,7 @@ class CourseController(Controller):
                       "resources": [{"id": c.id, "title": c.title}
                                     for c in present.choices(await services(request).resources.mine(me))],
                       "save": f"{base}/lessons/{lesson_id}/content", "upload": f"{base}/images",
+                      "video": f"{base}/videos", "video_mb": MAX_VIDEO_MB,
                       "nonce": secrets.token_urlsafe(16)}
         response = app_page(request, "academy_course_edit.html", ADMIN_COURSES if own else CREATED.address,
                         title="Edit course", subtitle="" if own else CREATED.subtitle, admin_course=own,
@@ -181,10 +195,7 @@ class CourseController(Controller):
                         base=base, back=back,
                         buttons=present.header_buttons(await reviews.actions(found.course, me, False)),
                         history=review.timeline(await reviews.timeline(course_id)), editor=editor)
-        if editor:  # the editor's own styles are allowed on this page only, by a token made for this response
-            response.headers["content-security-policy"] = (
-                f"{SECURITY_HEADERS['content-security-policy']}; style-src 'self' 'nonce-{editor['nonce']}'")
-        return response
+        return _page_policy(response, editor["nonce"] if editor else "") if chosen else response
 
     @post("/courses/{course_id:str}/move", status_code=200)
     async def move(self, request: Request, course_id: str) -> Response | Template:
@@ -360,10 +371,36 @@ class CourseController(Controller):
     @get("/images/{image_id:str}")
     async def image(self, request: Request, image_id: str) -> Response:
         me = await _author(request)
-        found = await services(request).courses.image(me, image_id) if me else None
+        found = await services(request).courses.media(me, image_id, "image") if me else None
         if found is None:
             raise not_found("picture")
-        return Response(found[1], media_type=found[0], headers={"content-disposition": "inline"})
+        return Response(found[1].read_bytes(), media_type=found[0], headers={"content-disposition": "inline"})
+
+    # The one route that takes a large body; the megabyte on top is the form around the file.
+    @post("/courses/{course_id:str}/videos", status_code=200,
+          request_max_body_size=(MAX_VIDEO_MB + 1) * 1024 * 1024)
+    async def add_video(self, request: Request, course_id: str) -> Response:
+        me = await _author(request)
+        if me is None:
+            raise _missing()
+        upload = (await request.form()).get("video")
+        try:
+            if not hasattr(upload, "file"):
+                raise Rejected("not_video")
+            added = await services(request).courses.add_video(me, course_id, upload.file)
+        except Rejected as refusal:
+            return Response({"error": message(refusal.code)}, status_code=422)
+        if added is None:
+            raise _missing()
+        return Response({"url": f"/academy/videos/{added}"})
+
+    @get("/videos/{video_id:str}")
+    async def video(self, request: Request, video_id: str) -> Response:
+        me = await _author(request)
+        found = await services(request).courses.media(me, video_id, "video") if me else None
+        if found is None:
+            raise not_found("video")
+        return ranged(found[1], found[0], request.headers.get("range", ""))
 
     async def _topic_panel(self, request: Request, course_id: str, topic_id: str = "", title: str | None = None,
                            error: str = "") -> Response | Template:

@@ -6,6 +6,7 @@ from service_kit.web import when
 from ui_kit import Action, Actions, Badge, Column, Field, Stacked, Table
 
 from app.modules.academy.categories.service import CategoryChoice
+from app.modules.academy.courses.content import embed
 from app.modules.academy.courses.service import CourseView, LessonView, frozen
 from app.modules.academy.models import Course, CourseStatus, Resource
 
@@ -107,6 +108,9 @@ def page_blocks(item: LessonView) -> list[dict]:
     """A lesson's blocks for reading: a resource block carries what to show and where it opens."""
     shown = []
     for block in item.blocks:
+        if block["type"] == "video":
+            shown.append({"type": "video", "data": {**block["data"], "embed": embed(block["data"]["url"])}})
+            continue
         if block["type"] != "resource":
             shown.append(block)
             continue
