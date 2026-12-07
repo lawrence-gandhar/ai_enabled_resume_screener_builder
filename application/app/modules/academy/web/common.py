@@ -1,7 +1,9 @@
 """What the Academy's controllers share: the services, the signed-in staff member and the 404."""
 
 from litestar import Request
+from litestar.response import Redirect, Response, Template
 from service_kit.errors import AppError, ErrorCode
+from service_kit.web import page, redirect
 
 from app.modules.academy.services import Services
 
@@ -33,3 +35,15 @@ def text(form, name: str) -> str:
 def htmx(request: Request) -> bool:
     """Whether the request came from an HTMX row action, which is answered with a redirect or a message."""
     return request.headers.get("HX-Request") == "true"
+
+
+def panel(request: Request, title: str, action: str, fields: list, submit: str, icon: str, *,
+          multipart: bool = False, error: str = "") -> Template:
+    """A form for the shared side panel; a refusal re-renders it with the reason."""
+    return page(request, "academy_panel.html", title=title, action=action, fields=fields, submit=submit, icon=icon,
+                multipart=multipart, error=error)
+
+
+def go(request: Request, url: str) -> Response:
+    """Where a saved form leads: an HTMX post (the side panel) is redirected by header, a plain post by 303."""
+    return redirect(url) if htmx(request) else Redirect(url, status_code=303)

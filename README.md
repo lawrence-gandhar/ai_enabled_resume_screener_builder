@@ -446,6 +446,14 @@ Admin, with the username and password the Admin gave them on the **Participants*
    `id` options (so several forms on one page keep unique ids), the `progress` component, and `Action.new_tab` for
    links that open in a new tab. The old `confirm` component is removed, since no form uses `data-confirm` any
    more.
+13. **Add forms in the side panel:** the add and create forms open in the shared side panel (the same panel the
+   Requirements page uses) from a button in the page header, so the lists stay short: **Resources** has *Add file*
+   and *Add link*, **Create Course** has *Add course*, **Categories** has *Add category*, and **Edit course** has
+   *Add lesson*; a lesson's *Edit* icon opens its form in the panel too. A refused save (a missing title, a
+   category that is switched off, a file that is not a PDF) shows the reason inside the panel and keeps what you
+   typed; a saved one closes the panel and shows the result with a notice. The details forms (course details,
+   resource edit, category rename), the Admin forms and the rating form stay on their pages. A non-HTMX POST to
+   these routes still gets the old 303 redirect.
 
 Deleting a participant also deletes their attempts, so their staff progress goes with them.
 

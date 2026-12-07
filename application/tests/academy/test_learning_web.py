@@ -289,8 +289,8 @@ def test_unknown_actions_on_the_generic_learning_routes_give_404(sam):
     base = f"{COURSES}/{cid}"
     for path in (f"{base}/edit", f"{base}/publish2", f"{base}/x", f"{base}/lessons/{lid}/x",
                  f"{base}/lessons/{lid}/edit"):
-        # /edit is a real GET page, so a POST there is refused as 405 rather than reaching the learning routes
-        assert post(sam, path).status_code == (405 if path == f"{base}/edit" else 404), path
+        # /edit and a lesson's /edit are real GET pages, so a POST there is refused as 405 rather than reaching the learning routes
+        assert post(sam, path).status_code == (405 if path.endswith("/edit") else 404), path
 
 
 def test_a_learner_cannot_delete_a_course_they_are_enrolled_in_even_if_it_is_unpublished(sam):

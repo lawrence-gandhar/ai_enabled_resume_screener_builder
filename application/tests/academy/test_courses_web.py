@@ -33,7 +33,7 @@ def options(page):
 
 def general(web):
     """The seeded General category's ID, read from the Create Course picker."""
-    return next(value for value, _, label in options(get(web, "/academy/created").text) if label == "General")
+    return next(value for value, _, label in options(get(web, f"{COURSES}/new").text) if label == "General")
 
 
 def add_category(admin, name, parent_id="", active=True):  # noqa: F811
@@ -300,7 +300,7 @@ def test_create_course_page_offers_only_selectable_categories(admin, sam):  # no
     tech = add_category(admin, "Tech")
     add_category(admin, "Python", tech)
     add_category(admin, "Retired", active=False)
-    labels = [label for _, _, label in options(get(sam, "/academy/created").text)]
+    labels = [label for _, _, label in options(get(sam, f"{COURSES}/new").text)]
     assert labels == ["General", "Tech / Python"]
 
 
@@ -362,15 +362,27 @@ def test_create_course_page_uses_the_shared_form_and_table(sam):
     page = get(sam, "/academy/created").text
     no_old_markup(page)
     assert page.count("<table") == 1 and "ui-table" in page and "&lt;script&gt;" in page
-    assert page.index("Add a course") < page.index("My courses")
-    assert re.search(r'<button type="submit" class="btn btn-primary ui-button">Create course</button>', page)
+    assert 'hx-get="/academy/courses/new"' in page and 'hx-target="#panel-body"' in page and "Add course" in page
+    assert "Add a course" not in page and 'name="category_id"' not in page  # the form is in the side panel
+    panel = get(sam, f"{COURSES}/new").text
+    assert "<html" not in panel and 'hx-post="/academy/courses"' in panel and 'hx-target="#panel-body"' in panel
+    assert re.search(r'<button type="submit" class="btn btn-primary ui-button"><i class="las la-plus"></i>Create course</button>', panel)
     for name in ("title", "description", "category_id"):
-        assert f'name="{name}"' in page
+        assert f'name="{name}"' in panel
     row = next(r for r in re.findall(r"<tr>.*?</tr>", page, re.S) if "script" in r)
     assert re.search(r'<span class="ui-badge ui-badge--\w+">Draft</span>', row)
     for label in ("Open", "View"):
         assert f'title="{label}" aria-label="{label}"' in row
     assert f'href="{COURSES}/{cid}/edit"' in row and "Edit</a>" not in row
+
+
+def test_the_create_panel_refuses_in_place_and_redirects_by_header_when_saved(sam):
+    bad = htmx_post(sam, COURSES, {"title": "Kept", "description": "", "category_id": ""})
+    assert bad.status_code == 200 and "<html" not in bad.text and "Kept" in bad.text
+    assert "Choose an active category for the course." in bad.text
+    ok = htmx_post(sam, COURSES, {"title": "Made", "description": "", "category_id": general(sam)})
+    assert ok.status_code == 204 and ok.headers["hx-redirect"].endswith("/edit")
+    assert "Made" in get(sam, "/academy/created").text
 
 
 def test_create_course_page_shows_the_latest_feedback_and_the_empty_state(admin, sam):  # noqa: F811
@@ -390,14 +402,14 @@ def test_edit_page_is_built_from_shared_components(sam):
     page = get(sam, f"{COURSES}/{cid}/edit").text
     no_old_markup(page)
     assert page.count("<table") == 1 and "<b>n</b>" not in page
-    for card in ("Details", "Lessons", "Add a lesson", "History"):
+    for card in ("Details", "Lessons", "History"):
         assert card in page
-    assert "Save changes" in page and "Save lesson" not in page
-    assert re.search(r'<button type="submit" class="btn btn-primary ui-button">Add lesson</button>', page)
+    assert "Save changes" in page and "Save lesson" not in page and "Add a lesson" not in page
+    assert f'hx-get="{COURSES}/{cid}/lessons/new"' in page and 'hx-target="#panel-body"' in page  # the form is in the side panel
     first = next(r for r in re.findall(r"<tr>.*?</tr>", page, re.S) if "First" in r)
     for label in ("Edit", "Move up", "Move down", "Delete"):
         assert f'title="{label}" aria-label="{label}"' in first
-    assert f'hx-post="{COURSES}/{cid}/lessons/' in first and "hx-confirm" in first and "Docs" in first
+    assert f'hx-get="{COURSES}/{cid}/lessons/' in first and f'hx-post="{COURSES}/{cid}/lessons/' in first and "hx-confirm" in first and "Docs" in first
     up, down = re.findall(r"""hx-vals='([^']*)'""", first)
     assert '"direction": "up"' in up and '"direction": "down"' in down
     assert not re.search(r"<button[^>]*>\s*<i[^>]*></i>\s*(Move up|Move down|Delete)", first)
@@ -436,18 +448,20 @@ def test_submit_and_withdraw_from_the_header_answer_by_htmx_redirect_or_message(
     assert reply.headers["hx-redirect"] == f"{COURSES}/{cid}/edit?notice=withdraw"
 
 
-def test_a_lesson_is_edited_from_its_icon_and_a_failed_save_keeps_the_values(sam):
+def test_a_lesson_is_edited_in_the_side_panel_and_a_failed_save_keeps_the_values(sam):
     cid = make(sam)
     lesson(sam, cid, "First", "Keep me")
     lid = lesson_ids(sam, cid)[0]
     assert "Save lesson" not in get(sam, f"{COURSES}/{cid}/edit").text
-    page = get(sam, f"{COURSES}/{cid}/edit?lesson={lid}").text
-    assert "Save lesson" in page and f'action="{COURSES}/{cid}/lessons/{lid}"' in page and "Keep me" in page
+    panel = get(sam, f"{COURSES}/{cid}/lessons/{lid}/edit").text
+    assert "<html" not in panel and "Save lesson" in panel and f'hx-post="{COURSES}/{cid}/lessons/{lid}"' in panel
+    assert 'hx-target="#panel-body"' in panel and "Keep me" in panel
     bad = post(sam, f"{COURSES}/{cid}/lessons/{lid}", {"title": "", "note": "", "resource_id": ""})
     assert bad.status_code == 200 and "Give the lesson a title and a note or a resource." in bad.text
-    assert "Save lesson" in bad.text
-    ok = post(sam, f"{COURSES}/{cid}/lessons/{lid}", {"title": "Renamed", "note": "n", "resource_id": ""})
-    assert ok.status_code == 303 and "Renamed" in get(sam, f"{COURSES}/{cid}/edit").text
+    assert "Save lesson" in bad.text and "<html" not in bad.text
+    ok = htmx_post(sam, f"{COURSES}/{cid}/lessons/{lid}", {"title": "Renamed", "note": "n", "resource_id": ""})
+    assert ok.status_code == 204 and ok.headers["hx-redirect"] == f"{COURSES}/{cid}/edit?notice=saved"
+    assert "Renamed" in get(sam, f"{COURSES}/{cid}/edit").text
 
 
 def test_a_failed_add_keeps_the_values_in_the_add_card(sam):
@@ -468,25 +482,32 @@ def test_kim_gets_404_for_the_row_actions_in_the_new_style(sam):
         assert htmx_post(sam, path, data).status_code == 404, path
 
 
-def test_every_id_on_the_edit_page_is_unique_and_every_label_points_at_one(sam):
+def test_every_id_on_the_edit_page_and_its_panels_is_unique_and_every_label_points_at_one(sam):
     cid = make(sam)
     lesson(sam, cid, "First", "Keep me")
     lid = lesson_ids(sam, cid)[0]
-    page = get(sam, f"{COURSES}/{cid}/edit?lesson={lid}").text
-    assert "Save lesson" in page
-    ids = re.findall(r'\sid="([^"]*)"', page)
-    assert len(ids) == len(set(ids)), sorted(i for i in ids if ids.count(i) > 1)
-    for target in re.findall(r'<label[^>]*\sfor="([^"]*)"', page):
-        assert target in ids, target
+    pages = (get(sam, f"{COURSES}/{cid}/edit").text, get(sam, f"{COURSES}/{cid}/lessons/new").text,
+             get(sam, f"{COURSES}/{cid}/lessons/{lid}/edit").text)
+    for page in pages:
+        ids = re.findall(r'\sid="([^"]*)"', page)
+        assert len(ids) == len(set(ids)), sorted(i for i in ids if ids.count(i) > 1)
+        for target in re.findall(r'<label[^>]*\sfor="([^"]*)"', page):
+            assert target in ids, target
     for name in ("title", "note", "resource_id"):  # the posted names are unchanged
-        assert page.count(f'name="{name}"') >= 2
+        assert pages[1].count(f'name="{name}"') == 1 and pages[2].count(f'name="{name}"') == 1
 
 
-def test_an_unknown_or_foreign_lesson_id_shows_the_plain_edit_page(sam):
+def test_the_lesson_panels_are_the_authors_only_and_closed_to_unknown_lessons(sam, admin):  # noqa: F811
     cid, other = make(sam), make(sam, "Other")
     lesson(sam, other, "Elsewhere")
     foreign = lesson_ids(sam, other)[0]
-    for wanted in ("nope", foreign):
-        reply = get(sam, f"{COURSES}/{cid}/edit?lesson={wanted}")
-        assert reply.status_code == 200 and "Edit lesson" not in reply.text and "Save lesson" not in reply.text
-        assert 'role="alert"' not in reply.text and "Add a lesson" in reply.text
+    for address in (f"{COURSES}/{cid}/lessons/nope/edit", f"{COURSES}/{cid}/lessons/{foreign}/edit"):
+        assert get(sam, address).status_code == 404
+    sign_in(sam, "kim", SECRET)
+    for address in (f"{COURSES}/{cid}/lessons/new", f"{COURSES}/{other}/lessons/{foreign}/edit"):
+        assert get(sam, address).status_code == 404  # not the author
+    sign_in(sam, "sam", SECRET)
+    lesson(sam, cid, "One")
+    set_status_in_database(sam, cid, "in_review")
+    locked = get(sam, f"{COURSES}/{cid}/lessons/new")
+    assert locked.headers.get("hx-reswap") == "none" and "cannot be edited" in locked.text

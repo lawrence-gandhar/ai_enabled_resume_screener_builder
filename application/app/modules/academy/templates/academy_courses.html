@@ -3,20 +3,14 @@
 {% from "page_grid/page_grid.html" import page_stack %}
 {% from "card/card.html" import card %}
 {% from "table/table.html" import table %}
-{% from "form_field/form_field.html" import form_field %}
-{% from "form_actions/form_actions.html" import form_actions %}
+{% from "button/button.html" import button %}
 {% block content %}
-{{ page_header(title, subtitle) }}
+{% call page_header(title, subtitle) %}
+  {{ button("Add course", "la-plus", get="/academy/courses/new") }}
+{% endcall %}
 {% call page_stack() %}
   {% if error %}<div class="alert alert-danger" role="alert">{{ error }}</div>{% endif %}
   {% if notice %}<div class="alert alert-success" role="status">{{ notice }}</div>{% endif %}
-  {% call card("Add a course") %}
-  <form method="post" action="/academy/courses" novalidate class="p-3">
-    <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
-    {% for field in fields %}{{ form_field(field) }}{% endfor %}
-    {% call form_actions() %}<button type="submit" class="btn btn-primary ui-button">Create course</button>{% endcall %}
-  </form>
-  {% endcall %}
   {% call card("My courses") %}{{ table(courses) }}{% endcall %}
 {% endcall %}
 {% endblock %}

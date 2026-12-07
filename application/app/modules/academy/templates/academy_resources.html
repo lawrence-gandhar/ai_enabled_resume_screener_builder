@@ -3,28 +3,16 @@
 {% from "page_grid/page_grid.html" import page_stack %}
 {% from "card/card.html" import card %}
 {% from "table/table.html" import table %}
-{% from "form_field/form_field.html" import form_field %}
-{% from "form_actions/form_actions.html" import form_actions %}
+{% from "button/button.html" import button %}
 {% block content %}
-{{ page_header("Resources", subtitle) }}
+{% call page_header("Resources", subtitle) %}
+  {{ button("Add file", "la-upload", get="/academy/resources/file/new") }}
+  {{ button("Add link", "la-link", variant="light", get="/academy/resources/link/new") }}
+{% endcall %}
 {% call page_stack() %}
   {% if error %}<div class="alert alert-danger" role="alert">{{ error }}</div>{% endif %}
   {% call card("My resources") %}{{ table(mine_table) }}{% endcall %}
   {% call card("Shared by others") %}{{ table(others_table) }}{% endcall %}
-  {% call card("Add a file") %}
-  <form method="post" action="/academy/resources/file" enctype="multipart/form-data" novalidate class="p-3">
-    <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
-    {% for field in file_fields %}{{ form_field(field) }}{% endfor %}
-    {% call form_actions() %}<button type="submit" class="btn btn-primary ui-button"><i class="las la-upload"></i>Add file</button>{% endcall %}
-  </form>
-  {% endcall %}
-  {% call card("Add a link") %}
-  <form method="post" action="/academy/resources/link" novalidate class="p-3">
-    <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
-    {% for field in link_fields %}{{ form_field(field) }}{% endfor %}
-    {% call form_actions() %}<button type="submit" class="btn btn-primary ui-button"><i class="las la-link"></i>Add link</button>{% endcall %}
-  </form>
-  {% endcall %}
   {% call card("From the Admin") %}
     <p>Documents the Admin released for you to read before a test: <a href="/staff/materials">Study materials</a>.</p>
   {% endcall %}
