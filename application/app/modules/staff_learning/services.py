@@ -2,8 +2,7 @@
 
 from dataclasses import dataclass
 
-from app.module import ExamGateway, LearningReport
-from app.modules.staff_learning.domains.service import DomainService
+from app.module import ExamGateway, LearningReport, RequirementDirectory
 from app.modules.staff_learning.materials.service import MaterialService
 from app.modules.staff_learning.progress.service import ProgressService
 
@@ -11,7 +10,7 @@ from app.modules.staff_learning.progress.service import ProgressService
 @dataclass(frozen=True)
 class Services:
     exams: ExamGateway
-    domains: DomainService
+    requirements: RequirementDirectory
     progress: ProgressService
     materials: MaterialService
     learning: LearningReport

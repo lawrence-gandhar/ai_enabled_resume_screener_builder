@@ -7,7 +7,7 @@ One web application, running in Docker, made of modules:
 | Data Management | Stores PostgreSQL connections, with encrypted passwords |
 | Resume Builder | Analyzes PDF CVs, rates the CVs you choose against requirements and generates tailored CVs |
 | Interview Management | Stores PDF documents, writes interview questions from them, and manages the people invited to tests |
-| Staff Learning | Lets staff take tests as often as they like, see their growth by domain and download study materials; the Admin follows each person's progress |
+| Staff Learning | Lets staff take tests as often as they like, see their growth by requirement and download study materials; the Admin follows each person's progress |
 | Academy | Staff-made courses and resources for staff to learn from. Staff have the Academy menu, a working **Resources** page (add a PDF or a link, edit, share, delete, download, and read what others shared), and **Create Course** and **Course Catalog** (create a course of ordered lessons in a category, submit it for review, read other staff's approved courses), **Reviews** (courses assigned to you to review), and **My Learning** (enrol, start, pause, resume and leave a course, mark lessons done and follow progress), and **ratings** (stars and comments on courses and the resources used in them; averages for all, comments for the author), plus the Admin's **Academy Management** dropdown (Analytics, Category Management, Course Management) |
 | Settings | Sets the AI gateway, upload limits and the portal's link address from the browser, without a Docker restart |
 
@@ -319,23 +319,22 @@ Admin, with the username and password the Admin gave them on the **Participants*
 
 | Role | Signs in at | Sees |
 |---|---|---|
-| Admin | The Admin app | Everything, plus **Domains**, **Study materials** and **Staff progress** under Staff Learning, and the **Academy Management** dropdown (Analytics, Category Management, Course Management) |
+| Admin | The Admin app | Everything, plus **Study materials** and **Staff progress** under Staff Learning, and the **Academy Management** dropdown (Analytics, Category Management, Course Management) |
 | Staff | The Admin app | Only their own menu: **Dashboard**, **Tests**, **My results** and an **Academy** dropdown (**My Learning**, **Course Catalog**, **Create Course**, **Resources**, **Reviews**). No Admin page opens for them |
 | Candidate | The test portal | Only their assigned tests. A candidate cannot sign in to the Admin app |
 
 1. **Make someone staff:** on **Participants**, edit a candidate and choose **Staff** (or add the person as
    Staff). Changing the kind signs the person out of any session they had. Staff who are disabled or deleted are
    signed out on their next request.
-2. **Domains** group tests. Every requirement is a domain already. Add subject domains on **Domains**
-   (name, optional description), rename or delete them, and choose the tests under each. Requirement
-   domains cannot be renamed or deleted.
+2. **Requirements** group tests. Each test is for one requirement, and progress and study materials are
+   grouped by it (there is no separate Domains section; it was removed on 2026-12-07).
 3. **Tests:** staff see every test that is open, whether assigned to them or not (assigned ones first),
    and press **Start**. Staff can **retake without limit**. Each retake is a new attempt; earlier
    results never change.
 4. **Review:** once an attempt is closed (submitted or timed out) staff see each question with their
    answer, the correct answer, and the passage and quote it came from. None of this is sent to the browser while the
    attempt is open.
-5. **Dashboard:** tests taken, passed, average and best rating, and a card for each domain the person has
+5. **Dashboard:** tests taken, passed, average and best rating, and a card for each requirement the person has
    attempted with the best and latest rating and a small trend.
 6. **Study materials:** documents are hidden from staff until the Admin ticks them on **Study
    materials** and presses save. Only documents linked to a test can be shown. Staff reach them from **Academy > Resources**,
@@ -376,7 +375,7 @@ Admin, with the username and password the Admin gave them on the **Participants*
    private to the author: the course's author sees them in a **Ratings** card on the course page, and a resource's owner
    sees them on the resource's edit page. Others get only averages. Comments are plain text, escaped (line breaks are not kept for now).
 7. **Staff progress** (Admin): a list of staff with tests taken, passed, average, best and growth, and a page
-   for each person with first, latest and change in rating, monthly averages, their domains and every
+   for each person with first, latest and change in rating, monthly averages, their requirements and every
    finished attempt. The **Dashboard** adds Staff Learning tiles (staff members, staff tests taken, staff passed,
    average rating this month) and the organisation's average rating by month.
 8. **Courses** (Admin): the person's page has a **Courses** card listing the courses they enrolled in with the
@@ -395,8 +394,8 @@ Admin, with the username and password the Admin gave them on the **Participants*
    A move that is no longer allowed (for example because someone else acted first) shows a message on the page and changes
    nothing. Every move, reviewer change and date change is recorded in **Audit log** (for example "Submitted course for
    review", "Approved course", "Unpublished course", "Changed course dates", "Changed course reviewers"). Only the Admin can open these pages; staff get 403. The **Dashboard** has an Academy section with
-   Courses, Published courses, Learners (enrolments not left) and Completions. The course domain tag is left out of the
-   Academy and will be handled in a later phase.
+   Courses, Published courses, Learners (enrolments not left) and Completions. The course domain tag was cancelled: the
+   Academy's categories do that job.
 10. **Categories and statuses** (Academy phase 7): every course has a category. Categories are data (table
    `academy_category`, one level of parent and child); the picker lists the active ones, a child as "Parent / Child", and a
    parent that has children is only a grouping, never selectable, even when all its children are inactive. A deactivated
@@ -437,7 +436,7 @@ Admin, with the username and password the Admin gave them on the **Participants*
 
 12. **Academy on the shared components** (Academy phase 10): the older Academy pages (Resources, Create Course and
    Edit course, Course Catalog, My Learning, the course page, Reviews and the Admin course page) now use the same
-   building blocks as the Domains and Course Management pages. Lists are the shared table with icon-only row
+   building blocks as the Category Management and Course Management pages. Lists are the shared table with icon-only row
    actions (Open, Edit, Delete, Move up and down, Enrol, Leave, Remove, Mark done, Download; hover for the name);
    destructive actions ask for confirmation first; a refused action (for example deleting a resource a lesson uses)
    shows its reason as a toast message instead of reloading the page; ratings are a shared table, lesson progress
@@ -451,17 +450,19 @@ Admin, with the username and password the Admin gave them on the **Participants*
 Deleting a participant also deletes their attempts, so their staff progress goes with them.
 
 The Admin's staff views and the organisation average include **enabled staff only**: disabling an account hides that person's
-history from them, but the attempts are kept. A domain's progress card counts only requirements that still exist, while the
+history from them, but the attempts are kept. A requirement's progress card appears only while the requirement still exists, while the
 totals, growth and attempts table keep attempts of deleted requirements.
 
 **Upgrading:** migrations 0016 and 0017 run automatically on upgrade. 0016 adds the passage, quote and document
 name to stored questions; attempts made before it show **Source not recorded** in the review. 0017
-creates the domain tables. Migration 0023 (Academy) creates the category and status tables, seeds the seven statuses and a
+created the domain tables. Migration 0023 (Academy) creates the category and status tables, seeds the seven statuses and a
 "General" category, and maps every existing course onto a status and into General. Migration 0024 (Academy review) drops the
 course `locked` flag (a locked course keeps its Unpublished status), adds the start and end dates, and creates the transition,
 review event and reviewer tables with the 15 seeded moves; existing courses keep their status, so Approved ones stay in the Catalog.
 Migration 0025 (Academy Management) adds the status flag `awaiting_review`, on for Submitted and In review. Migrations
-0023-0025 run when the web container starts after `docker compose up -d --build`, and 0024 drops the `locked` column, so
+0023-0026 run when the web container starts after `docker compose up -d --build`. 0024 drops the `locked` column and
+Migration 0026 (Staff Learning) drops the two domain tables (`staff_domain` and `staff_domain_test`, so any subject
+domains and their test groupings are deleted; tests, results and documents are untouched), so
 **back up the database before you rebuild** (see the backup commands below).
 
 ## Add a database connection

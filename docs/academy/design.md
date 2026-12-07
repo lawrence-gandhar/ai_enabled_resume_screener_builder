@@ -2,7 +2,7 @@
 
 Dataflow: [system_designs/academy/data_flow.drawio](../../system_designs/academy/data_flow.drawio)
 
-Status: the six original phases are built (menu, resources, courses, the catalog, enrolment, progress, ratings and Admin oversight). The revision of 2026-12-04 (categories, dynamic statuses, Admin review and management) is awaiting your approval. The course domain tag is not part of either.
+Status: the six original phases are built (menu, resources, courses, the catalog, enrolment, progress, ratings and Admin oversight). The revision of 2026-12-04 (categories, dynamic statuses, Admin review and management) is awaiting your approval. The course domain tag is no longer planned; categories replace it.
 
 ## Context
 [Staff Learning](../staff_learning/design.md) lets staff take tests and watch their growth. The Academy adds a learning management system on top: staff write courses and share resources, other staff enrol, learn at their own pace, and rate what helped. It replaces the earlier idea of an "Academic" module with admin-made courses: here staff are the authors.
@@ -27,7 +27,7 @@ Status: the six original phases are built (menu, resources, courses, the catalog
 Items marked (my call) were chosen by the builder and need your approval with this design.
 
 ### Module and menu
-- A new module `academy` holds the courses, lessons, resources, enrolments and ratings. It does not import other modules. `staff_learning` keeps tests and domains. (my call)
+- A new module `academy` holds the courses, lessons, resources, enrolments and ratings. It does not import other modules. `staff_learning` keeps tests and study materials. (my call)
 - The sidebar gains a collapsible group, so Academy shows as a dropdown with four items (five from phase 8); the group stays open when any item in it is the current page. (my call)
 - The existing admin-chosen study materials (documents from Interview Management) stay available and appear in **Resources** as "From the Admin". The old Study materials page is replaced by Academy. (my call)
 
@@ -61,7 +61,7 @@ Items marked (my call) were chosen by the builder and need your approval with th
 - Admin does not create courses; staff do. (my call)
 
 ### Domains
-The course domain tag is left out of the six phases and will be handled in the owner's next planned phase.
+The course domain tag is not built and is no longer planned: the Academy's categories do that job, and Staff Learning's Domains section was removed on 2026-12-07 (see its design).
 
 ## Revision 2026-12-04: categories, dynamic statuses, review, Academy Management
 Items marked (my call) need your approval with this revision.
@@ -126,8 +126,8 @@ Decided with you: the dropdown with Analytics, Category Management and Course Ma
 ### Phase 10: the older Academy pages on the shared components
 Decided with you (2026-12-05): the Academy pages built in phases 2 to 8 still hand-roll tables, buttons and forms; they move onto the shared components, as the phase 9 pages now are. Behaviour, addresses, rules and permissions do not change. Everything else here is my call and needs your approval.
 
-- **Rule.** A page uses only the ui_kit components and the page patterns of `learning_domains.html` and `learning_domain.html`: `table` with icon-only `Action` cells (open, edit, delete, move up and down, enrol, leave, remove, mark done, download), `form_field` and `form_actions` in a `card`, a details page for editing, header buttons (`btn btn-light ui-button`) for page-level actions such as Delete, `badge` for every status, `empty_state` when empty. No hand-written tables, no inline styles or handlers (the CSP blocks them), no raw badge spans. (my call)
-- **Row actions** that change data become `Action(post=..., target=..., confirm=...)`; their routes answer with `redirect(...)` (HX-Redirect) or `refused(...)` the way the Domains routes do, instead of a 303 from a plain form. Plain forms that carry fields (add, save, upload) stay forms. (my call)
+- **Rule.** A page uses only the ui_kit components and the page patterns of the Category Management pages (`academy_admin_categories.html`, `academy_admin_category.html`): `table` with icon-only `Action` cells (open, edit, delete, move up and down, enrol, leave, remove, mark done, download), `form_field` and `form_actions` in a `card`, a details page for editing, header buttons (`btn btn-light ui-button`) for page-level actions such as Delete, `badge` for every status, `empty_state` when empty. No hand-written tables, no inline styles or handlers (the CSP blocks them), no raw badge spans. (my call)
+- **Row actions** that change data become `Action(post=..., target=..., confirm=...)`; their routes answer with `redirect(...)` (HX-Redirect) or `refused(...)` the way the Category Management routes do, instead of a 303 from a plain form. Plain forms that carry fields (add, save, upload) stay forms. (my call)
 - **Gaps in the shared components, filled once and reused:** (my call)
   - `form_field` learns two field types, `checkbox` and `file`, for the "shared with other staff" tick, resource upload and link fields.
   - A `progress` component (a `<progress value max>` with its caption, like `bar_list`) replaces the lesson progress bar that used an inline style.
@@ -141,7 +141,7 @@ Decided with you (2026-12-05): the Academy pages built in phases 2 to 8 still ha
 - The sidebar scrolls when its menu is longer than the screen, with a very thin custom scrollbar, built once in the shared sidebar component so the Admin and staff menus both get it.
 
 ## Rules for data
-- Database text columns are `TEXT` with no length limit. IDs come from `new_id`. No foreign key to other modules' rows (participants, domains, documents); staff are referred to by participant ID.
+- Database text columns are `TEXT` with no length limit. IDs come from `new_id`. No foreign key to other modules' rows (participants, documents); staff are referred to by participant ID.
 - A rating or progress record is never silently reset; unenrol only marks the enrolment inactive.
 - Files are stored by ID in their own folder with the existing `FileStore`; PDFs are checked with `check_pdf`; the existing upload size limit applies.
 

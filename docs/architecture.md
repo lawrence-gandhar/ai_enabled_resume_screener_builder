@@ -22,7 +22,7 @@ Test takers ─→ portal (participant sign-in, their own tests only)
 - A test attempt copies its questions when it starts; the server holds its deadline and marks it. The portal's pages are given no correct answers.
 - A module never imports another module. A test enforces this.
 - A module owns its tables. If one module needs another's data, it goes through an interface defined for that purpose.
-- Staff Learning (staff sign in here, with their own menu) reads attempts, documents and staff through `ExamGateway`, and requirements through `RequirementDirectory`, both in `application/app/module.py`; Interview Management implements the gateway. It owns the domain and staff-visible-document tables.
+- Staff Learning (staff sign in here, with their own menu) reads attempts, documents and staff through `ExamGateway`, and requirements through `RequirementDirectory`, both in `application/app/module.py`; Interview Management implements the gateway. It owns the staff-visible-document table.
 - Academy gives staff their own dropdown menu, owns its pages, the resources (PDF files and links) staff add, the courses and lessons they publish, the enrolments and lesson progress of their learners, and their ratings and comments, and gives the Admin an overview of courses and learners; it imports no other module. Staff Learning's person page reads a person's courses through `LearningReport` in `application/app/module.py`, which `installed.py` builds from the Academy and passes in.
 - Interview Management reads Resume Builder's requirements through `RequirementDirectory` in `application/app/module.py`. Its tables refer to a requirement by ID only, without a foreign key.
 - Shared behaviour lives in `shared/service_kit`; shared screens and components in `shared/ui_kit`.

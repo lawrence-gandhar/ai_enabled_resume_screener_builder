@@ -2,7 +2,7 @@
 
 from ui_kit import ProgressCard, Tile
 
-from app.modules.staff_learning.progress.service import DomainProgress, Summary
+from app.modules.staff_learning.progress.service import RequirementProgress, Summary
 
 RESULTS = "/staff/results"
 
@@ -18,6 +18,6 @@ def tiles(summary: Summary) -> list[Tile]:
             Tile("Best rating", rating(summary.best_tenths), "la-star")]
 
 
-def cards(progress: list[DomainProgress]) -> list[ProgressCard]:
-    return [ProgressCard(p.domain.name, p.attempts, rating(p.latest.rating_tenths), rating(p.best.rating_tenths),
+def cards(progress: list[RequirementProgress]) -> list[ProgressCard]:
+    return [ProgressCard(p.title, p.attempts, rating(p.latest.rating_tenths), rating(p.best.rating_tenths),
                          [tenths for _, tenths in p.trend], RESULTS) for p in progress]

@@ -1,5 +1,7 @@
 # Academy phase 10: the older pages on the shared components
 
+> Note (2026-12-07): the Staff Learning Domains pages named below were removed; the Category Management pages are now the reference pattern.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Every Academy page built in phases 2 to 8 uses only the shared ui_kit components and the Domains page patterns: shared `table` with icon-only actions, `form_field` and `form_actions` in a `card`, `badge`, `empty_state`; no hand-written tables, inline styles, inline handlers or raw badge spans. Behaviour, addresses, rules and permissions do not change.

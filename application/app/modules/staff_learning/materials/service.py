@@ -4,26 +4,24 @@ from __future__ import annotations
 
 from service_kit.audit.service import AuditService
 
-from app.module import ExamGateway, StudyDocument
-from app.modules.staff_learning.domains.service import DomainService
+from app.module import ExamGateway, RequirementDirectory, StudyDocument
 from app.modules.staff_learning.models import StaffDocumentVisible
 from app.modules.staff_learning.repository import Repository
 
 
 class MaterialService:
-    def __init__(self, gateway: ExamGateway, repository: Repository, domains: DomainService,
+    def __init__(self, gateway: ExamGateway, repository: Repository, requirements: RequirementDirectory,
                  audit: AuditService) -> None:
-        self._gateway, self._repository, self._domains, self._audit = gateway, repository, domains, audit
+        self._gateway, self._repository, self._requirements, self._audit = gateway, repository, requirements, audit
 
     async def _flagged(self) -> set[str]:
         return {row.document_id for row in await self._repository.find(StaffDocumentVisible)}
 
-    async def visible(self, domain_key: str) -> list[StudyDocument]:
-        domain = await self._domains.find(domain_key)
-        if domain is None:
+    async def visible(self, requirement_id: str) -> list[StudyDocument]:
+        if await self._requirements.find(requirement_id) is None:
             return []
         flagged = await self._flagged()
-        return [d for d in await self._gateway.documents(domain.requirement_ids) if d.id in flagged]
+        return [d for d in await self._gateway.documents([requirement_id]) if d.id in flagged]
 
     async def set_visible(self, actor: str, document_ids: list[str]) -> None:
         await self._repository.replace_visible(list(dict.fromkeys(document_ids)))
@@ -33,7 +31,7 @@ class MaterialService:
     async def download(self, document_id: str) -> tuple[str, bytes] | None:
         if document_id not in await self._flagged():
             return None
-        linked = {r for d in await self._domains.all() for r in d.requirement_ids}
+        linked = [r.id for r in await self._requirements.list()]
         if document_id not in {d.id for d in await self._gateway.documents(linked)}:
             return None
         return await self._gateway.document_file(document_id)

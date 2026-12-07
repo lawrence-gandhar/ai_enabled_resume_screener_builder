@@ -4,6 +4,8 @@ Dataflow: [system_designs/staff_learning/data_flow.drawio](../../system_designs/
 
 Status: draft for approval. No product code is written until this is approved and a detailed plan is written from it.
 
+Note (2026-12-07): the Domains described in the body below were removed; see "Revision 2026-12-07: Domains removed" at the end. The body is kept as the history of the original design.
+
 ## Context
 
 Staff are part of the same organisation as the Admin. They need their own area to take tests, check the questions after a test, download study material, retake as often as they like, and watch their progress per domain. Tests and results already exist in [Interview Management](../interview_management/design.md); this module adds the staff side on top and does not change any stored result.
@@ -118,3 +120,18 @@ The courses-taken and learning-completed numbers now come from the [Academy](../
 - The participant's session stamp is replaced whenever the kind changes (candidate to staff or back), so a session from before the change is refused.
 - The audit log has labels for the new actions: Created domain, Renamed domain, Deleted domain, Changed domain tests and Changed study materials.
 - The Admin's page for a person has a Courses card fed by the [Academy](../academy/design.md): "This person has not enrolled in any course yet." when empty.
+
+## Revision 2026-12-07: Domains removed
+Decided with you: the Domains section goes completely, and the Academy's categories take its place for courses. Categories stay on courses only; tests, study materials and progress are not given categories. Existing subject domains and their test groupings are deleted. Everything else here is my call and needs your approval.
+
+- **What goes.** The **Domains** menu item and its pages (`/learning/domains`, a subject's details page, create, rename, delete, choose tests); the `staff_domain` and `staff_domain_test` tables; the `DomainService`; the audit actions' creation (the four `domain.*` labels stay registered so old audit lines still read well). The routes answer 404 afterwards. Tests, results and documents are untouched, as the old rule already said. (my call)
+- **What stays, under the requirement's own name.** Staff still see their progress, their tests and the study materials grouped by the thing a test is for, which is the requirement; "domain" disappears from the words on every page:
+  - Staff dashboard and a person's page: **one card per requirement the person has attempted** (attempts, latest, best, trend), titled with the requirement's title.
+  - Tests list: the column that said Domain says **Requirement**.
+  - Study materials: **one shelf per requirement** that has documents the Admin made visible, titled with the requirement's title.
+  - The Admin menu group keeps **Study materials** and **Staff progress**.
+  A requirement that no longer exists shows no card or shelf, as before. (my call)
+- **Migration 0026** drops the two tables (their rows go); the downgrade recreates them empty. It touches nothing else. (my call)
+- **Academy.** The course domain tag is no longer a planned phase: categories do that job. The Academy design's Domains note says so. (my call)
+- **As built (2026-12-07).** The Domains menu item, pages and `DomainService` are gone and migration 0026 drops `staff_domain` and `staff_domain_test`. The staff dashboard and a person's page show one card per requirement attempted, the Tests list column is **Requirement**, and Study materials has one shelf per requirement; no page says "domain". The four `domain.*` audit labels stay registered as history only, so old audit lines still read "Created domain" and so on. `/learning/domains*` answers 404.
+- **Pattern reference.** The Domains pages were the reference for the shared page pattern; the Category Management pages (`academy_admin_categories.html`, `academy_admin_category.html`) are now the reference, and the Academy design and the standing UI note point to them. (my call)

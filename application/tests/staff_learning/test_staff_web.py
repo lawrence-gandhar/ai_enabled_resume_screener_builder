@@ -4,7 +4,6 @@ import asyncio
 import re
 from html import unescape
 
-import pytest
 from ai_kit.files import FileStore
 from service_kit.db import create_engine_and_sessions
 
@@ -116,7 +115,7 @@ def test_every_staff_route_needs_a_staff_sign_in(admin, web):  # noqa: F811
         assert get(web, path).status_code == 303 and get(web, path).headers["location"].startswith("/login")
 
 
-def test_the_dashboard_has_tiles_and_a_card_only_for_attempted_domains(admin, web):  # noqa: F811
+def test_the_dashboard_has_tiles_and_a_card_only_for_attempted_requirements(admin, web):  # noqa: F811
     staff(admin)
     first, other = prepare(admin, "Python developer"), prepare(admin, "Data analyst")
     sign_in(web, "sam", SECRET)
@@ -131,7 +130,8 @@ def test_the_dashboard_has_tiles_and_a_card_only_for_attempted_domains(admin, we
 
 def test_the_tests_page_lists_assigned_first_with_attempts_and_best(admin, web):  # noqa: F811
     person = staff(admin)
-    first, second = prepare(admin, "Python developer"), prepare(admin, "Data analyst")
+    prepare(admin, "Python developer")
+    second = prepare(admin, "Data analyst")
     prepare(admin, "Closed test", opened=False)
     admin(lambda s: s.assignments.set_for_requirement("admin", second, [person.id], [person.id]))
     sign_in(web, "sam", SECRET)
@@ -142,6 +142,7 @@ def test_the_tests_page_lists_assigned_first_with_attempts_and_best(admin, web):
     finish(web, begin(web, second))
     again = web.get("/staff/tests").text
     row = re.search(r"<tr>(?:(?!</tr>).)*Data analyst.*?</tr>", again, re.S).group(0)
+    assert "<th scope=\"col\">Requirement</th>" in again and "<th scope=\"col\">Test</th>" not in again
     assert "3 questions" in unescape(row) and "20 min" in row and "3.3" in row
     assert f'action="/staff/tests/{second}/start"' in again and 'name="_csrf_token"' in again
 
@@ -277,3 +278,15 @@ def test_the_quiz_countdown_syncs_with_the_server_for_its_owner_only(admin, web)
     sign_in(web, "ben", SECRET)
     assert web.get(f"{address}/time").status_code == 404
     assert web.get(f"/staff/attempts/{'0' * 32}/time").status_code == 404
+
+
+def test_the_shelves_are_one_per_requirement_with_visible_documents(admin, web, world):  # noqa: F811
+    staff(admin)
+    first, second = prepare(admin, "Python developer"), prepare(admin, "Data analyst")
+    prepare(admin, "No documents")
+    document(admin, world, first, "py.pdf")
+    document(admin, world, second, "data.pdf", visible=False)
+    sign_in(web, "sam", SECRET)
+    page = web.get("/staff/materials").text
+    assert page.count("<table") == 1 and "Python developer" in page and "py.pdf" in page
+    assert "Data analyst" not in page and "No documents" not in page
