@@ -26,7 +26,7 @@ class Repository(SharedRepository):
 
     async def category_course_counts(self) -> dict[str, int]:
         """How many courses each category has, in one query; a category with none is absent."""
-        query = select(Course.category_id, func.count()).group_by(Course.category_id)
+        query = select(Course.category_id, func.count()).where(Course.draft_of == "").group_by(Course.category_id)
         async with self._sessions() as session:
             return {category_id: count for category_id, count in await session.execute(query)}
 
@@ -121,12 +121,12 @@ class Repository(SharedRepository):
 
     async def all_courses(self) -> list[Course]:
         """Every course, newest first."""
-        return await self.find(Course, order=Course.created_at.desc())
+        return await self.find(Course, Course.draft_of == "", order=Course.created_at.desc())
 
     async def courses_matching(self, text: str = "", status_ids: set[str] | None = None, category_id: str = "",
                                author_id: str = "") -> list[Course]:
         """Courses whose title contains the text and that match each given field; newest first."""
-        where = []
+        where = [Course.draft_of == ""]
         if text:
             where.append(Course.title.icontains(text, autoescape=True))
         if status_ids is not None:
@@ -214,6 +214,9 @@ class Repository(SharedRepository):
 
     async def delete_course(self, course_id: str) -> None:
         """The progress, enrolments, lessons, review rows and the course go together or not at all."""
+        draft = await self.draft_of(course_id)
+        if draft is not None:
+            await self.delete_course(draft.id)
         async with self._sessions.begin() as session:
             enrolments = select(Enrolment.id).where(Enrolment.course_id == course_id)
             await session.execute(delete(LessonProgress).where(LessonProgress.enrolment_id.in_(enrolments)))
@@ -223,6 +226,44 @@ class Repository(SharedRepository):
             await session.execute(delete(ReviewEvent).where(ReviewEvent.course_id == course_id))
             await session.execute(delete(CourseReviewer).where(CourseReviewer.course_id == course_id))
             await session.execute(delete(Course).where(Course.id == course_id))
+
+    async def draft_of(self, course_id: str) -> Course | None:
+        found = await self.find(Course, Course.draft_of == course_id)
+        return found[0] if found else None
+
+    async def add_draft(self, draft: Course, lessons: list[Lesson]) -> None:
+        async with self._sessions.begin() as session:
+            session.add(draft)
+            await session.flush()
+            session.add_all(lessons)
+
+    async def publish(self, course_id: str, draft_id: str, version: int, event: ReviewEvent) -> None:
+        """Apply the draft, if any, and put the course in the catalog, all in one transaction.
+
+        A lesson copied from a live one keeps the live ID, so learners' progress on it stays."""
+        async with self._sessions.begin() as session:
+            course = await session.get(Course, course_id)
+            if draft_id:
+                draft = await session.get(Course, draft_id)
+                course.title, course.description = draft.title, draft.description
+                course.category_id = draft.category_id
+                live = {lesson.id: lesson for lesson in await session.scalars(
+                    select(Lesson).where(Lesson.course_id == course_id))}
+                for lesson in await session.scalars(select(Lesson).where(Lesson.course_id == draft_id)):
+                    kept = live.pop(lesson.origin_id, None)
+                    if kept is None:
+                        lesson.course_id, lesson.origin_id = course_id, ""
+                        continue
+                    kept.position, kept.title = lesson.position, lesson.title
+                    kept.note, kept.resource_id = lesson.note, lesson.resource_id
+                    await session.delete(lesson)
+                for gone in live.values():
+                    await session.execute(delete(LessonProgress).where(LessonProgress.lesson_id == gone.id))
+                    await session.delete(gone)
+                await session.flush()
+                await session.delete(draft)
+            course.status_id, course.version = event.to_status_id, version
+            session.add(event)
 
     async def delete_lesson(self, course_id: str, lesson_id: str) -> None:
         """Remove a lesson and renumber the rest from 0 in one transaction."""
@@ -295,7 +336,7 @@ class Repository(SharedRepository):
 
     async def course_counts_by_status(self) -> dict[str, int]:
         """How many courses are in each status, in one query; a status with none is absent."""
-        query = select(Course.status_id, func.count()).group_by(Course.status_id)
+        query = select(Course.status_id, func.count()).where(Course.draft_of == "").group_by(Course.status_id)
         async with self._sessions() as session:
             return {status_id: count for status_id, count in await session.execute(query)}
 
@@ -306,7 +347,7 @@ class Repository(SharedRepository):
     async def course_created_dates(self) -> list[datetime]:
         """When every course was created."""
         async with self._sessions() as session:
-            return list(await session.scalars(select(Course.created_at)))
+            return list(await session.scalars(select(Course.created_at).where(Course.draft_of == "")))
 
     async def all_events(self) -> list[ReviewEvent]:
         """Every review event, grouped by course and oldest first within each."""

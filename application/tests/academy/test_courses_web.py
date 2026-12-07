@@ -277,7 +277,8 @@ def test_the_admin_sees_empty_course_lists_and_404_on_ids(admin, web):  # noqa: 
     assert "No courses are published yet." in get(web, "/academy/catalog").text
     assert get(web, f"{COURSES}/x").status_code == 404
     assert get(web, f"{COURSES}/x/edit").status_code == 404
-    assert post(web, COURSES, {"title": "T", "description": ""}).status_code == 404
+    refused = post(web, COURSES, {"title": "T", "description": ""})  # the Admin may create, with a category
+    assert refused.status_code == 200 and "Choose an active category" in refused.text
 
 
 def test_course_actions_appear_in_the_audit_log_with_labels(admin, web):  # noqa: F811

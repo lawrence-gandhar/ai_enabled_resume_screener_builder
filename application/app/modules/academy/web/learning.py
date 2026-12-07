@@ -6,6 +6,7 @@ from litestar.response import Redirect, Response, Template
 from service_kit.auth.guards import require
 from service_kit.web import app_page, redirect, refused
 
+from app.modules.academy import authors
 from app.modules.academy.errors import message
 from app.modules.academy.permissions import Permission
 from app.modules.academy.presenters import courses as courses_present, learning as present
@@ -38,7 +39,7 @@ class LearningController(Controller):
     async def my_learning(self, request: Request) -> Template:
         me = await _me(request)
         rows = await services(request).learning.mine(me) if me else []
-        names = dict(await services(request).exams.staff_members())
+        names = await authors.names(services(request).exams)
         return app_page(request, "academy_learning.html", MY_LEARNING.address, title=MY_LEARNING.title,
                         shelf=MY_LEARNING, lines=present.mine_table(present.mine(rows, names), MY_LEARNING.empty))
 

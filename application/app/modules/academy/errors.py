@@ -32,6 +32,7 @@ MESSAGES = {
 
 # What the Admin is told where it differs from what the author is told.
 ADMIN_MESSAGES = {
+    "no_lessons": "Add at least one lesson before publishing.",
     "has_learners": "Learners are enrolled in this course, so it cannot be deleted. Unpublish it instead.",
 }
 

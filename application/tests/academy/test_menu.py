@@ -80,7 +80,7 @@ def test_the_admin_menu_has_one_academy_dropdown_with_the_staff_learning_pages(a
         assert f">{label}<" in dropdown.split(f'href="{address}"', 1)[1].split("</a>", 1)[0] + "<"
     assert "Category Management" not in sidebar and "Course Management" not in sidebar
     assert "open" not in opening(page)
-    for staff_only in ("/academy/created", "/academy/catalog", "/academy/resources"):
+    for staff_only in ("/academy/created", "/academy/catalog"):
         assert f'href="{staff_only}"' not in page
     assert 'href="/academy"' not in page
     for flat in ("Dashboard", "Audit log"):

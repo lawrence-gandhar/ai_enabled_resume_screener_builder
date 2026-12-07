@@ -7,7 +7,8 @@ from service_kit.web import when
 from ui_kit import Action, Actions, Badge, Column, Field, Table, Tile
 
 from app.modules.academy.admin.service import AdminCourse, AdminDetail, CourseFilters, LearnerRow, Overview
-from app.modules.academy.models import Lesson
+from app.modules.academy.authors import ADMIN
+from app.modules.academy.models import Course, CourseStatus, Lesson
 from app.modules.academy.presenters import ratings as rate
 from app.modules.academy.presenters.reviews import NOTICES as REVIEW_NOTICES
 from app.modules.academy.reviews.service import Reviewer
@@ -15,7 +16,8 @@ from app.modules.academy.reviews.service import Reviewer
 BASE = "/academy/admin"
 PATH = f"{BASE}/courses"
 NOTICES = {**REVIEW_NOTICES, "deleted": "Course deleted.", "assigned": "Reviewer assigned.", "removed": "Reviewer removed.",
-           "dates": "Availability saved."}
+           "dates": "Availability saved.",
+           "publish": "Course published.", "discard": "Changes discarded."}
 
 
 def filters(query: dict) -> CourseFilters:
@@ -39,12 +41,48 @@ def filter_fields(shown: CourseFilters, statuses, categories, authors) -> list[F
                   options=options([("1", "Waiting for review")]))]
 
 
+def status_label(course: Course, status: CourseStatus) -> str:
+    """The Admin's own courses are published, not approved."""
+    return "Published" if course.owner_id == ADMIN and status.in_catalog else status.label
+
+
+@dataclass(frozen=True)
+class OwnAction:
+    key: str
+    label: str
+    icon: str
+    tone: str = "btn-light"
+
+
+def own_actions(course: Course, status: CourseStatus, draft: Course | None) -> list[OwnAction]:
+    """The header buttons of an Admin course; a staff member's course has none."""
+    if course.owner_id != ADMIN:
+        return []
+    found = [OwnAction("edit", "Edit", "la-pen")]
+    if draft is not None or not status.in_catalog:
+        found.append(OwnAction("publish", "Publish", "la-upload", "btn-primary"))
+    if status.in_catalog:
+        found.append(OwnAction("unpublish", "Unpublish", "la-eye-slash"))
+    if draft is not None:
+        found.append(OwnAction("discard", "Discard changes", "la-undo"))
+    return found
+
+
+def version_line(course: Course, draft: Course | None) -> str:
+    if course.owner_id != ADMIN:
+        return ""
+    if not course.version:
+        return "Never published."
+    return f"Version {course.version}" + (f". Changes for version {course.version + 1} are waiting to be published."
+                                          if draft is not None else "")
+
+
 def courses_table(courses: list[AdminCourse], filtered: bool = False) -> Table:
     columns = [Column("title", "Title"), Column("author", "Author"), Column("category", "Category"),
                Column("status", "Status"), Column("window", "Availability"), Column("lessons", "Lessons"),
                Column("learners", "Learners"), Column("rating", "Rating"), Column("actions", "")]
     rows = [{"title": item.course.title, "author": item.author, "category": item.category,
-             "status": Badge(item.status.label, item.status.tone), "window": item.window, "lessons": item.lessons,
+             "status": Badge(status_label(item.course, item.status), item.status.tone), "window": item.window, "lessons": item.lessons,
              "learners": item.learners, "rating": item.rating.text,
              "actions": Actions([Action("Open", "la-eye", href=f"{PATH}/{item.course.id}")])} for item in courses]
     return Table("courses-table", columns, rows, "No courses match." if filtered else "No courses have been created yet.")
@@ -82,7 +120,7 @@ def detail(found: AdminDetail) -> Detail:
     course = found.course
     comments = rate.comments_table("ratings-table", [rate.Line(c.name, c.stars, c.comment, when(c.when))
                                                      for c in found.comments])
-    return Detail(course.id, course.title, found.author, found.status.label, found.status.tone, course.description,
+    return Detail(course.id, course.title, found.author, status_label(course, found.status), found.status.tone, course.description,
                   found.rating.text, lessons_table(found.lessons), learners_table(found.learners), comments)
 
 

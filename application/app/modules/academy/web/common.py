@@ -5,6 +5,8 @@ from litestar.response import Redirect, Response, Template
 from service_kit.errors import AppError, ErrorCode
 from service_kit.web import page, redirect
 
+from app.modules.academy import authors
+from app.modules.academy.permissions import Permission
 from app.modules.academy.services import Services
 
 
@@ -19,8 +21,18 @@ async def me(request: Request) -> str | None:
 
 async def who(request: Request, owner: str | None) -> str:
     """The audit label: the staff member's name, or the participant ID."""
-    names = dict(await services(request).exams.staff_members())
+    names = await authors.names(services(request).exams)
     return names.get(owner, owner or request.session["user"])
+
+
+async def author(request: Request) -> str | None:
+    """Who writes courses and resources: the staff member, or the Admin."""
+    staff_id = await me(request)
+    if staff_id:
+        return staff_id
+    state = request.app.state
+    actor = await state.authenticator.actor_for(request.session.get("user"))
+    return authors.ADMIN if state.permissions.allows(actor, Permission.MANAGE_ACADEMY, "academy") else None
 
 
 def not_found(what: str) -> AppError:

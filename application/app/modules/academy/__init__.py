@@ -12,6 +12,7 @@ from app.modules.academy.admin.service import AdminService
 from app.modules.academy.categories.admin import CategoryAdminService
 from app.modules.academy.categories.service import CategoryService
 from app.modules.academy.courses.service import CourseService
+from app.modules.academy.courses.versions import VersionService
 from app.modules.academy.learning.service import EnrolmentService
 from app.modules.academy.ratings.service import RatingService
 from app.modules.academy.repository import Repository
@@ -53,7 +54,8 @@ def build(settings: object, resources: Resources, *, exams: ExamGateway) -> Modu
         name="Academy",
         navigation=(("Analytics", f"{BASE}/analytics", "la-chart-bar"),
                     ("Categories", f"{BASE}/categories", "la-sitemap"),
-                    ("Courses", ADMIN_PATH, "la-tasks")),
+                    ("Courses", ADMIN_PATH, "la-tasks"),
+                    ("Resources", "/academy/resources", "la-folder-open")),
         menu_name="Academy",
         menu_icon="la-graduation-cap",
         staff_navigation=MENU,
@@ -71,6 +73,7 @@ def build(settings: object, resources: Resources, *, exams: ExamGateway) -> Modu
                        "course.resume_review": "Resumed course review", "course.unpublish": "Unpublished course",
                        "course.republish": "Republished course", "course.dates": "Changed course dates",
                        "course.reviewers": "Changed course reviewers",
+                       "course.publish": "Published course", "course.discard": "Discarded course changes",
                        "category.create": "Added course category", "category.rename": "Renamed course category",
                        "category.move": "Moved course category", "category.activate": "Activated course category",
                        "category.deactivate": "Deactivated course category"},
@@ -78,7 +81,8 @@ def build(settings: object, resources: Resources, *, exams: ExamGateway) -> Modu
         state={"academy": Services(exams, found, courses, learning, ratings,
                                          AdminService(repository, resources.audit, exams, statuses, categories), statuses, categories, reviews,
                                          CategoryAdminService(repository, resources.audit),
-                                         AnalyticsService(repository, statuses, categories))},
+                                         AnalyticsService(repository, statuses, categories),
+                                         VersionService(repository, statuses, resources.audit))},
         dashboard=_dashboard,
         templates=Path(__file__).parent / "templates",
     )

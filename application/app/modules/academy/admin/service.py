@@ -9,6 +9,7 @@ from ai_kit.errors import Rejected
 from service_kit.audit.service import AuditService
 
 from app.module import CourseProgress, ExamGateway
+from app.modules.academy import authors
 from app.modules.academy.categories.service import CategoryService
 from app.modules.academy.clock import utc_today
 from app.modules.academy.learning.service import label
@@ -107,7 +108,7 @@ class AdminService:
     async def delete(self, who: str, course_id: str) -> bool:
         """Remove a course nobody is enrolled in; the Admin unpublishes one that has learners."""
         course = await self._repository.get(Course, course_id)
-        if course is None:
+        if course is None or course.draft_of:
             return False
         if await self._repository.has_learners(course_id):
             raise Rejected("has_learners")
@@ -117,7 +118,7 @@ class AdminService:
 
     async def detail(self, course_id: str) -> AdminDetail | None:
         course = await self._repository.get(Course, course_id)
-        if course is None:
+        if course is None or course.draft_of:
             return None
         names = await self._names()
         lessons = await self._repository.lessons_of(course_id)
@@ -159,4 +160,4 @@ class AdminService:
         return rows
 
     async def _names(self) -> dict[str, str]:
-        return dict(await self._exams.staff_members())
+        return await authors.names(self._exams)

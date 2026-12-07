@@ -66,6 +66,8 @@ class Course(Base):
     description: Mapped[str] = mapped_column(Text, default="")
     category_id: Mapped[str] = mapped_column(Text, default="")  # a Category ID, empty for none
     status_id: Mapped[str] = mapped_column(Text)  # a CourseStatus ID
+    version: Mapped[int] = mapped_column(Integer, default=0)  # times published; Admin courses only
+    draft_of: Mapped[str] = mapped_column(Text, default="")  # the live Course ID, if this row holds its changes
     starts_on: Mapped[date | None] = mapped_column(Date, nullable=True)
     ends_on: Mapped[date | None] = mapped_column(Date, nullable=True)
     created_at: Mapped[datetime] = created()
@@ -125,6 +127,7 @@ class Lesson(Base):
     title: Mapped[str] = mapped_column(Text)
     note: Mapped[str] = mapped_column(Text, default="")
     resource_id: Mapped[str] = mapped_column(Text, default="")
+    origin_id: Mapped[str] = mapped_column(Text, default="")  # in a draft, the live Lesson ID it was copied from
 
 
 class Enrolment(Base):

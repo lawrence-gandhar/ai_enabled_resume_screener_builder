@@ -8,6 +8,7 @@ from app.modules.academy.admin.service import AdminService
 from app.modules.academy.categories.admin import CategoryAdminService
 from app.modules.academy.categories.service import CategoryService
 from app.modules.academy.courses.service import CourseService
+from app.modules.academy.courses.versions import VersionService
 from app.modules.academy.learning.service import EnrolmentService
 from app.modules.academy.ratings.service import RatingService
 from app.modules.academy.resources.service import ResourceService
@@ -28,3 +29,4 @@ class Services:
     reviews: ReviewService
     category_admin: CategoryAdminService
     analytics: AnalyticsService
+    versions: VersionService
