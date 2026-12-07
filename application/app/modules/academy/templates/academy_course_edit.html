@@ -4,6 +4,8 @@
 {% from "page_grid/page_grid.html" import page_stack %}
 {% from "card/card.html" import card %}
 {% from "table/table.html" import cell %}
+{% from "block_content/block_content.html" import block_content %}
+{% from "block_editor/block_editor.html" import block_editor %}
 {% from "content_tree/content_tree.html" import content_split, content_tree %}
 {% from "form_field/form_field.html" import form_field %}
 {% from "form_actions/form_actions.html" import form_actions %}
@@ -28,8 +30,7 @@
   {% call card(selected.row.title) %}
     <div class="p-3">
       {% if tools %}{{ cell(tools) }}{% endif %}
-      <p class="mb-2">{{ selected.row.note }}</p>
-      {% if selected.row.resource_title %}<p class="mb-0">Resource: {{ selected.row.resource_title }}</p>{% endif %}
+      {% if editor %}{{ block_editor(editor, csrf_token) }}{% else %}{{ block_content(selected.blocks) }}{% endif %}
     </div>
   {% endcall %}
   {% else %}

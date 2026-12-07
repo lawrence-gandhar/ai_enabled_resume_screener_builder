@@ -2,7 +2,7 @@ import pytest
 from ai_kit.errors import Rejected
 
 from app.modules.academy.errors import message
-from tests.academy.conftest import approve, unpublish
+from tests.academy.conftest import add_page, approve, unpublish
 
 PDF = b"%PDF-1.4 x"
 
@@ -190,7 +190,7 @@ def test_a_resource_used_by_a_published_course_is_visible_and_downloadable_to_ot
     async def scenario(s):
         made = await s.resources.add_file("a", "Ann", "N", "", "n.pdf", PDF, 5)
         course = (await s.courses.create("a", "Ann", "C", "", s.general)).id
-        await s.courses.add_lesson("a", "Ann", course, "L", "", made.id)
+        await add_page(s, "a", "Ann", course, "L", "", made.id)
         assert await s.resources.visible("b", made.id) is None  # draft course
         await approve(s, course)
         assert (await s.resources.visible("b", made.id)).id == made.id
@@ -208,13 +208,13 @@ def test_a_resource_used_by_a_lesson_cannot_be_deleted(run):
     async def scenario(s):
         made = await s.resources.add_file("a", "Ann", "N", "", "n.pdf", PDF, 5)
         course = (await s.courses.create("a", "Ann", "C", "", s.general)).id
-        used = await s.courses.add_lesson("a", "Ann", course, "L", "", made.id)
+        used = await add_page(s, "a", "Ann", course, "L", "", made.id)
         assert await s.resources.delete("b", "Bob", made.id) is False
         with pytest.raises(Rejected) as error:
             await s.resources.delete("a", "Ann", made.id)
         assert error.value.code == "in_use"
         assert [r.id for r in await s.resources.mine("a")] == [made.id] and s.files.read(made.id) == PDF
-        await s.courses.update_lesson("a", "Ann", course, used.id, "L", "note", "")
+        await s.courses.save_content("a", "Ann", course, used.id, "")
         assert await s.resources.delete("a", "Ann", made.id) is True
         assert await s.resources.mine("a") == [] and stored(s) == []
 
@@ -225,7 +225,7 @@ def test_a_resource_in_a_course_the_learner_is_enrolled_in_stays_visible_after_u
     async def scenario(s):
         made = await s.resources.add_file("a", "Ann", "N", "", "n.pdf", PDF, 5)
         course = (await s.courses.create("a", "Ann", "C", "", s.general)).id
-        await s.courses.add_lesson("a", "Ann", course, "L", "", made.id)
+        await add_page(s, "a", "Ann", course, "L", "", made.id)
         await approve(s, course)
         await s.learning.enrol("b", "Bob", course)
         await unpublish(s, course)

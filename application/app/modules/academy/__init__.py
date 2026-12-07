@@ -46,7 +46,8 @@ def build(settings: object, resources: Resources, *, exams: ExamGateway) -> Modu
     found = ResourceService(repository, FileStore(settings.academy_files_path), resources.audit)
     statuses = StatusService(repository)
     categories = CategoryService(repository)
-    courses = CourseService(repository, found, statuses, categories, resources.audit)
+    images = FileStore(settings.academy_files_path / "images", suffix="")
+    courses = CourseService(repository, found, statuses, categories, resources.audit, images)
     learning = EnrolmentService(repository, resources.audit)
     ratings = RatingService(repository, resources.audit)
     reviews = ReviewService(repository, statuses, resources.audit, exams)
@@ -79,7 +80,7 @@ def build(settings: object, resources: Resources, *, exams: ExamGateway) -> Modu
                        "category.deactivate": "Deactivated course category"},
         handlers=[*ADMIN_PAGES, *ANALYTICS_PAGES, *CATEGORY_PAGES, *RATING_PAGES, *LEARNING_PAGES, *RESOURCE_PAGES, *COURSE_PAGES, *REVIEW_PAGES],
         state={"academy": Services(exams, found, courses, learning, ratings,
-                                         AdminService(repository, resources.audit, exams, statuses, categories), statuses, categories, reviews,
+                                         AdminService(repository, resources.audit, exams, statuses, categories, images), statuses, categories, reviews,
                                          CategoryAdminService(repository, resources.audit),
                                          AnalyticsService(repository, statuses, categories),
                                          VersionService(repository, statuses, resources.audit))},

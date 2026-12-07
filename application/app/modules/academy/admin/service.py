@@ -8,6 +8,7 @@ from ai_kit.errors import Rejected
 
 from service_kit.audit.service import AuditService
 
+from ai_kit.files import FileStore
 from app.module import CourseProgress, ExamGateway
 from app.modules.academy import authors
 from app.modules.academy.categories.service import CategoryService
@@ -83,8 +84,9 @@ def _state(state: str, done: int, total: int) -> str:
 
 class AdminService:
     def __init__(self, repository: Repository, audit: AuditService, exams: ExamGateway,
-                 statuses: StatusService, categories: CategoryService, today: Callable[[], date] = utc_today) -> None:
+                 statuses: StatusService, categories: CategoryService, images: FileStore, today: Callable[[], date] = utc_today) -> None:
         self._repository, self._audit, self._exams, self._statuses = repository, audit, exams, statuses
+        self._images = images
         self._categories, self._today = categories, today
         self._ratings = RatingService(repository, audit)
 
@@ -112,7 +114,8 @@ class AdminService:
             return False
         if await self._repository.has_learners(course_id):
             raise Rejected("has_learners")
-        await self._repository.delete_course(course_id)
+        for image_id in await self._repository.delete_course(course_id):
+            self._images.delete(image_id)
         await self._audit.record(who, "course.delete", course.title, "success", {"course_id": course.id})
         return True
 

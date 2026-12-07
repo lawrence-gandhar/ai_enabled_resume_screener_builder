@@ -10,7 +10,7 @@ from app.modules.academy.web.common import services
 async def course_ratings(request: Request, me: str, found: CourseView, names: dict[str, str]) -> dict:
     """Template values: `rating` for the course and `resource_ratings` by resource id."""
     ratings, course = services(request).ratings, found.course
-    resources = {item.resource.id: item.resource for item in found.lessons if item.resource}
+    resources = {rid: resource for item in found.lessons for rid, resource in item.resources.items()}
     summaries = await ratings.summaries("resource", list(resources))
     shown = {}
     for resource in resources.values():

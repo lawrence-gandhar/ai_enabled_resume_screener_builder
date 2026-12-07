@@ -8,6 +8,7 @@
 {% from "form_field/form_field.html" import form_field %}
 {% from "form_actions/form_actions.html" import form_actions %}
 {% from "timeline/timeline.html" import timeline %}
+{% from "block_content/block_content.html" import block_content %}
 {% from "content_tree/content_tree.html" import content_split, content_tree %}
 {% from "academy_actions.html" import move_form with context %}
 {% macro rating_form(form) %}
@@ -35,12 +36,7 @@
   {% call card(lesson.title) %}
     <div class="p-3">
       {% if done %}<p>{{ badge({"label": "Done", "tone": "success"}) }}</p>{% endif %}
-      <p>{{ lesson.note }}</p>
-      {% if lesson.resource_title %}
-      <p class="mb-2">Resource: {{ lesson.resource_title }}{% if lesson.resource_id in resource_ratings %} · Rating: {{ resource_ratings[lesson.resource_id].average }}{% endif %}</p>
-      {% if lesson.open %}<a class="btn btn-light ui-button" href="{{ lesson.open }}" target="_blank" rel="noopener noreferrer"><i class="las la-external-link-alt"></i>Open</a>
-      {% elif lesson.download %}<a class="btn btn-light ui-button" href="{{ lesson.download }}"><i class="las la-download"></i>Download</a>{% endif %}
-      {% endif %}
+      {{ block_content(selected.blocks, resource_ratings) }}
     </div>
     {% call form_actions() %}
       {% if selected.previous %}<a class="btn btn-light ui-button" href="{{ selected.previous }}"><i class="las la-angle-left"></i>Previous</a>{% endif %}
@@ -48,10 +44,12 @@
       {% if selected.next %}<a class="btn btn-light ui-button" href="{{ selected.next }}">Next<i class="las la-angle-right"></i></a>{% endif %}
     {% endcall %}
   {% endcall %}
-  {% set used = resource_ratings.get(lesson.resource_id) %}
+  {% for block in selected.blocks if block.type == "resource" %}
+  {% set used = resource_ratings.get(block.data.id) %}
   {% if used and used.form %}
   {% call card("Rate " ~ used.title) %}{{ rating_form(used.form) }}{% endcall %}
   {% endif %}
+  {% endfor %}
   {% else %}
   {% call card("About this course") %}
     <div class="p-3">

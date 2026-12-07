@@ -1,3 +1,5 @@
+import html
+import json
 import asyncio
 from types import SimpleNamespace
 
@@ -57,6 +59,7 @@ def run(settings_values, tmp_path):
                 repository = Repository(sessions)
                 folder = tmp_path / "academy-files"
                 files = FileStore(folder)
+                images = FileStore(folder / "images", suffix="")
                 resources = ResourceService(repository, files, audit)
                 statuses = StatusService(repository)
                 categories = CategoryService(repository)
@@ -69,11 +72,11 @@ def run(settings_values, tmp_path):
                 return await scenario(SimpleNamespace(
                     staff=staff, exams=exams, general=general_id, statuses=statuses, categories=categories,
                     category_admin=CategoryAdminService(repository, audit),
-                    admin=AdminService(repository, audit, exams, statuses, categories),
+                    admin=AdminService(repository, audit, exams, statuses, categories, images),
                     analytics=lambda today=None: AnalyticsService(repository, statuses, categories, *([lambda: today] if today else [])),
                     ids=ids, transitions=transition_ids, reviews=ReviewService(repository, statuses, audit, exams),
-                    repository=repository, audit=audit, files=files, folder=folder, resources=resources,
-                    courses=CourseService(repository, resources, statuses, categories, audit),
+                    repository=repository, audit=audit, files=files, folder=folder, images=images, resources=resources,
+                    courses=CourseService(repository, resources, statuses, categories, audit, images),
                     learning=EnrolmentService(repository, audit),
                     ratings=RatingService(repository, audit)))
             finally:
@@ -82,6 +85,18 @@ def run(settings_values, tmp_path):
         return asyncio.run(main())
 
     return runner
+
+
+def page_content(note="", resource=""):
+    """The editor's JSON for a paragraph and a resource block."""
+    blocks = [{"type": "paragraph", "data": {"text": html.escape(note)}}] if note else []
+    if resource:
+        blocks.append({"type": "resource", "data": {"resource_id": resource}})
+    return json.dumps({"blocks": blocks})
+
+
+async def add_page(s, owner, who, course_id, title, note="n", resource=""):
+    return await s.courses.add_lesson(owner, who, course_id, title, content=page_content(note, resource))
 
 
 async def status_key(ctx, course) -> str:
@@ -121,7 +136,7 @@ def at(ctx, day):
     resources = ResourceService(ctx.repository, ctx.files, ctx.audit, today=lambda: day)
     return SimpleNamespace(
         resources=resources, learning=EnrolmentService(ctx.repository, ctx.audit, today=lambda: day),
-        courses=CourseService(ctx.repository, resources, ctx.statuses, ctx.categories, ctx.audit, today=lambda: day))
+        courses=CourseService(ctx.repository, resources, ctx.statuses, ctx.categories, ctx.audit, ctx.images, today=lambda: day))
 
 
 def assign_reviewer_in_database(web, course_id, reviewer_id) -> None:

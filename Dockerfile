@@ -2,7 +2,13 @@
 FROM node:22-alpine AS assets
 WORKDIR /assets
 RUN npm install --no-save --no-audit --no-fund bootstrap@5.3.3 htmx.org@2.0.4 line-awesome@1.3.0 @fontsource/ibm-plex-sans@5.1.0 \
- && mkdir -p vendor/bootstrap/css vendor/bootstrap/js vendor/htmx vendor/line-awesome vendor/plex \
+   @editorjs/editorjs@2.31.7 @editorjs/header@2.8.9 @editorjs/list@2.0.9 @editorjs/code@2.9.4 @editorjs/image@2.10.3 \
+ && mkdir -p vendor/bootstrap/css vendor/bootstrap/js vendor/htmx vendor/line-awesome vendor/plex vendor/editorjs \
+ && cp node_modules/@editorjs/editorjs/dist/editorjs.umd.js vendor/editorjs/editorjs.js \
+ && cp node_modules/@editorjs/header/dist/header.umd.js vendor/editorjs/header.js \
+ && cp node_modules/@editorjs/list/dist/editorjs-list.umd.js vendor/editorjs/list.js \
+ && cp node_modules/@editorjs/code/dist/code.umd.js vendor/editorjs/code.js \
+ && cp node_modules/@editorjs/image/dist/image.umd.js vendor/editorjs/image.js \
  && cp node_modules/@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-[456]00-normal.woff2 vendor/plex/ \
  && cp node_modules/bootstrap/dist/css/bootstrap.min.css* vendor/bootstrap/css/ \
  && cp node_modules/bootstrap/dist/js/bootstrap.bundle.min.js* vendor/bootstrap/js/ \

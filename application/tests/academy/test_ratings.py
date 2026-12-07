@@ -4,14 +4,14 @@ from ai_kit.errors import Rejected
 from app.modules.academy.errors import message
 from app.modules.academy.ratings.service import average, text
 from app.modules.academy.models import Rating
-from tests.academy.conftest import approve, unpublish
+from tests.academy.conftest import add_page, approve, unpublish
 
 
 async def published_with_resource(s, owner="a"):
     """A published course by `owner` whose one lesson uses a resource of `owner`; returns (course_id, resource_id)."""
     resource = (await s.resources.add_link(owner, "Ann", "R", "", "https://example.com")).id
     course = (await s.courses.create(owner, "Ann", "C", "", s.general)).id
-    await s.courses.add_lesson(owner, "Ann", course, "L", "n", resource)
+    await add_page(s, owner, "Ann", course, "L", "n", resource)
     await approve(s, course)
     return course, resource
 
@@ -111,7 +111,7 @@ def test_a_resource_cannot_be_rated_by_its_owner_nor_through_a_course_without_a_
         assert await s.ratings.rate_resource("b", "Bob", course, "missing", 5, "") is None
         # a learner of another course that does not use the resource cannot rate it through the first course
         elsewhere = (await s.courses.create("d", "Dee", "E", "", s.general)).id
-        await s.courses.add_lesson("d", "Dee", elsewhere, "L", "n", "")
+        await add_page(s, "d", "Dee", elsewhere, "L", "n", "")
         await approve(s, elsewhere)
         await s.learning.enrol("c", "Cy", elsewhere)
         assert await s.ratings.rate_resource("c", "Cy", elsewhere, resource, 5, "") is None

@@ -85,16 +85,11 @@ def catalog_table(rows: list[Row], empty: str) -> Table:
 class LessonRow:
     number: int
     title: str
-    note: str
-    resource_title: str
-    open: str  # the address a link resource opens, or empty
-    download: str  # the download address of a file resource, or empty
     # the author's controls
     id: str
     action: str
     delete: str
     move: str
-    resource_id: str
     topic_id: str = ""
 
 
@@ -103,11 +98,25 @@ def lessons(view: CourseView) -> list[LessonRow]:
 
 
 def _lesson(course: Course, number: int, item: LessonView) -> LessonRow:
-    base, resource = f"{PATH}/{course.id}/lessons/{item.lesson.id}", item.resource
-    return LessonRow(number, item.lesson.title, item.lesson.note, resource.title if resource else "",
-                     resource.url if resource and resource.kind == "link" else "",
-                     f"/academy/resources/{resource.id}/download" if resource and resource.kind == "file" else "",
-                     item.lesson.id, base, f"{base}/delete", f"{base}/move", item.lesson.resource_id, item.lesson.topic_id)
+    base = f"{PATH}/{course.id}/lessons/{item.lesson.id}"
+    return LessonRow(number, item.lesson.title, item.lesson.id, base, f"{base}/delete", f"{base}/move",
+                     item.lesson.topic_id)
+
+
+def page_blocks(item: LessonView) -> list[dict]:
+    """A lesson's blocks for reading: a resource block carries what to show and where it opens."""
+    shown = []
+    for block in item.blocks:
+        if block["type"] != "resource":
+            shown.append(block)
+            continue
+        resource = item.resources.get(block["data"]["resource_id"])
+        if resource is not None:
+            shown.append({"type": "resource", "data": {
+                "id": resource.id, "title": resource.title,
+                "open": resource.url if resource.kind == "link" else "",
+                "download": f"/academy/resources/{resource.id}/download" if resource.kind == "file" else ""}})
+    return shown
 
 
 @dataclass(frozen=True)
@@ -120,14 +129,10 @@ def choices(resources: list[Resource]) -> list[Choice]:
     return [Choice(resource.id, resource.title) for resource in resources]
 
 
-def lesson_fields(values: dict, resources: list["Choice"], prefix: str = "add-lesson",
-                  topics: tuple = ()) -> list[Field]:
+def lesson_fields(values: dict, prefix: str = "add-lesson", topics: tuple = ()) -> list[Field]:
     return [Field("title", "Title", "text", str(values.get("title", "")), required=True, id=f"{prefix}-title"),
             Field("topic_id", "Topic", "select", str(values.get("topic_id") or ""),
-                  options=[("", "No topic"), *[(t.id, t.title) for t in topics]], id=f"{prefix}-topic"),
-            Field("note", "Note", "textarea", str(values.get("note", "")), id=f"{prefix}-note"),
-            Field("resource_id", "Resource", "select", str(values.get("resource_id", "")),
-                  options=[("", "No resource"), *[(c.id, c.title) for c in resources]], id=f"{prefix}-resource")]
+                  options=[("", "No topic"), *[(t.id, t.title) for t in topics]], id=f"{prefix}-topic")]
 
 
 @dataclass(frozen=True)
@@ -242,6 +247,8 @@ class Selected:
     row: LessonRow
     previous: str
     next: str
+    blocks: list[dict]  # for reading
+    source: list[dict]  # as stored, for the editor
 
 
 def selected(view: CourseView, base: str, lesson_id: str) -> Selected | None:
@@ -249,5 +256,6 @@ def selected(view: CourseView, base: str, lesson_id: str) -> Selected | None:
     for index, row in enumerate(rows):
         if row.id == lesson_id:
             return Selected(row, f"{base}?lesson={rows[index - 1].id}" if index else "",
-                            f"{base}?lesson={rows[index + 1].id}" if index + 1 < len(rows) else "")
+                            f"{base}?lesson={rows[index + 1].id}" if index + 1 < len(rows) else "",
+                            page_blocks(view.lessons[index]), view.lessons[index].blocks)
     return None

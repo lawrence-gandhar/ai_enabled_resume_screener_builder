@@ -346,8 +346,7 @@ Admin, with the username and password the Admin gave them on the **Participants*
    unpublished or the lesson removed; a resource used by any lesson cannot be deleted (the page says why).
    **Academy > Create Course** lists your courses with their category and status (a coloured badge) and a **New course** form
    with a required **Category** picker; the edit page
-   changes the title, category and description, adds, edits, reorders and deletes lessons (a note, a resource of your own, or
-   both), and **Submit**s the course for review (it needs at least one lesson) or **Withdraw**s it. Authors no longer
+   changes the title, category and description, adds, edits, reorders and deletes lessons (each a page written in the block editor), and **Submit**s the course for review (it needs at least one lesson) or **Withdraw**s it. Authors no longer
    publish directly. A course goes Draft, Submitted, In review, Approved; a reviewer or the Admin can also send it to
    Changes requested or On hold (feedback required), and the author sees the latest feedback on **Create Course** and the
    full history on the edit page (a timeline of every move, who made it and when). The edit page opens only while the
@@ -371,6 +370,12 @@ Admin, with the username and password the Admin gave them on the **Participants*
      without a topic, then each topic with its lessons. Picking a lesson shows it, with **Previous** and **Next**; learners
      see a tick on finished lessons. Authors **Add topic**, rename, reorder and delete topics (only empty ones), and move
      a lesson by choosing its topic. Topics go one level deep. Upgrading needs migration `0028`.
+   - **Lesson pages**: while editing, type on the page and press **/** or the **+** button to add a block: text, heading
+     (or start a line with `#`, `##`, `###`), list, **Info**, **Warning**, **Success**, **Error**, image, code,
+     resource (one of your own) or expand. Enter starts a new block; Shift+Enter a new line. **Save page** saves; leaving
+     with unsaved changes warns you. Images are uploaded (PNG, JPEG, GIF, WebP, up to 5 MB), stored with the academy
+     files and shown only to people who can open the course. Upgrading needs a rebuild (the editor is added to the
+     image) and migration `0029`, which turns old notes and resources into page blocks.
    **Ratings:** anyone who has enrolled in a course (even if they later left) can rate it from 1 to 5 stars with an
    optional comment on the course page, and can change the rating later (it cannot be removed); the course's author
    cannot rate their own course. The same learners can rate each resource used in one of the course's lessons, except

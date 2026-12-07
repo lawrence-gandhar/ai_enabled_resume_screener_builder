@@ -8,7 +8,7 @@ from ui_kit import (
     Brand, Badge, Badges, AnswerReview, CopyText, Countdown, QuizQuestion, PickList, PickRow, QuestionCard, BatchProgress, CompareCell, CompareColumn, CompareLine, CompareMatrix, ProgressCard, component_scripts, component_stylesheets,
 )
 
-NAMES = ["filter_bar", "content_tree", "layout", "sidebar", "topbar", "table", "pagination", "offcanvas", "tile", "modal",
+NAMES = ["filter_bar", "content_tree", "block_content", "block_editor", "layout", "sidebar", "topbar", "table", "pagination", "offcanvas", "tile", "modal",
          "form_field", "toast", "empty_state", "auth_card",
          "button", "badge", "card", "page_header", "connection_route",
          "form_section", "form_actions", "search", "page_grid",

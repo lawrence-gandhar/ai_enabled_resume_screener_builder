@@ -6,7 +6,7 @@ import pytest
 from ai_kit.errors import Rejected
 
 from app.modules.academy.models import Course
-from tests.academy.conftest import approve, at
+from tests.academy.conftest import add_page, approve, at
 
 TODAY = date(2026, 6, 15)
 DAY = timedelta(days=1)
@@ -14,7 +14,7 @@ DAY = timedelta(days=1)
 
 async def approved(s, starts=None, ends=None, resource=""):
     course = (await s.courses.create("a", "Ann", "C", "", s.general)).id
-    await s.courses.add_lesson("a", "Ann", course, "L", "n", resource)
+    await add_page(s, "a", "Ann", course, "L", "n", resource)
     await approve(s, course)
     await s.repository.change(Course, course, starts_on=starts, ends_on=ends)
     return course
@@ -73,7 +73,7 @@ def test_a_reviewer_can_read_the_course_and_download_its_resources_only_while_as
         s.staff.append(("r", "Rae"))
         resource = await s.resources.add_file("a", "Ann", "Notes", "", "n.pdf", b"%PDF-1.4 x", 5)
         course = (await s.courses.create("a", "Ann", "C", "", s.general)).id
-        await s.courses.add_lesson("a", "Ann", course, "L", "n", resource.id)
+        await add_page(s, "a", "Ann", course, "L", "n", resource.id)
         assert await s.courses.view("r", course) is None and await s.resources.visible("r", resource.id) is None
         await s.reviews.assign("root", course, "r")
         assert (await s.courses.view("r", course)).course.id == course  # a draft, outside any window

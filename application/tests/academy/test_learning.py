@@ -3,13 +3,13 @@ from ai_kit.errors import Rejected
 
 from app.modules.academy.errors import message
 from app.modules.academy.learning.service import label
-from tests.academy.conftest import approve, unpublish
+from tests.academy.conftest import add_page, approve, unpublish
 
 
 async def published(s, lessons=2, owner="a", title="C"):
     """A published course by `owner` with `lessons` lessons; returns (course_id, [lesson ids])."""
     course = (await s.courses.create(owner, "Ann", title, "", s.general)).id
-    ids = [(await s.courses.add_lesson(owner, "Ann", course, f"L{i}", "n", "")).id for i in range(lessons)]
+    ids = [(await add_page(s, owner, "Ann", course, f"L{i}", "n", "")).id for i in range(lessons)]
     if ids:
         await approve(s, course)
     return course, ids
@@ -127,7 +127,7 @@ def test_completed_is_derived_when_every_lesson_is_done_and_a_new_lesson_lowers_
             await s.learning.mark("b", course, lesson_id, True)
         progress = await s.learning.progress("b", course)
         assert (progress.done, progress.total, progress.label) == (2, 2, "Completed")
-        await s.courses.add_lesson("a", "Ann", course, "L3", "n", "")
+        await add_page(s, "a", "Ann", course, "L3", "n", "")
         progress = await s.learning.progress("b", course)
         assert (progress.done, progress.total, progress.label) == (2, 3, "In progress")
 

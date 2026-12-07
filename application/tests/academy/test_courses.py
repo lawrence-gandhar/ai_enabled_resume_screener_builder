@@ -3,13 +3,13 @@ from ai_kit.errors import Rejected
 
 from app.modules.academy.errors import message
 from app.modules.academy.models import Course
-from tests.academy.conftest import approve, status_key, unpublish
+from tests.academy.conftest import add_page, page_content, approve, status_key, unpublish
 
 PDF = b"%PDF-1.4 x"
 
 
 async def lesson(s, course_id, title, owner="a", note="n", resource_id=""):
-    return await s.courses.add_lesson(owner, "Ann", course_id, title, note, resource_id)
+    return await add_page(s, owner, "Ann", course_id, title, note, resource_id)
 
 
 async def titles(s, course_id, owner="a"):
@@ -89,21 +89,19 @@ def test_moving_the_first_lesson_up_or_the_last_down_changes_nothing(run):
     run(scenario)
 
 
-def test_a_lesson_needs_a_title_and_a_note_or_a_resource(run):
+def test_a_lesson_needs_a_title_and_may_start_empty(run):
     async def scenario(s):
         made = (await s.courses.create("a", "Ann", "T", "", s.general)).id
-        link = await s.resources.add_link("a", "Ann", "Site", "", "https://x.org")
-        for title, note, resource in (("", "n", ""), ("  ", "", link.id), ("T", "  ", "")):
+        for title in ("", "  "):
             with pytest.raises(Rejected) as error:
-                await s.courses.add_lesson("a", "Ann", made, title, note, resource)
+                await s.courses.add_lesson("a", "Ann", made, title)
             assert error.value.code == "bad_lesson"
-        ok = await lesson(s, made, "Only note", note="hello")
+        empty = await s.courses.add_lesson("a", "Ann", made, "Empty")
+        assert empty.content == ""
         with pytest.raises(Rejected) as error:
-            await s.courses.update_lesson("a", "Ann", made, ok.id, "Only note", "", "")
+            await s.courses.update_lesson("a", "Ann", made, empty.id, " ")
         assert error.value.code == "bad_lesson"
-        only_resource = await s.courses.add_lesson("a", "Ann", made, "Res", "", link.id)
-        assert (only_resource.note, only_resource.resource_id) == ("", link.id)
-        assert await titles(s, made) == ["Only note", "Res"]
+        assert await titles(s, made) == ["Empty"]
 
     run(scenario)
 
@@ -114,9 +112,9 @@ def test_a_lesson_refuses_a_resource_that_belongs_to_someone_else(run):
         theirs = await s.resources.add_link("b", "Bob", "Site", "", "https://x.org")
         await s.resources.update("b", "Bob", theirs.id, "Site", "", "https://x.org", True)
         mine = await lesson(s, made, "ok")
-        for call in (lambda: s.courses.add_lesson("a", "Ann", made, "T", "n", theirs.id),
-                     lambda: s.courses.update_lesson("a", "Ann", made, mine.id, "T", "n", theirs.id),
-                     lambda: s.courses.add_lesson("a", "Ann", made, "T", "n", "missing")):
+        for call in (lambda: add_page(s, "a", "Ann", made, "T", "n", theirs.id),
+                     lambda: s.courses.save_content("a", "Ann", made, mine.id, page_content("n", theirs.id)),
+                     lambda: add_page(s, "a", "Ann", made, "T", "n", "f" * 32)):
             with pytest.raises(Rejected) as error:
                 await call()
             assert error.value.code == "bad_resource"
@@ -133,9 +131,9 @@ def test_a_lesson_accepts_the_authors_own_file_and_link_resources(run):
         one = await lesson(s, made, "file", note="", resource_id=file.id)
         two = await lesson(s, made, "link", note="", resource_id=link.id)
         view = await s.courses.view("a", made)
-        assert [(item.lesson.id, item.resource.id) for item in view.lessons] == [(one.id, file.id), (two.id, link.id)]
+        assert [(item.lesson.id, *item.resources) for item in view.lessons] == [(one.id, file.id), (two.id, link.id)]
         await lesson(s, made, "plain")
-        assert (await s.courses.view("a", made)).lessons[2].resource is None
+        assert (await s.courses.view("a", made)).lessons[2].resources == {}
 
     run(scenario)
 
@@ -145,10 +143,10 @@ def test_a_lesson_id_from_another_course_is_not_found(run):
         mine = (await s.courses.create("a", "Ann", "T", "", s.general)).id
         other = (await s.courses.create("a", "Ann", "U", "", s.general)).id
         foreign = await lesson(s, other, "x")
-        assert await s.courses.update_lesson("a", "Ann", mine, foreign.id, "Y", "n", "") is None
+        assert await s.courses.update_lesson("a", "Ann", mine, foreign.id, "Y") is None
         assert await s.courses.delete_lesson("a", "Ann", mine, foreign.id) is False
         assert await s.courses.move_lesson("a", "Ann", mine, foreign.id, "up") is False
-        assert await s.courses.add_lesson("b", "Bob", other, "Z", "n", "") is None
+        assert await add_page(s, "b", "Bob", other, "Z", "n", "") is None
         assert await titles(s, other) == ["x"]
 
     run(scenario)
@@ -220,7 +218,7 @@ def test_each_change_is_audited_with_the_actor_label(run):
         made = (await s.courses.create("a", "Ann", "T", "", s.general)).id
         await s.courses.update("a", "Ann", made, "T2", "", s.general)
         added = await lesson(s, made, "one")
-        await s.courses.update_lesson("a", "Ann", made, added.id, "one", "n2", "")
+        await s.courses.update_lesson("a", "Ann", made, added.id, "one")
         await lesson(s, made, "two")
         await s.courses.move_lesson("a", "Ann", made, added.id, "down")
         await approve(s, made)
@@ -299,8 +297,9 @@ def test_editing_needs_author_can_edit_on_the_status(run):
         for key in ("submitted", "in_review"):
             await in_status(s, made, key)
             calls = (s.courses.update("a", "Ann", made, "X", "", s.general),
-                     s.courses.add_lesson("a", "Ann", made, "n", "n", ""),
-                     s.courses.update_lesson("a", "Ann", made, first.id, "n", "n", ""),
+                     add_page(s, "a", "Ann", made, "n", "n", ""),
+                     s.courses.update_lesson("a", "Ann", made, first.id, "n"),
+                     s.courses.save_content("a", "Ann", made, first.id, page_content("n")),
                      s.courses.delete_lesson("a", "Ann", made, first.id),
                      s.courses.move_lesson("a", "Ann", made, first.id, "down"))
             for call in calls:
@@ -311,8 +310,8 @@ def test_editing_needs_author_can_edit_on_the_status(run):
         for key in ("draft", "changes_requested", "approved"):
             await in_status(s, made, key)
             assert (await s.courses.update("a", "Ann", made, "X", "", s.general)).title == "X"
-            added = await s.courses.add_lesson("a", "Ann", made, "n", "n", "")
-            assert (await s.courses.update_lesson("a", "Ann", made, first.id, "one", "n2", "")).note == "n2"
+            added = await add_page(s, "a", "Ann", made, "n", "n", "")
+            assert await s.courses.save_content("a", "Ann", made, first.id, page_content("n2")) is True
             assert await s.courses.move_lesson("a", "Ann", made, first.id, "down") is True
             assert await s.courses.delete_lesson("a", "Ann", made, added.id) is True
         assert second.id and await s.courses.update("b", "Bob", made, "Y", "", s.general) is None

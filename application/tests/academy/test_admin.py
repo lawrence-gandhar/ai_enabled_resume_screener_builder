@@ -2,13 +2,13 @@ from datetime import datetime, timedelta, timezone
 
 from app.modules.academy.models import Rating
 from app.module import CourseProgress
-from tests.academy.conftest import approve, status_key
+from tests.academy.conftest import add_page, approve, status_key
 
 
 async def published(s, owner="a", title="C", lessons=2):
     course = (await s.courses.create(owner, "Ann", title, "", s.general)).id
     for number in range(lessons):
-        await s.courses.add_lesson(owner, "Ann", course, f"L{number}", "n", "")
+        await add_page(s, owner, "Ann", course, f"L{number}", "n", "")
     await approve(s, course)
     return course
 
@@ -183,7 +183,7 @@ async def mixed(s):
     live = await published(s, "a", "Python Basics")
     draft = (await s.courses.create("b", "Bea", "Go Intro", "", other.id)).id
     waiting = (await s.courses.create("a", "Ann", "Rust", "", s.general)).id
-    await s.courses.add_lesson("a", "Ann", waiting, "L", "n", "")
+    await add_page(s, "a", "Ann", waiting, "L", "n", "")
     await s.reviews.move(waiting, viewer="a", admin=False, who="Ann", action="submit")
     return live, draft, waiting, other.id
 
@@ -217,7 +217,7 @@ def test_window_follows_the_status_flag_and_the_dates_on_the_edge_days(run):
         await s.reviews.set_dates("Admin", live, date(2026, 5, 10), date(2026, 5, 20))
 
         async def window(day, course=live):
-            admin = AdminService(s.repository, s.audit, s.exams, s.statuses, s.categories, today=lambda: day)
+            admin = AdminService(s.repository, s.audit, s.exams, s.statuses, s.categories, s.images, today=lambda: day)
             return {r.course.id: r.window for r in await admin.courses()}[course]
 
         assert await window(date(2026, 5, 9)) == "Not started"

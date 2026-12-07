@@ -2,12 +2,12 @@ import pytest
 from ai_kit.errors import Rejected
 
 from app.modules.academy.models import Course, CourseStatus
-from tests.academy.conftest import approve, status_key, unpublish
+from tests.academy.conftest import add_page, approve, status_key, unpublish
 
 
 async def course_with_lesson(s, owner="a", title="C"):
     made = await s.courses.create(owner, "Ann", title, "", s.general)
-    await s.courses.add_lesson(owner, "Ann", made.id, "L", "n", "")
+    await add_page(s, owner, "Ann", made.id, "L", "n", "")
     return made.id
 
 
