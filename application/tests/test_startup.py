@@ -70,7 +70,7 @@ def test_upgrading_to_head_creates_the_staff_learning_tables_and_source_columns(
         columns = {c["name"] for c in inspect(engine).get_columns("interview_attempt_question")}
     finally:
         engine.dispose()
-    assert {"staff_domain", "staff_domain_test", "staff_document_visible"} <= tables
+    assert "staff_document_visible" in tables and not {"staff_domain", "staff_domain_test"} & tables
     assert {"passage", "quote", "document_id", "document_name"} <= columns
 
 
@@ -445,3 +445,77 @@ def test_downgrading_to_0024_drops_the_awaiting_review_flag(tmp_path, monkeypatc
     assert "awaiting_review" not in {r[1] for r in _course_rows(url, "PRAGMA table_info(academy_course_status)")}
     assert len(_course_rows(url, "SELECT id FROM academy_course_status")) == 7
     command.upgrade(config, "0025")
+
+
+def _config_at_0025(tmp_path, monkeypatch):
+    from pathlib import Path
+
+    from alembic import command
+    from alembic.config import Config
+
+    url = f"sqlite:///{tmp_path}/domains.db"
+    monkeypatch.setenv("DATABASE_URL", url)
+    config = Config(str(Path(__file__).parents[1] / "alembic.ini"))
+    command.upgrade(config, "0025")
+    return url, config
+
+
+def _run(url, *statements):
+    from sqlalchemy import create_engine, text
+
+    engine = create_engine(url)
+    try:
+        with engine.begin() as connection:
+            for statement in statements:
+                connection.execute(text(statement))
+    finally:
+        engine.dispose()
+
+
+def _tables(url):
+    from sqlalchemy import create_engine, inspect
+
+    engine = create_engine(url)
+    try:
+        return set(inspect(engine).get_table_names())
+    finally:
+        engine.dispose()
+
+
+def test_upgrading_to_0026_drops_the_domain_tables_and_keeps_flags_and_results(tmp_path, monkeypatch):
+    from alembic import command
+
+    url, config = _config_at_0025(tmp_path, monkeypatch)
+    now = "'2026-01-01 00:00:00'"
+    _run(url,
+         f"INSERT INTO staff_domain (id, name, description, created_at, updated_at) VALUES ('s1', 'Backend', '', {now}, {now})",
+         "INSERT INTO staff_domain_test (id, domain_id, requirement_id) VALUES ('l1', 's1', 'r1'), ('l2', 's1', 'r2')",
+         f"INSERT INTO staff_document_visible (id, document_id, created_at) VALUES ('v1', 'd1', {now})",
+         "INSERT INTO interview_attempt (id, participant_id, requirement_id, requirement_title, number, minutes,"
+         " pass_rating, deadline, status, marks, total, rating_tenths, retake_allowed, created_at, updated_at)"
+         f" VALUES ('t1', 'p1', 'r1', 'Role', 1, 20, 6, {now}, 'submitted', 2, 3, 67, 0, {now}, {now})")
+    command.upgrade(config, "0026")
+    tables = _tables(url)
+    assert not {"staff_domain", "staff_domain_test"} & tables and "staff_document_visible" in tables
+    assert _course_rows(url, "SELECT document_id FROM staff_document_visible") == [("d1",)]
+    assert _course_rows(url, "SELECT id, rating_tenths FROM interview_attempt") == [("t1", 67)]
+
+
+def test_downgrading_to_0025_recreates_the_domain_tables_empty_with_their_unique_pair(tmp_path, monkeypatch):
+    from alembic import command
+    from sqlalchemy import create_engine, inspect
+
+    url, config = _config_at_0025(tmp_path, monkeypatch)
+    command.upgrade(config, "0026")
+    command.downgrade(config, "0025")
+    assert {"staff_domain", "staff_domain_test"} <= _tables(url)
+    assert _course_rows(url, "SELECT id FROM staff_domain") == [] and _course_rows(url, "SELECT id FROM staff_domain_test") == []
+    engine = create_engine(url)
+    try:
+        unique = {u["name"]: u["column_names"] for u in inspect(engine).get_unique_constraints("staff_domain_test")}
+        indexes = {i["name"] for i in inspect(engine).get_indexes("staff_domain_test")}
+    finally:
+        engine.dispose()
+    assert unique == {"uq_staff_domain_test_pair": ["domain_id", "requirement_id"]}
+    assert indexes == {"ix_staff_domain_test_domain_id", "ix_staff_domain_test_requirement_id"}
+    command.upgrade(config, "0026")

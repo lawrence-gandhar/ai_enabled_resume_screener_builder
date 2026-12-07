@@ -28,7 +28,7 @@ def test_best_is_not_lowered_by_a_worse_retake(run):
     async def scenario(s):
         s.gateway.by_participant["p"] = [
             attempt("a", 50, datetime(2026, 2, 2), number=2), attempt("a", 90, datetime(2026, 2, 1), number=1)]
-        (progress,) = await s.progress.by_domain("p")
+        (progress,) = await s.progress.by_requirement("p")
         assert progress.best.rating_tenths == 90 and progress.latest.rating_tenths == 50
         assert (await s.progress.summary("p")).best_tenths == 90
 
@@ -40,28 +40,34 @@ def test_latest_and_trend_in_date_order(run):
         s.gateway.by_participant["p"] = [
             attempt("a", 60, datetime(2026, 3, 1), number=3), attempt("a", 20, datetime(2026, 1, 1), number=1),
             attempt("a", 40, datetime(2026, 2, 1), number=2)]
-        (progress,) = await s.progress.by_domain("p")
+        (progress,) = await s.progress.by_requirement("p")
         assert progress.trend == [(datetime(2026, 1, 1), 20), (datetime(2026, 2, 1), 40), (datetime(2026, 3, 1), 60)]
         assert progress.latest.number == 3 and progress.attempts == 3
 
     run(scenario)
 
 
-def test_attempt_counts_in_requirement_and_subject_domains(run):
+def test_progress_is_one_card_per_requirement_titled_with_it(run):
     async def scenario(s):
-        subject = await s.domains.create("admin", {"name": "Backend"})
-        await s.domains.set_tests("admin", subject.key, ["a", "b"])
-        s.gateway.by_participant["p"] = [attempt("a", 70)]
-        found = {d.domain.key: d.attempts for d in await s.progress.by_domain("p")}
-        assert found == {"req:a": 1, subject.key: 1}
+        s.gateway.by_participant["p"] = [attempt("a", 70), attempt("b", 50, number=1), attempt("a", 90, number=2)]
+        found = {r.requirement_id: (r.title, r.attempts) for r in await s.progress.by_requirement("p")}
+        assert found == {"a": ("Role a", 2), "b": ("Role b", 1)}
 
     run(scenario)
 
 
-def test_domain_without_attempts_is_omitted(run):
+def test_requirement_without_attempts_is_omitted(run):
     async def scenario(s):
         s.gateway.by_participant["p"] = [attempt("b", None, status="open"), attempt("c", 70)]
-        assert [d.domain.key for d in await s.progress.by_domain("p")] == ["req:c"]
+        assert [r.requirement_id for r in await s.progress.by_requirement("p")] == ["c"]
+
+    run(scenario)
+
+
+def test_a_deleted_requirement_shows_no_progress(run):
+    async def scenario(s):
+        s.gateway.by_participant["p"] = [attempt("a", 70), attempt("gone", 80)]
+        assert [r.requirement_id for r in await s.progress.by_requirement("p")] == ["a"]
 
     run(scenario)
 

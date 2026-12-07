@@ -10,7 +10,6 @@ from service_kit.db import Base, create_engine_and_sessions
 from app.config import load_settings
 from app.module import AttemptView, RequirementInfo, StudyDocument
 from app.modules.staff_learning import models as staff_models  # noqa: F401  (registers the tables)
-from app.modules.staff_learning.domains.service import DomainService
 from app.modules.staff_learning.materials.service import MaterialService
 from app.modules.staff_learning.progress.service import ProgressService
 from app.modules.staff_learning.repository import Repository
@@ -78,11 +77,10 @@ def run(settings_values, requirements):
                 audit = AuditService(SqlAuditRepository(sessions))
                 repository = Repository(sessions)
                 gateway = FakeGateway()
-                domains = DomainService(repository, requirements, audit)
                 return await scenario(SimpleNamespace(
                     sessions=sessions, repository=repository, requirements=requirements, audit=audit,
-                    domains=domains, gateway=gateway, progress=ProgressService(gateway, domains),
-                    materials=MaterialService(gateway, repository, domains, audit)))
+                    gateway=gateway, progress=ProgressService(gateway, requirements),
+                    materials=MaterialService(gateway, repository, requirements, audit)))
             finally:
                 await engine.dispose()
 

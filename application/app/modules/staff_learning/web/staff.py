@@ -41,7 +41,7 @@ class StaffController(Controller):
         found, me = services(request), await _me(request)
         return app_page(request, "staff_dashboard.html", PATH, title="Dashboard",
                         tiles=dashboard.tiles(await found.progress.summary(me)),
-                        cards=dashboard.cards(await found.progress.by_domain(me)))
+                        cards=dashboard.cards(await found.progress.by_requirement(me)))
 
     @get("/tests")
     async def tests(self, request: Request) -> Template:
@@ -128,9 +128,9 @@ class StaffController(Controller):
         found = services(request)
         await _me(request)
         shelves = []
-        for domain in await found.domains.all():
-            if documents := await found.materials.visible(domain.key):
-                shelves.append(materials.shelf(domain, documents))
+        for requirement in await found.requirements.list():
+            if documents := await found.materials.visible(requirement.id):
+                shelves.append(materials.shelf(requirement.title, requirement.id, documents))
         return app_page(request, "staff_materials.html", "/academy/resources", title="Study materials",
                         shelves=shelves)
 

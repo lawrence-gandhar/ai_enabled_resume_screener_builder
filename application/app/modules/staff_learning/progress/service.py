@@ -1,17 +1,17 @@
-"""What staff have achieved: summaries, growth over time and progress per domain."""
+"""What staff have achieved: summaries, growth over time and progress per requirement."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime
 
-from app.module import AttemptView, ExamGateway
-from app.modules.staff_learning.domains.service import Domain, DomainService
+from app.module import AttemptView, ExamGateway, RequirementDirectory
 
 
 @dataclass(frozen=True)
-class DomainProgress:
-    domain: Domain
+class RequirementProgress:
+    requirement_id: str
+    title: str
     attempts: int
     latest: AttemptView | None
     best: AttemptView | None
@@ -51,8 +51,8 @@ def _monthly(attempts: list[AttemptView]) -> list[tuple[str, int]]:
 
 
 class ProgressService:
-    def __init__(self, gateway: ExamGateway, domains: DomainService) -> None:
-        self._gateway, self._domains = gateway, domains
+    def __init__(self, gateway: ExamGateway, requirements: RequirementDirectory) -> None:
+        self._gateway, self._requirements = gateway, requirements
 
     async def _finished(self, participant_id: str) -> list[AttemptView]:
         """Finished, rated attempts, oldest first."""
@@ -78,13 +78,14 @@ class ProgressService:
             everyone.extend(await self._finished(participant_id))
         return _monthly(everyone)
 
-    async def by_domain(self, participant_id: str) -> list[DomainProgress]:
+    async def by_requirement(self, participant_id: str) -> list[RequirementProgress]:
+        """One entry per existing requirement the person has finished a test of, newest requirement first."""
         done = await self._finished(participant_id)
         progress = []
-        for domain in await self._domains.all():
-            mine = [a for a in done if a.requirement_id in domain.requirement_ids]
+        for requirement in await self._requirements.list():
+            mine = [a for a in done if a.requirement_id == requirement.id]
             if mine:
-                progress.append(DomainProgress(
-                    domain, len(mine), mine[-1], max(mine, key=lambda a: a.rating_tenths),
+                progress.append(RequirementProgress(
+                    requirement.id, requirement.title, len(mine), mine[-1], max(mine, key=lambda a: a.rating_tenths),
                     [(_when(a), a.rating_tenths) for a in mine]))
         return progress

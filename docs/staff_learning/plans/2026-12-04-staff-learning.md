@@ -1,5 +1,7 @@
 # Staff Learning Implementation Plan
 
+> Note (2026-12-07): the Domains described below were removed; see the revision in `docs/staff_learning/design.md`. This plan is kept as history.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking. Every subagent runs on Sonnet.
 
 **Goal:** Staff sign in to the admin app, take and retake tests, review answers, download study material and watch progress per domain, without any past result ever changing.
