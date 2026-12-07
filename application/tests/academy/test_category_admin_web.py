@@ -1,4 +1,4 @@
-"""The Admin's Category Management pages, through the real application."""
+"""The Admin's Categories pages, through the real application."""
 
 import re
 
@@ -58,6 +58,12 @@ def test_children_are_indented_by_a_prefix_and_move_buttons_show_only_when_movab
     assert page.count('title="Move up"') == 2 and page.count('title="Move down"') == 2
     assert 'hx-vals=\'{"direction": "up"}\'' in page and 'hx-vals=\'{"active": "0"}\'' in page
     assert f'hx-post="{PAGE}/{parent}/move"' in page and 'hx-target="#categories-table"' in page
+
+
+def test_the_categories_page_is_titled_categories(sam):
+    as_admin(sam)
+    page = get(sam, PAGE).text
+    assert 'class="ui-page-header__title">Categories</h1>' in page and "Category Management" not in page
 
 
 def test_a_duplicate_is_refused_with_its_message_and_adds_nothing(sam):

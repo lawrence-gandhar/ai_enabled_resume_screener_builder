@@ -49,7 +49,7 @@ class AdminController(Controller):
     async def index(self, request: Request) -> Template:
         shown = present.filters(request.query_params)
         found = services(request)
-        return app_page(request, "academy_admin_courses.html", PATH, title="Course Management",
+        return app_page(request, "academy_admin_courses.html", PATH, title="Courses",
                         subtitle="Every course, its author, availability and learners.",
                         fields=present.filter_fields(
                             shown, [(s.id, s.label) for s in await found.statuses.all()],

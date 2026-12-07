@@ -193,16 +193,16 @@
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
-        <mxCell id="m_legend" value="Phase 9 (built): Academy Management&lt;br&gt;Admin only, permission manage_academy" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" parent="1" vertex="1">
+        <mxCell id="m_legend" value="Phase 9 (built): Academy dropdown&lt;br&gt;Admin only, permission manage_academy" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" parent="1" vertex="1">
           <mxGeometry x="0" y="-120" width="260" height="60" as="geometry" />
         </mxCell>
-        <mxCell id="m_menu" value="Admin sidebar&lt;br&gt;dropdown Academy Management" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" parent="1" vertex="1">
+        <mxCell id="m_menu" value="Admin sidebar&lt;br&gt;dropdown Academy" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" parent="1" vertex="1">
           <mxGeometry x="0" y="40" width="200" height="70" as="geometry" />
         </mxCell>
-        <mxCell id="m_cat" value="Category Management&lt;br&gt;/academy/admin/categories: add, rename, move, activate, deactivate" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" parent="1" vertex="1">
+        <mxCell id="m_cat" value="Categories&lt;br&gt;/academy/admin/categories: add, rename, move, activate, deactivate" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" parent="1" vertex="1">
           <mxGeometry x="280" y="-100" width="260" height="80" as="geometry" />
         </mxCell>
-        <mxCell id="m_course" value="Course Management&lt;br&gt;/academy/admin/courses: filters q, status, category, author, waiting" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" parent="1" vertex="1">
+        <mxCell id="m_course" value="Courses&lt;br&gt;/academy/admin/courses: filters q, status, category, author, waiting" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" parent="1" vertex="1">
           <mxGeometry x="280" y="40" width="260" height="80" as="geometry" />
         </mxCell>
         <mxCell id="m_ana" value="Analytics&lt;br&gt;/academy/admin/analytics: tiles, bars (progress), weekly, top five" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" parent="1" vertex="1">

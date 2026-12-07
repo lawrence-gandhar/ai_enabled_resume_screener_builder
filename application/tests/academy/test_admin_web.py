@@ -371,11 +371,12 @@ def test_admin_moves_appear_in_the_audit_log_with_labels(sam):
     assert "Approved course" in page and "Unpublished course" in page and "Python" in page
 
 
-def test_course_management_lists_columns_through_the_table_and_the_filter_fields(sam):
+def test_the_courses_page_lists_columns_through_the_table_and_the_filter_fields(sam):
     cid = published(sam, "Python")
     as_admin(sam)
     page = get(sam, ADMIN).text
-    assert "Course Management" in page and "Academy courses" not in page
+    assert 'class="ui-page-header__title">Courses</h1>' in page
+    assert "Course Management" not in page and "Academy courses" not in page
     for column in ("Title", "Author", "Category", "Status", "Availability", "Lessons", "Learners", "Rating"):
         assert f">{column}</th>" in page
     table = page.split('id="courses-table"', 1)[1]
@@ -451,3 +452,12 @@ def test_delete_is_a_header_button_with_an_htmx_confirm_and_no_card_or_inline_ha
     assert "la-trash" in page and "Delete course" in page and "onsubmit" not in page
     assert f'action="{ADMIN}/{cid}/delete"' not in page and "data-confirm=\"Delete this course" not in page
     assert ">Delete course</h" not in page and "Deleting removes" not in page
+
+
+def test_the_admin_dashboard_has_no_staff_learning_heading_and_its_tiles_follow_the_academy(sam):
+    as_admin(sam)
+    page = get(sam, "/").text
+    assert "Staff Learning" not in page
+    positions = [page.index(f'ui-tile__label">{label}<') for label in
+                 ("Completions", "Staff members", "Staff tests taken", "Staff passed", "Average rating this month")]
+    assert positions == sorted(positions)

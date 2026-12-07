@@ -1,4 +1,4 @@
-"""The Category Management pages as data for the shared components."""
+"""The Categories pages as data for the shared components."""
 
 from ui_kit import Action, Actions, Badge, Column, Field, Table
 

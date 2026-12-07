@@ -1,4 +1,4 @@
-"""The Admin dashboard's Staff Learning section."""
+"""The Admin dashboard's Staff Learning tiles: a section with no heading, read as part of the Academy."""
 
 from datetime import datetime
 
@@ -22,7 +22,7 @@ def test_the_section_counts_staff_tests_passes_and_this_months_average(run):
         return await section(s.progress, s.gateway, NOW)
 
     built = run(scenario)
-    assert built.title == "Staff Learning"
+    assert built.title == ""
     assert values(built) == {"Staff members": "3", "Staff tests taken": "3", "Staff passed": "2",
                              "Average rating this month": "6.5 / 10"}
     rows = built.panels[0].table.rows
