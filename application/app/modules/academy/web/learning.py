@@ -72,7 +72,7 @@ class LearningController(Controller):
             return await _refuse(request, course_id, refusal)
         if changed is None:
             raise not_found("lesson")
-        return await _done(request, f"{PATH}/{course_id}")
+        return await _done(request, f"{PATH}/{course_id}?lesson={lesson_id}")
 
 
 PAGES = [LearningController]

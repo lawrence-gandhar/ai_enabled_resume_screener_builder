@@ -5,7 +5,7 @@ from service_kit.audit.service import AuditService
 from service_kit.columns import new_id
 
 from app.modules.academy.authors import ADMIN
-from app.modules.academy.models import Course, Lesson, ReviewEvent
+from app.modules.academy.models import Course, Lesson, ReviewEvent, Topic
 from app.modules.academy.repository import Repository
 from app.modules.academy.statuses.service import StatusService
 
@@ -32,10 +32,13 @@ class VersionService:
             return found
         draft = Course(id=new_id(), owner_id=ADMIN, draft_of=course_id, status_id=(await self._statuses.initial()).id,
                        **{name: getattr(course, name) for name in DETAILS})
+        copies = {topic.id: Topic(id=new_id(), course_id=draft.id, position=topic.position, title=topic.title)
+                  for topic in await self._repository.topics_of(course_id)}
         lessons = [Lesson(id=new_id(), course_id=draft.id, origin_id=lesson.id, position=lesson.position,
+                          topic_id=copies[lesson.topic_id].id if lesson.topic_id else "",
                           title=lesson.title, note=lesson.note, resource_id=lesson.resource_id)
                    for lesson in await self._repository.lessons_of(course_id)]
-        await self._repository.add_draft(draft, lessons)
+        await self._repository.add_draft(draft, list(copies.values()), lessons)
         await self._log(who, "course.update", course)
         return await self._repository.get(Course, draft.id)
 

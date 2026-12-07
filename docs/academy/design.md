@@ -185,6 +185,14 @@ Builder's calls:
 - Changes to a published course are held in a second `academy_course` row (`draft_of`), whose lessons remember the lesson they copy (`origin_id`). Publishing updates the live rows in place, so lesson IDs and progress survive. Old versions are not kept; `version` is a counter and the history lists each publish.
 - Versions apply to Admin courses only. Delete is still refused while anyone is enrolled.
 
+## Course outline (2026-12-07)
+
+A course is `Course > Topic > Lesson`, one level of topics; a lesson may have none and then sits above the topics.
+`academy_topic` holds course, position and title; `academy_lesson.topic_id` is empty for none and `position` orders
+lessons within their topic. The view and edit pages show the outline beside the content (`content_tree` component);
+`?lesson=<id>` picks a lesson. A topic is deleted only when empty. An Admin draft copies the topics, and publishing
+replaces the live topics with the draft's. Next stage: a block editor for lesson content.
+
 ## Left to the builder
 Page layout with ui_kit components (new components, such as the dropdown group and a rating control, get their own folder and CSS); permission names; migration numbering (next after 0024); table names.
 

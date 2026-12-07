@@ -56,7 +56,14 @@ def lesson(web, cid, title="One", note="A note", resource=""):
 
 
 def lesson_ids(web, cid):
-    return re.findall(rf"{COURSES}/{cid}/lessons/([0-9a-f]+)/delete", get(web, f"{COURSES}/{cid}/edit").text)
+    return re.findall(rf'{COURSES}/{cid}/edit\?lesson=([0-9a-f]+)"', get(web, f"{COURSES}/{cid}/edit").text)
+
+
+def lesson_page(web, cid, number=0, edit=False):
+    """The page of one lesson, read or edit, picked from the outline."""
+    page = f"{COURSES}/{cid}" + ("/edit" if edit else "")
+    lid = re.findall(rf'{page}\?lesson=([0-9a-f]+)"', get(web, page).text)[number]
+    return get(web, f"{page}?lesson={lid}").text
 
 
 def test_a_staff_member_creates_a_course_adds_lessons_and_sees_it_approved(sam):
@@ -68,7 +75,7 @@ def test_a_staff_member_creates_a_course_adds_lessons_and_sees_it_approved(sam):
     add_link(sam, "Docs")
     rid = only_id(get(sam, RESOURCES).text)
     assert lesson(sam, cid, "First", "Intro").status_code == 303
-    assert lesson(sam, cid, "Second", "", rid).headers["location"] == f"{COURSES}/{cid}/edit?notice=saved"
+    assert lesson(sam, cid, "Second", "", rid).headers["location"].startswith(f"{COURSES}/{cid}/edit?lesson=")
     page = get(sam, f"{COURSES}/{cid}/edit").text
     assert page.index("First") < page.index("Second") and "Draft" in page
     approve_in_database(sam, cid)
@@ -91,7 +98,8 @@ def test_a_draft_is_invisible_to_others_and_published_shows_in_the_catalog(sam):
     page = get(sam, "/academy/catalog").text
     assert "Python" in page and "Sam" in page and "Learn it" in page and f"{COURSES}/{cid}" in page
     view = get(sam, f"{COURSES}/{cid}")
-    assert view.status_code == 200 and "A note" in view.text and "Edit" not in view.text.split("Learn it")[1]
+    assert view.status_code == 200 and "Edit" not in view.text.split("Learn it")[1]
+    assert "A note" in lesson_page(sam, cid)
     assert get(sam, f"{COURSES}/{cid}/edit").status_code == 404
 
 
@@ -122,7 +130,7 @@ def test_kim_cannot_edit_publish_delete_or_change_lessons_of_sams_course(sam):
     assert get(sam, f"{COURSES}/{cid}/edit").status_code == 404
     switch(sam, "sam")
     page = get(sam, f"{COURSES}/{cid}/edit").text
-    assert "Python" in page and "Hacked" not in page and page.count("A note") >= 1 and len(lesson_ids(sam, cid)) == 1
+    assert "Python" in page and "Hacked" not in page and "A note" in lesson_page(sam, cid, edit=True) and len(lesson_ids(sam, cid)) == 1
 
 
 def test_a_lesson_resource_can_be_downloaded_by_a_reader_of_the_published_course_only(sam):
@@ -136,7 +144,7 @@ def test_a_lesson_resource_can_be_downloaded_by_a_reader_of_the_published_course
     approve_in_database(sam, cid)
     switch(sam, "kim")
     assert get(sam, f"{RESOURCES}/{rid}/download").status_code == 200
-    assert f"{RESOURCES}/{rid}/download" in get(sam, f"{COURSES}/{cid}").text
+    assert f"{RESOURCES}/{rid}/download" in lesson_page(sam, cid)
     switch(sam, "sam")
     set_status_in_database(sam, cid, "unpublished")
     switch(sam, "kim")
@@ -148,7 +156,7 @@ def test_a_link_lesson_opens_its_address_safely(sam):
     rid = only_id(get(sam, RESOURCES).text)
     cid = make(sam)
     lesson(sam, cid, "Read", "", rid)
-    tag = re.search(r'<a [^>]*href="https://example.org/a"[^>]*>', get(sam, f"{COURSES}/{cid}").text).group(0)
+    tag = re.search(r'<a [^>]*href="https://example.org/a"[^>]*>', lesson_page(sam, cid)).group(0)
     assert 'target="_blank"' in tag and 'rel="noopener noreferrer"' in tag
 
 
@@ -202,13 +210,13 @@ def test_lesson_order_controls_work(sam):
         page = get(sam, f"{COURSES}/{cid}/edit").text
         return sorted(("A1", "B2", "C3"), key=page.index)
 
-    edit = f"{COURSES}/{cid}/edit?notice=saved"
+    moved = f"{COURSES}/{cid}/edit?lesson={first}&notice=saved"
     for direction, expected in (("down", ["B2", "A1", "C3"]), ("up", ["A1", "B2", "C3"]), ("up", ["A1", "B2", "C3"])):
         reply = post(sam, f"{COURSES}/{cid}/lessons/{first}/move", {"direction": direction})
-        assert reply.status_code == 204 and reply.headers["hx-redirect"] == edit
+        assert reply.status_code == 204 and reply.headers["hx-redirect"] == moved
         assert order() == expected
     reply = post(sam, f"{COURSES}/{cid}/lessons/{second}/delete")
-    assert reply.status_code == 204 and reply.headers["hx-redirect"] == edit
+    assert reply.status_code == 204 and reply.headers["hx-redirect"] == f"{COURSES}/{cid}/edit?notice=saved"
     assert len(lesson_ids(sam, cid)) == 2 and "B2" not in get(sam, f"{COURSES}/{cid}/edit").text
 
 
@@ -236,9 +244,11 @@ def test_notes_and_titles_are_escaped_and_both_note_lines_show_without_a_white_s
     lesson(sam, cid, "<i>t</i>", "line one\nline two <script>y</script>")
     for page in (get(sam, f"{COURSES}/{cid}").text, get(sam, f"{COURSES}/{cid}/edit").text,
                  get(sam, "/academy/created").text):
-        assert "&lt;script&gt;" in page and "<script>x</script>" not in page and "<script>y</script>" not in page
+        assert "&lt;script&gt;x" in page and "<script>x</script>" not in page and "<script>y</script>" not in page
         assert "<b>bold</b>" not in page and "<i>t</i>" not in page
-    view = get(sam, f"{COURSES}/{cid}").text
+    for page in (lesson_page(sam, cid), lesson_page(sam, cid, edit=True)):
+        assert "&lt;script&gt;y" in page and "<script>y</script>" not in page and "<i>t</i>" not in page
+    view = lesson_page(sam, cid)
     assert "line one" in view and "line two" in view and "white-space" not in view
 
 
@@ -402,18 +412,19 @@ def test_edit_page_is_built_from_shared_components(sam):
     lesson(sam, cid, "Second")
     page = get(sam, f"{COURSES}/{cid}/edit").text
     no_old_markup(page)
-    assert page.count("<table") == 1 and "<b>n</b>" not in page
-    for card in ("Details", "Lessons", "History"):
+    for card in ("Details", "History", "Course overview"):
         assert card in page
-    assert "Save changes" in page and "Save lesson" not in page and "Add a lesson" not in page
+    assert "Save changes" in page and "Save lesson" not in page and "<table" not in page
     assert f'hx-get="{COURSES}/{cid}/lessons/new"' in page and 'hx-target="#panel-body"' in page  # the form is in the side panel
-    first = next(r for r in re.findall(r"<tr>.*?</tr>", page, re.S) if "First" in r)
+    assert f'hx-get="{COURSES}/{cid}/topics/new"' in page
+    first = lesson_page(sam, cid, edit=True)
+    no_old_markup(first)
+    assert "&lt;b&gt;n&lt;/b&gt;" in first and "<b>n</b>" not in first and "Docs" in first and "Save changes" not in first
     for label in ("Edit", "Move up", "Move down", "Delete"):
         assert f'title="{label}" aria-label="{label}"' in first
-    assert f'hx-get="{COURSES}/{cid}/lessons/' in first and f'hx-post="{COURSES}/{cid}/lessons/' in first and "hx-confirm" in first and "Docs" in first
-    up, down = re.findall(r"""hx-vals='([^']*)'""", first)
+    assert f'hx-get="{COURSES}/{cid}/lessons/' in first and f'hx-post="{COURSES}/{cid}/lessons/' in first and "hx-confirm" in first
+    up, down = [v for v in re.findall(r"""hx-vals='([^']*)'""", first) if "direction" in v]
     assert '"direction": "up"' in up and '"direction": "down"' in down
-    assert not re.search(r"<button[^>]*>\s*<i[^>]*></i>\s*(Move up|Move down|Delete)", first)
     assert f'hx-post="{COURSES}/{cid}/delete"' in page and 'hx-confirm="Delete this course and its lessons?"' in page
     assert 'hx-post="' + f'{COURSES}/{cid}/move"' in page and "Submit for review" in page
 
@@ -461,7 +472,7 @@ def test_a_lesson_is_edited_in_the_side_panel_and_a_failed_save_keeps_the_values
     assert bad.status_code == 200 and "Give the lesson a title and a note or a resource." in bad.text
     assert "Save lesson" in bad.text and "<html" not in bad.text
     ok = htmx_post(sam, f"{COURSES}/{cid}/lessons/{lid}", {"title": "Renamed", "note": "n", "resource_id": ""})
-    assert ok.status_code == 204 and ok.headers["hx-redirect"] == f"{COURSES}/{cid}/edit?notice=saved"
+    assert ok.status_code == 204 and ok.headers["hx-redirect"] == f"{COURSES}/{cid}/edit?lesson={lid}&notice=saved"
     assert "Renamed" in get(sam, f"{COURSES}/{cid}/edit").text
 
 

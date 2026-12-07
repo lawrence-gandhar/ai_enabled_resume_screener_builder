@@ -8,7 +8,7 @@ One web application, running in Docker, made of modules:
 | Resume Builder | Analyzes PDF CVs, rates the CVs you choose against requirements and generates tailored CVs |
 | Interview Management | Stores PDF documents, writes interview questions from them, and manages the people invited to tests |
 | Staff Learning | Lets staff take tests as often as they like, see their growth by requirement and download study materials; the Admin follows each person's progress |
-| Academy | Staff-made courses and resources for staff to learn from. Staff have the Academy menu, a working **Resources** page (add a PDF or a link, edit, share, delete, download, and read what others shared), and **Create Course** and **Course Catalog** (create a course of ordered lessons in a category, submit it for review, read other staff's approved courses), **Reviews** (courses assigned to you to review), and **My Learning** (enrol, start, pause, resume and leave a course, mark lessons done and follow progress), and **ratings** (stars and comments on courses and the resources used in them; averages for all, comments for the author), plus the Admin's **Academy** dropdown (Analytics, Categories, Courses, Resources), where the Admin also writes and publishes courses without review |
+| Academy | Staff-made courses and resources for staff to learn from. Staff have the Academy menu, a working **Resources** page (add a PDF or a link, edit, share, delete, download, and read what others shared), and **Create Course** and **Course Catalog** (create a course of topics and lessons in a category, submit it for review, read other staff's approved courses), **Reviews** (courses assigned to you to review), and **My Learning** (enrol, start, pause, resume and leave a course, mark lessons done and follow progress), and **ratings** (stars and comments on courses and the resources used in them; averages for all, comments for the author), plus the Admin's **Academy** dropdown (Analytics, Categories, Courses, Resources), where the Admin also writes and publishes courses without review |
 | Settings | Sets the AI gateway, upload limits and the portal's link address from the browser, without a Docker restart |
 
 The modules share one Admin sign-in, menu, dashboard and audit log. Test takers use a separate portal. In Data Management, choosing tables,
@@ -367,6 +367,10 @@ Admin, with the username and password the Admin gave them on the **Participants*
    lessons. Leaving keeps your progress, so enrolling again restores it. You cannot enrol in your own course or in a
    course that is not available. If the Admin unpublishes a course you are in, you keep reading it and downloading its resources until you
    leave. A course with enrolled learners cannot be deleted (the page says why).
+   - **Course outline**: the view and edit pages show a tree beside the content: **Course overview**, then lessons
+     without a topic, then each topic with its lessons. Picking a lesson shows it, with **Previous** and **Next**; learners
+     see a tick on finished lessons. Authors **Add topic**, rename, reorder and delete topics (only empty ones), and move
+     a lesson by choosing its topic. Topics go one level deep. Upgrading needs migration `0028`.
    **Ratings:** anyone who has enrolled in a course (even if they later left) can rate it from 1 to 5 stars with an
    optional comment on the course page, and can change the rating later (it cannot be removed); the course's author
    cannot rate their own course. The same learners can rate each resource used in one of the course's lessons, except

@@ -116,6 +116,17 @@ class CourseReviewer(Base):
     reviewer_id: Mapped[str] = mapped_column(Text, index=True)  # a participant ID
 
 
+class Topic(Base):
+    """A folder of lessons in a course's outline."""
+
+    __tablename__ = "academy_topic"
+
+    id: Mapped[str] = primary_id()
+    course_id: Mapped[str] = owner("academy_course")
+    position: Mapped[int] = mapped_column(Integer)
+    title: Mapped[str] = mapped_column(Text)
+
+
 class Lesson(Base):
     """One step of a course: a note, a resource, or both. The resource ID is plain text, empty for none."""
 
@@ -123,7 +134,8 @@ class Lesson(Base):
 
     id: Mapped[str] = primary_id()
     course_id: Mapped[str] = owner("academy_course")
-    position: Mapped[int] = mapped_column(Integer)
+    topic_id: Mapped[str] = mapped_column(Text, default="")  # empty: above the topics
+    position: Mapped[int] = mapped_column(Integer)  # within its topic
     title: Mapped[str] = mapped_column(Text)
     note: Mapped[str] = mapped_column(Text, default="")
     resource_id: Mapped[str] = mapped_column(Text, default="")

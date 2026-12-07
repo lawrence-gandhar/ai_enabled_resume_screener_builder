@@ -3,7 +3,8 @@
 {% from "page_header/page_header.html" import page_header %}
 {% from "page_grid/page_grid.html" import page_stack %}
 {% from "card/card.html" import card %}
-{% from "table/table.html" import table %}
+{% from "table/table.html" import cell %}
+{% from "content_tree/content_tree.html" import content_split, content_tree %}
 {% from "form_field/form_field.html" import form_field %}
 {% from "form_actions/form_actions.html" import form_actions %}
 {% from "timeline/timeline.html" import timeline %}
@@ -17,10 +18,21 @@
   {% if course.editable %}{{ button("Add lesson", "la-plus", variant="light", get=base ~ "/lessons/new") }}
   {% if not admin_course %}<button type="button" class="btn btn-light ui-button" hx-post="{{ base }}/delete" hx-swap="none" hx-confirm="Delete this course and its lessons?"><i class="las la-trash"></i>Delete course</button>{% endif %}{% endif %}
 {% endcall %}
+{% call content_split() %}
+{% call content_tree(outline) %}{% if course.editable %}{{ button("Add topic", "la-folder-plus", variant="light", get=base ~ "/topics/new") }}{% endif %}{% endcall %}
 {% call page_stack() %}
   {% if error %}<div class="alert alert-danger" role="alert">{{ error }}</div>{% endif %}
   {% if notice %}<div class="alert alert-success" role="status">{{ notice }}</div>{% endif %}
   {% if draft %}<div class="alert alert-info" role="status">These changes are not visible to anyone until you publish them.</div>{% endif %}
+  {% if selected %}
+  {% call card(selected.row.title) %}
+    <div class="p-3">
+      {% if tools %}{{ cell(tools) }}{% endif %}
+      <p class="mb-2">{{ selected.row.note }}</p>
+      {% if selected.row.resource_title %}<p class="mb-0">Resource: {{ selected.row.resource_title }}</p>{% endif %}
+    </div>
+  {% endcall %}
+  {% else %}
   {% call card("Status") %}<p class="p-3 mb-0">Status: {{ badge({"label": course.status, "tone": course.status_tone}) }}</p>{% endcall %}
   {% if course.editable %}
   {% call card("Details") %}
@@ -30,12 +42,13 @@
     {% call form_actions() %}<button type="submit" class="btn btn-primary ui-button">Save changes</button>{% endcall %}
   </form>
   {% endcall %}
-  {% call card("Lessons") %}{{ table(lessons) }}{% endcall %}
   {% else %}
   <p class="text-muted">This course cannot be edited while it is {{ course.status }}.</p>
   {% endif %}
   {% call card("History") %}
     <div class="p-3">{% if history %}{{ timeline(history) }}{% else %}<p class="mb-0 text-muted">Nothing has happened yet.</p>{% endif %}</div>
   {% endcall %}
+  {% endif %}
+{% endcall %}
 {% endcall %}
 {% endblock %}

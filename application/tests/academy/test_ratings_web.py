@@ -73,6 +73,15 @@ def test_a_participant_who_never_enrolled_and_the_author_get_404_when_rating_a_c
     assert "/rate" not in get(sam, f"{COURSES}/{cid}").text
 
 
+def resource_page(web, cid):
+    """The lesson page that uses the course's resource."""
+    for lid in re.findall(rf'{COURSES}/{cid}\?lesson=([0-9a-f]+)"', get(web, f"{COURSES}/{cid}").text):
+        page = get(web, f"{COURSES}/{cid}?lesson={lid}").text
+        if f"{COURSES}/{cid}/resources/" in page or "Resource:" in page:
+            return page
+    raise AssertionError("no lesson uses a resource")
+
+
 @pytest.mark.parametrize("stars", [0, 6, "x", None, ""])
 def test_bad_or_missing_stars_show_a_message_and_save_nothing(sam, stars):
     cid = enrolled(sam)
@@ -85,7 +94,7 @@ def test_a_learner_rates_a_resource_used_in_the_course_and_the_owner_sees_the_co
     cid, rid = with_resource(sam)
     reply = rate(sam, cid, 5, "Handy docs", f"{COURSES}/{cid}/resources/{rid}/rate")
     assert reply.status_code == 303 and reply.headers["location"] == f"{COURSES}/{cid}?notice=rated"
-    assert "5.0 (1)" in get(sam, f"{COURSES}/{cid}").text
+    assert "5.0 (1)" in resource_page(sam, cid)
     bad = rate(sam, cid, 9, "", f"{COURSES}/{cid}/resources/{rid}/rate")
     assert bad.status_code == 200 and "Choose 1 to 5 stars." in bad.text
     switch(sam, "sam")
@@ -120,10 +129,11 @@ def test_the_author_sees_comments_with_names_but_other_readers_see_only_averages
     post(sam, f"{COURSES}/{cid}/enrol")
     page = get(sam, f"{COURSES}/{cid}").text
     assert "Secret course words" not in page and "Secret resource words" not in page and "Kim" not in page
-    assert "4.0 (1)" in page and "3.0 (1)" in page
+    assert "4.0 (1)" in page and "3.0 (1)" in resource_page(sam, cid)
+    assert "Secret resource words" not in resource_page(sam, cid)
     switch(sam, "kim")
     page = get(sam, f"{COURSES}/{cid}").text
-    assert page.count("Secret course words") == 1 and "Secret resource words" in page  # only in her own forms
+    assert page.count("Secret course words") == 1 and "Secret resource words" in resource_page(sam, cid)  # only in her own forms
     switch(sam, "sam")
     page = get(sam, f"{COURSES}/{cid}").text
     assert "Ratings" in page and "Secret course words" in page and "Secret resource words" in page
@@ -176,11 +186,14 @@ def test_the_rating_forms_use_shared_fields_with_distinct_ids(sam):
     cid, rid = with_resource(sam)
     page = get(sam, f"{COURSES}/{cid}").text
     clean(page)
-    assert page.count('name="stars"') == 2 and page.count('name="comment"') == 2
-    assert page.count("Save rating") == 2 and "ui-form-actions" in page
+    used = resource_page(sam, cid)
+    clean(used)
+    for one in (page, used):
+        assert one.count('name="stars"') == 1 and one.count('name="comment"') == 1
+        assert one.count("Save rating") == 1 and "ui-form-actions" in one
     assert re.search(r'<label[^>]*for="course-stars"', page) and 'id="course-comment"' in page
     assert re.search(rf'<form[^>]*action="{COURSES}/{cid}/rate"', page)
-    assert re.search(rf'<form[^>]*action="{COURSES}/{cid}/resources/{rid}/rate"', page)
+    assert re.search(rf'<form[^>]*action="{COURSES}/{cid}/resources/{rid}/rate"', used)
     assert 'btn btn-primary ui-button' in page and "btn-sm btn-light\"><i class=\"las la-star" not in page
 
 
