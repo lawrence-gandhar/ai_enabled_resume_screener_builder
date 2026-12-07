@@ -168,10 +168,25 @@ Decided with you (2026-12-05): all add and create forms open in the shared offca
 10. **Shared components:** the older Academy pages (phases 2 to 8) rebuilt on the shared table, form and badge components (detail in the Revision section).
 Later: quizzes (reusing the test engine), certificates, video, other file types.
 
+11. **Admin courses and versions** (2026-12-07, detail below).
+
 Each phase gets its own plan and works on its own.
+
+## Admin courses and versions (2026-12-07)
+Decided by you: the Admin creates courses; they need no review; the Admin publishes, unpublishes, deletes and modifies them; a modification carries a version and is not available until published; on publishing, enrolled learners move to the new version.
+
+| Approach for versions | Trade-off | Result |
+|---|---|---|
+| **Learners move to the new version** | One live version; a completed course can drop back to in progress | **Chosen by you** |
+| Learners finish the version they started | Stable progress; several versions to keep | Rejected |
+
+Builder's calls:
+- The Admin owns courses and resources under the owner ID `admin`, using the same editor and Resources page as staff.
+- Changes to a published course are held in a second `academy_course` row (`draft_of`), whose lessons remember the lesson they copy (`origin_id`). Publishing updates the live rows in place, so lesson IDs and progress survive. Old versions are not kept; `version` is a counter and the history lists each publish.
+- Versions apply to Admin courses only. Delete is still refused while anyone is enrolled.
 
 ## Left to the builder
 Page layout with ui_kit components (new components, such as the dropdown group and a rating control, get their own folder and CSS); permission names; migration numbering (next after 0024); table names.
 
 ## Not in this design
-Quizzes, certificates, video and non-PDF uploads, Admin-authored courses, per-category workflows, multi-step approvals, email notices.
+Quizzes, certificates, video and non-PDF uploads, per-category workflows, multi-step approvals, email notices.

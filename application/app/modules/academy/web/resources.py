@@ -8,10 +8,11 @@ from litestar.response import Redirect, Response, Template
 from service_kit.auth.guards import require
 from service_kit.web import app_page, pdf_response, redirect, refused
 
+from app.modules.academy import authors
 from app.modules.academy.errors import message
 from app.modules.academy.permissions import Permission
 from app.modules.academy.presenters import ratings as ratings_present, resources as present
-from app.modules.academy.web.common import me as _me, not_found, go, panel, services, text as _text, who as _who
+from app.modules.academy.web.common import author as _me, not_found, go, panel, services, text as _text, who as _who
 from app.modules.academy.web.staff import RESOURCES
 
 PATH = present.PATH
@@ -34,9 +35,10 @@ class ResourceController(Controller):
         found, me = services(request).resources, await _me(request)
         owned = await found.mine(me) if me else []
         others = await found.shared_by_others(me) if me else []
-        names = dict(await services(request).exams.staff_members())
+        names = await authors.names(services(request).exams)
         ratings = await services(request).ratings.summaries("resource", [r.id for r in owned])
         return app_page(request, "academy_resources.html", PATH, title="Resources", subtitle=SUBTITLE, notice=notice,
+                        admin_user=me == authors.ADMIN,
                         mine_table=present.mine(owned, ratings, EMPTY), others_table=present.shared(others, names))
 
     def _file_panel(self, request: Request, values: dict, error: str = "") -> Template:
@@ -99,7 +101,7 @@ class ResourceController(Controller):
         values = values or {"title": resource.title, "description": resource.description, "url": resource.url,
                             "shared": resource.shared}
         fields = present.link_fields(values) if resource.kind == "link" else present.file_fields(values)
-        names = dict(await services(request).exams.staff_members())
+        names = await authors.names(services(request).exams)
         heard = await services(request).ratings.comments(me, "resource", resource_id) or []
         table = ratings_present.comments_table("resource-ratings", ratings_present.lines(heard, names))
         return app_page(request, "academy_resource_edit.html", PATH, title="Edit resource", subtitle=SUBTITLE,

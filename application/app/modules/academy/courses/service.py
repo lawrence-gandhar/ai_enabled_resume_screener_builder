@@ -8,6 +8,7 @@ from ai_kit.errors import Rejected
 from service_kit.audit.service import AuditService
 from service_kit.columns import new_id
 
+from app.modules.academy.authors import ADMIN
 from app.modules.academy.categories.service import CategoryService
 from app.modules.academy.clock import utc_today
 from app.modules.academy.models import Course, CourseStatus, Lesson, Resource
@@ -28,6 +29,11 @@ class CourseView:
     lessons: list[LessonView]
     status: CourseStatus
     available: bool = False  # open for enrolment today: in the catalog and inside its dates
+
+
+def frozen(course: Course) -> bool:
+    """A published Admin course changes only through its draft."""
+    return course.owner_id == ADMIN and course.version > 0
 
 
 def _title(title: str) -> str:
@@ -91,7 +97,7 @@ class CourseService:
         if course is None:
             return False
         status = await self._statuses.get(course.status_id)
-        if status.in_catalog or not status.author_can_edit:
+        if status.in_catalog or not status.author_can_edit or frozen(course) or course.draft_of:
             raise Rejected("not_editable")
         if await self._repository.has_learners(course_id):
             raise Rejected("has_learners")
@@ -163,7 +169,7 @@ class CourseService:
     async def _editable_course(self, owner_id: str, course_id: str) -> Course | None:
         """The author's course, if its status lets the author edit; otherwise Rejected("not_editable")."""
         course = await self._owned_course(owner_id, course_id)
-        if course is not None and not (await self._statuses.get(course.status_id)).author_can_edit:
+        if course is not None and (frozen(course) or not (await self._statuses.get(course.status_id)).author_can_edit):
             raise Rejected("not_editable")
         return course
 

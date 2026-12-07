@@ -10,16 +10,17 @@
 {% from "button/button.html" import button %}
 {% block content %}
 {% call page_header(course.title, subtitle) %}
-  <a class="btn btn-light ui-button" href="{{ back }}"><i class="las la-arrow-left"></i>Courses</a>
-  <a class="btn btn-light ui-button" href="{{ base }}"><i class="las la-eye"></i>View</a>
+  <a class="btn btn-light ui-button" href="{{ back }}"><i class="las la-arrow-left"></i>{{ "Course" if admin_course else "Courses" }}</a>
+  {% if admin_course %}<button type="button" class="btn btn-primary ui-button" hx-post="{{ publish }}" hx-swap="none" hx-disabled-elt="this"><i class="las la-upload"></i>Publish</button>{% else %}<a class="btn btn-light ui-button" href="{{ base }}"><i class="las la-eye"></i>View</a>{% endif %}
   {% for move in buttons %}<button type="button" class="btn {{ move.tone }} ui-button" hx-post="{{ base }}/move" hx-vals='{{ {"action": move.key} | tojson }}' hx-swap="none" hx-disabled-elt="this"><i class="las {{ move.icon }}"></i>{{ move.label }}</button>
   {% endfor %}
   {% if course.editable %}{{ button("Add lesson", "la-plus", variant="light", get=base ~ "/lessons/new") }}
-  <button type="button" class="btn btn-light ui-button" hx-post="{{ base }}/delete" hx-swap="none" hx-confirm="Delete this course and its lessons?"><i class="las la-trash"></i>Delete course</button>{% endif %}
+  {% if not admin_course %}<button type="button" class="btn btn-light ui-button" hx-post="{{ base }}/delete" hx-swap="none" hx-confirm="Delete this course and its lessons?"><i class="las la-trash"></i>Delete course</button>{% endif %}{% endif %}
 {% endcall %}
 {% call page_stack() %}
   {% if error %}<div class="alert alert-danger" role="alert">{{ error }}</div>{% endif %}
   {% if notice %}<div class="alert alert-success" role="status">{{ notice }}</div>{% endif %}
+  {% if draft %}<div class="alert alert-info" role="status">These changes are not visible to anyone until you publish them.</div>{% endif %}
   {% call card("Status") %}<p class="p-3 mb-0">Status: {{ badge({"label": course.status, "tone": course.status_tone}) }}</p>{% endcall %}
   {% if course.editable %}
   {% call card("Details") %}

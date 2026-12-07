@@ -6,11 +6,13 @@ from litestar.response import Redirect, Response, Template
 from service_kit.auth.guards import require
 from service_kit.web import app_page, redirect, refused
 
+from app.modules.academy import authors
 from app.modules.academy.categories.service import CategoryChoice
+from app.modules.academy.presenters.admin import PATH as ADMIN_COURSES
 from app.modules.academy.errors import message
 from app.modules.academy.permissions import Permission
 from app.modules.academy.presenters import courses as present, learning as learn, ratings as rate, reviews as review
-from app.modules.academy.web.common import me as _me, not_found, go, panel, services, text as _text, who as _who
+from app.modules.academy.web.common import author as _author, me as _me, not_found, go, panel, services, text as _text, who as _who
 from app.modules.academy.web.rating_view import course_ratings
 from app.modules.academy.web.staff import CATALOG, CREATED
 
@@ -40,7 +42,7 @@ async def course_page(request: Request, course_id: str, error: str = "", notice:
     found = await services(request).courses.view(me, course_id) if me else None
     if found is None:
         raise _missing()
-    names = dict(await services(request).exams.staff_members())
+    names = await authors.names(services(request).exams)
     author = names.get(found.course.owner_id, present.FORMER)
     own = found.course.owner_id == me
     base = f"{PATH}/{course_id}"
@@ -87,7 +89,7 @@ class CourseController(Controller):
     async def catalog(self, request: Request) -> Template:
         me = await _me(request)
         found = await services(request).courses.catalog(me) if me else []
-        names = dict(await services(request).exams.staff_members())
+        names = await authors.names(services(request).exams)
         learning = services(request).learning
         counts = await learning.learner_counts([course.id for course, _ in found])
         mine = await learning.enrolled_course_ids(me) if me else set()
@@ -111,7 +113,7 @@ class CourseController(Controller):
     async def create(self, request: Request) -> Response | Template:
         form = await request.form()
         values = _course_values(form)
-        me = await _me(request)
+        me = await _author(request)
         if me is None:
             raise _missing()
         try:
@@ -130,7 +132,7 @@ class CourseController(Controller):
 
     async def _edit(self, request: Request, course_id: str, error: str = "", notice: str = "",
                     values: dict | None = None) -> Template:
-        me = await _me(request)
+        me = await _author(request)
         found = await services(request).courses.view(me, course_id) if me else None
         if found is None or found.course.owner_id != me:
             raise _missing()
@@ -144,11 +146,15 @@ class CourseController(Controller):
             if label:
                 choices.append(CategoryChoice(current, label))  # kept in the list although deactivated
         rows = present.lessons(found)
+        own = me == authors.ADMIN
+        live = found.course.draft_of or course_id
+        back = f"{ADMIN_COURSES}/{live}" if own else CREATED.address
         reviews = services(request).reviews
-        return app_page(request, "academy_course_edit.html", CREATED.address, title="Edit course",
-                        subtitle=CREATED.subtitle, error=error, notice=notice, course=present.page(found, ""),
+        return app_page(request, "academy_course_edit.html", ADMIN_COURSES if own else CREATED.address,
+                        title="Edit course", subtitle="" if own else CREATED.subtitle, admin_course=own,
+                        publish=f"{ADMIN_COURSES}/{live}/publish", draft=bool(found.course.draft_of), error=error, notice=notice, course=present.page(found, ""),
                         fields=present.course_fields(values, choices), lessons=present.lessons_table(rows),
-                        base=f"{PATH}/{course_id}", back=CREATED.address,
+                        base=f"{PATH}/{course_id}", back=back,
                         buttons=present.header_buttons(await reviews.actions(found.course, me, False)),
                         history=review.timeline(await reviews.timeline(course_id)))
 
@@ -176,7 +182,7 @@ class CourseController(Controller):
     async def update(self, request: Request, course_id: str) -> Redirect | Template:
         form = await request.form()
         values = _course_values(form)
-        me = await _me(request)
+        me = await _author(request)
         if me is None:
             raise _missing()
         try:
@@ -189,7 +195,7 @@ class CourseController(Controller):
 
     @post("/courses/{course_id:str}/delete", status_code=200)
     async def delete(self, request: Request, course_id: str) -> Response | Template:
-        me = await _me(request)
+        me = await _author(request)
         if me is None:
             raise _missing()
         try:
@@ -203,7 +209,7 @@ class CourseController(Controller):
     async def _lesson_panel(self, request: Request, course_id: str, values: dict | None = None,
                             lesson_id: str = "", error: str = "") -> Response | Template:
         """The add or edit lesson form for the side panel; only the author, and only while the course can be edited."""
-        me = await _me(request)
+        me = await _author(request)
         found = await services(request).courses.view(me, course_id) if me else None
         if found is None or found.course.owner_id != me:
             raise _missing()
@@ -234,7 +240,7 @@ class CourseController(Controller):
     @post("/courses/{course_id:str}/lessons", status_code=200)
     async def add_lesson(self, request: Request, course_id: str) -> Response | Template:
         values = _lesson_values(await request.form())
-        me = await _me(request)
+        me = await _author(request)
         if me is None:
             raise _missing()
         try:
@@ -248,7 +254,7 @@ class CourseController(Controller):
     @post("/courses/{course_id:str}/lessons/{lesson_id:str}", status_code=200)
     async def update_lesson(self, request: Request, course_id: str, lesson_id: str) -> Response | Template:
         values = _lesson_values(await request.form())
-        me = await _me(request)
+        me = await _author(request)
         if me is None:
             raise _missing()
         try:
@@ -262,7 +268,7 @@ class CourseController(Controller):
 
     @post("/courses/{course_id:str}/lessons/{lesson_id:str}/delete", status_code=200)
     async def delete_lesson(self, request: Request, course_id: str, lesson_id: str) -> Response | Template:
-        me = await _me(request)
+        me = await _author(request)
         if me is None:
             raise _missing()
         try:
@@ -276,7 +282,7 @@ class CourseController(Controller):
     @post("/courses/{course_id:str}/lessons/{lesson_id:str}/move", status_code=200)
     async def move_lesson(self, request: Request, course_id: str, lesson_id: str) -> Response | Template:
         direction = _text(await request.form(), "direction")
-        me = await _me(request)
+        me = await _author(request)
         if me is None:
             raise _missing()
         try:

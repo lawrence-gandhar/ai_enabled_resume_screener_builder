@@ -13,8 +13,8 @@
   {% if error %}<div class="alert alert-danger" role="alert">{{ error }}</div>{% endif %}
   {% call card("My resources") %}{{ table(mine_table) }}{% endcall %}
   {% call card("Shared by others") %}{{ table(others_table) }}{% endcall %}
-  {% call card("From the Admin") %}
+  {% if not admin_user %}{% call card("From the Admin") %}
     <p>Documents the Admin released for you to read before a test: <a href="/staff/materials">Study materials</a>.</p>
-  {% endcall %}
+  {% endcall %}{% endif %}
 {% endcall %}
 {% endblock %}

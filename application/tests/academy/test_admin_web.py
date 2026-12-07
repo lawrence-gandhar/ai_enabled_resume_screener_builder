@@ -94,7 +94,7 @@ def test_the_admin_menu_has_academy_courses_and_the_staff_menu_does_not(sam):
     as_admin(sam)
     page = get(sam, "/").text
     assert f'href="{ADMIN}"' in page and "Academy" in page
-    for staff_only in ("/academy/created", "/academy/catalog", "/academy/resources"):
+    for staff_only in ("/academy/created", "/academy/catalog"):
         assert f'href="{staff_only}"' not in page
     assert 'href="/academy"' not in page
     switch(sam, "sam")

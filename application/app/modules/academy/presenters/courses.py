@@ -6,7 +6,7 @@ from service_kit.web import when
 from ui_kit import Action, Actions, Badge, Column, Field, Stacked, Table
 
 from app.modules.academy.categories.service import CategoryChoice
-from app.modules.academy.courses.service import CourseView, LessonView
+from app.modules.academy.courses.service import CourseView, LessonView, frozen
 from app.modules.academy.models import Course, CourseStatus, Resource
 
 PATH = "/academy/courses"
@@ -185,7 +185,7 @@ class Page:
 def page(view: CourseView, author: str) -> Page:
     course = view.course
     return Page(course.id, course.title, course.description, author, view.status.label, view.status.tone,
-                view.status.in_catalog, when(course.created_at), view.status.author_can_edit)
+                view.status.in_catalog, when(course.created_at), view.status.author_can_edit and not frozen(course))
 
 
 READER = "course-lessons-table"

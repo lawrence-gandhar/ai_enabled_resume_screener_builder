@@ -11,6 +11,8 @@
 {% block content %}
 {% call page_header(title, subtitle) %}
   <a class="btn btn-light ui-button" href="{{ back }}"><i class="las la-arrow-left"></i>Courses</a>
+  {% for item in own_actions %}<button type="button" class="btn {{ item.tone }} ui-button" hx-post="{{ base }}/{{ item.key }}" hx-swap="none" hx-disabled-elt="this"><i class="las {{ item.icon }}"></i>{{ item.label }}</button>
+  {% endfor %}
   <button type="button" class="btn btn-light ui-button" hx-post="{{ base }}/delete" hx-swap="none" hx-confirm="Delete this course? This cannot be undone."><i class="las la-trash"></i>Delete course</button>
 {% endcall %}
 {% call page_stack() %}
@@ -20,8 +22,10 @@
       <p class="mb-1">By {{ course.author }} {{ badge({"label": course.status, "tone": course.status_tone}) }}</p>
       <p>{{ course.description }}</p>
       <p class="mb-0">Rating: {{ course.rating }}</p>
+      {% if version %}<p class="mt-2 mb-0">{{ version }}</p>{% endif %}
     </div>
   {% endcall %}
+  {% if not own_actions %}
   {% call card("Review") %}
     {% if actions %}{{ move_form(base, actions, feedback) }}
     {% else %}<p class="p-3 mb-0 text-muted">No move is available in the course's current status.</p>{% endif %}
@@ -34,6 +38,7 @@
     {% call form_actions() %}<button type="submit" class="btn btn-primary ui-button"><i class="las la-user-plus"></i>Assign</button>{% endcall %}
   </form>
   {% endcall %}
+  {% endif %}
   {% endif %}
   {% call card("Availability") %}
   <form hx-post="{{ base }}/dates" hx-swap="none" class="p-3" novalidate>

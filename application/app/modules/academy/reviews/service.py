@@ -6,6 +6,7 @@ from datetime import date, datetime
 from ai_kit.errors import Rejected
 from app.module import ExamGateway
 
+from app.modules.academy import authors
 from app.modules.academy.models import Course, CourseStatus, ReviewEvent, StatusTransition
 from app.modules.academy.repository import Repository
 from app.modules.academy.statuses.service import StatusService
@@ -46,6 +47,8 @@ class ReviewService:
 
     async def roles(self, course: Course, viewer: str | None, admin: bool) -> set[str]:
         """What the person is to this course: the Admin is admin and reviewer; staff are its author or reviewer."""
+        if course.owner_id == authors.ADMIN:
+            return set()  # the Admin publishes their own courses; there is no review
         if admin:
             return {"admin", "reviewer"}
         if viewer is None:
@@ -88,7 +91,7 @@ class ReviewService:
         names = dict(await self._exams.staff_members())
         statuses = await self._statuses.map()
         labels = await self._action_labels()
-        return [Event(event.created_at, self._name(event.actor_id, names), labels.get(event.action, event.action),
+        return [Event(event.created_at, self._name(event.actor_id, names), labels.get(event.action, event.action.capitalize()),
                       self._status_label(statuses, event.from_status_id),
                       self._status_label(statuses, event.to_status_id), self._status_tone(statuses, event.to_status_id),
                       event.feedback)
@@ -106,7 +109,7 @@ class ReviewService:
         course = await self._repository.get(Course, course_id)
         if course is None:
             return False
-        if reviewer_id == course.owner_id or reviewer_id not in dict(await self._exams.staff_members()):
+        if course.owner_id == authors.ADMIN or reviewer_id == course.owner_id or reviewer_id not in dict(await self._exams.staff_members()):
             raise Rejected("bad_reviewer")
         await self._repository.add_reviewer(course_id, reviewer_id)
         await self._log(who, "course.reviewers", course)

@@ -8,7 +8,7 @@ One web application, running in Docker, made of modules:
 | Resume Builder | Analyzes PDF CVs, rates the CVs you choose against requirements and generates tailored CVs |
 | Interview Management | Stores PDF documents, writes interview questions from them, and manages the people invited to tests |
 | Staff Learning | Lets staff take tests as often as they like, see their growth by requirement and download study materials; the Admin follows each person's progress |
-| Academy | Staff-made courses and resources for staff to learn from. Staff have the Academy menu, a working **Resources** page (add a PDF or a link, edit, share, delete, download, and read what others shared), and **Create Course** and **Course Catalog** (create a course of ordered lessons in a category, submit it for review, read other staff's approved courses), **Reviews** (courses assigned to you to review), and **My Learning** (enrol, start, pause, resume and leave a course, mark lessons done and follow progress), and **ratings** (stars and comments on courses and the resources used in them; averages for all, comments for the author), plus the Admin's **Academy** dropdown (Analytics, Categories, Courses) |
+| Academy | Staff-made courses and resources for staff to learn from. Staff have the Academy menu, a working **Resources** page (add a PDF or a link, edit, share, delete, download, and read what others shared), and **Create Course** and **Course Catalog** (create a course of ordered lessons in a category, submit it for review, read other staff's approved courses), **Reviews** (courses assigned to you to review), and **My Learning** (enrol, start, pause, resume and leave a course, mark lessons done and follow progress), and **ratings** (stars and comments on courses and the resources used in them; averages for all, comments for the author), plus the Admin's **Academy** dropdown (Analytics, Categories, Courses, Resources), where the Admin also writes and publishes courses without review |
 | Settings | Sets the AI gateway, upload limits and the portal's link address from the browser, without a Docker restart |
 
 The modules share one Admin sign-in, menu, dashboard and audit log. Test takers use a separate portal. In Data Management, choosing tables,
@@ -319,7 +319,7 @@ Admin, with the username and password the Admin gave them on the **Participants*
 
 | Role | Signs in at | Sees |
 |---|---|---|
-| Admin | The Admin app | Everything, plus the **Academy** dropdown (Analytics, Categories, Courses, Study materials, Staff progress) |
+| Admin | The Admin app | Everything, plus the **Academy** dropdown (Analytics, Categories, Courses, Resources, Study materials, Staff progress) |
 | Staff | The Admin app | Only their own menu: **Dashboard**, **Tests**, **My results** and an **Academy** dropdown (**My Learning**, **Course Catalog**, **Create Course**, **Resources**, **Reviews**). No Admin page opens for them |
 | Candidate | The test portal | Only their assigned tests. A candidate cannot sign in to the Admin app |
 
@@ -420,7 +420,7 @@ Admin, with the username and password the Admin gave them on the **Participants*
      never deleted and cannot be re-parented. Each change is audited ("Added course category", "Renamed course category",
      "Moved course category", "Activated course category", "Deactivated course category").
    - **Courses** (`/academy/admin/courses`) is the course list with filters, which combine: **Search** (title,
-     `q`), **Status** (`status`), **Category** (`category`), **Author** (`author`) and **Waiting for review** (`waiting=1`), built from the shared form fields (selects) and shown in the shared table with an icon-only **Open**
+     `q`), **Status** (`status`), **Category** (`category`), **Author** (`author`) and **Waiting for review** (`waiting=1`), laid out in one row (the shared `filter_bar` component) above the shared table with an icon-only **Open**
      action per row.
      "Waiting for review" uses the `awaiting_review` flag of the status table (seeded on for Submitted and In review), not
      the status names. On a course's page the Admin can **Delete course** (a button in the page header, which asks first); it is refused while anyone is enrolled ("Learners
@@ -433,6 +433,15 @@ Admin, with the username and password the Admin gave them on the **Participants*
      course entering a waiting status to the next move out of one; a resubmission restarts the clock, an author's
      withdrawal is not a review, and it shows "No reviews yet" when there are none. The bars are drawn with `<progress>`
      elements (the `bar_list` component of the shared UI kit) because the app's CSP blocks inline styles.
+
+   - **The Admin's own courses**: **Add course** on the Courses page creates one (author "Admin"); lessons can use the
+     Admin's resources, added under **Academy > Resources**. There is no review and no reviewers. The course page has
+     **Edit**, **Publish**, **Unpublish** and **Delete course**; publishing needs at least one lesson. Once published
+     (version 1), **Edit** works on a separate draft that nobody else can see: **Publish** applies it as the next
+     version, **Discard changes** drops it. Enrolled learners move to the new version and keep their ticks on lessons
+     that are still in it; removed lessons lose their progress and new ones start not done, so a completed course can
+     show as in progress again. Staff courses are unchanged. Upgrading runs migration `0027` (the usual
+     `alembic upgrade head`).
 
 12. **Academy on the shared components** (Academy phase 10): the older Academy pages (Resources, Create Course and
    Edit course, Course Catalog, My Learning, the course page, Reviews and the Admin course page) now use the same
