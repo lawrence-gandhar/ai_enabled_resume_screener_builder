@@ -42,7 +42,7 @@ def test_migration_gives_each_existing_resume_a_person(database):
     migrate("head")
     with database.connect() as connection:
         rows = connection.execute(text(
-            "SELECT r.filename, p.id, p.name, p.email, p.locked FROM resume r JOIN person p ON p.id = r.person_id "
+            "SELECT r.filename, p.uuid AS id, p.name, p.email, p.locked FROM resume r JOIN person p ON p.uuid = r.person_id "
             "ORDER BY r.filename")).all()
         count = connection.execute(text("SELECT count(*) FROM person")).scalar_one()
     assert count == 3 and len(rows) == 4

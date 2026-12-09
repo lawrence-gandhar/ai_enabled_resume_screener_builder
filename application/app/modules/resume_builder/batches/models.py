@@ -3,7 +3,7 @@
 from datetime import datetime
 
 from ai_kit.graph.runner import UNFINISHED
-from service_kit.columns import created, owner, primary_id, updated
+from service_kit.columns import created, owner, primary_id, serial_id, updated
 from service_kit.db import Base
 from sqlalchemy import JSON, Boolean, DateTime, Integer, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
@@ -13,6 +13,8 @@ class AnalysisBatch(Base):
     __tablename__ = "analysis_batch"
 
     id: Mapped[str] = primary_id()
+
+    pk: Mapped[int] = serial_id()
     kind: Mapped[str] = mapped_column(Text)  # analyze or rate
     requirement_ids: Mapped[list] = mapped_column(JSON, default=list)
     resume_ids: Mapped[list] = mapped_column(JSON, default=list)
@@ -40,6 +42,8 @@ class BatchItem(Base):
     __table_args__ = (UniqueConstraint("batch_id", "resume_id", name="uq_batch_item"),)
 
     id: Mapped[str] = primary_id()
+
+    pk: Mapped[int] = serial_id()
     batch_id: Mapped[str] = owner("analysis_batch")
     resume_id: Mapped[str] = mapped_column(Text)
     step: Mapped[str] = mapped_column(Text, default="")  # a step name, empty before the first one

@@ -2,7 +2,7 @@
 
 from datetime import datetime
 
-from service_kit.columns import created, owner, primary_id, updated
+from service_kit.columns import created, owner, primary_id, serial_id, updated
 from service_kit.db import Base
 from sqlalchemy import JSON, Boolean, ForeignKey, Integer, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, declared_attr, mapped_column
@@ -15,6 +15,8 @@ class Person(Base):
     __tablename__ = "person"
 
     id: Mapped[str] = primary_id()
+
+    pk: Mapped[int] = serial_id()
     name: Mapped[str] = mapped_column(Text, default="")
     # Lower case; empty is stored as NULL so that people without an email never clash.
     email: Mapped[str | None] = mapped_column(Text, unique=True, nullable=True)
@@ -35,13 +37,15 @@ class ProfileItem:
 
     id: Mapped[str] = primary_id()
 
+    pk: Mapped[int] = serial_id()
+
     @declared_attr
     def person_id(cls) -> Mapped[str]:
         return owner("person")
 
     @declared_attr
     def resume_id(cls) -> Mapped[str | None]:
-        return mapped_column(Text, ForeignKey("resume.id", ondelete="SET NULL"), nullable=True, index=True)
+        return mapped_column(Text, ForeignKey("resume.uuid", ondelete="SET NULL"), nullable=True, index=True)
 
     @declared_attr.directive
     def __table_args__(cls):

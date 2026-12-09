@@ -4,7 +4,7 @@ from datetime import datetime
 
 from ai_kit.llm.base import EMBEDDING_SIZE
 from pgvector.sqlalchemy import Vector
-from service_kit.columns import created, new_id, owner, primary_id, updated
+from service_kit.columns import created, new_id, owner, primary_id, serial_id, updated
 from service_kit.db import Base
 from sqlalchemy import JSON, Boolean, DateTime, Integer, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
@@ -14,6 +14,8 @@ class Document(Base):
     __tablename__ = "interview_document"
 
     id: Mapped[str] = primary_id()
+
+    pk: Mapped[int] = serial_id()
     filename: Mapped[str] = mapped_column(Text)
     sha256: Mapped[str] = mapped_column(Text, unique=True)
     size: Mapped[int] = mapped_column(Integer)
@@ -29,6 +31,8 @@ class DocumentChunk(Base):
     __tablename__ = "document_chunk"
 
     id: Mapped[str] = primary_id()
+
+    pk: Mapped[int] = serial_id()
     document_id: Mapped[str] = owner("interview_document")
     position: Mapped[int] = mapped_column(Integer)
     content: Mapped[str] = mapped_column(Text)
@@ -43,6 +47,8 @@ class DocumentRequirement(Base):
     __table_args__ = (UniqueConstraint("document_id", "requirement_id", name="uq_document_requirement_pair"),)
 
     id: Mapped[str] = primary_id()
+
+    pk: Mapped[int] = serial_id()
     document_id: Mapped[str] = owner("interview_document")
     requirement_id: Mapped[str] = mapped_column(Text, index=True)
 
@@ -54,6 +60,8 @@ class Question(Base):
     __table_args__ = (UniqueConstraint("requirement_id", "key", name="uq_interview_question_key"),)
 
     id: Mapped[str] = primary_id()
+
+    pk: Mapped[int] = serial_id()
     requirement_id: Mapped[str] = mapped_column(Text, index=True)  # another module's, so no foreign key
     line: Mapped[str] = mapped_column(Text)  # the requirement line it tests
     text: Mapped[str] = mapped_column(Text)
@@ -77,6 +85,8 @@ class GenerationRun(Base):
     __tablename__ = "question_run"
 
     id: Mapped[str] = primary_id()
+
+    pk: Mapped[int] = serial_id()
     requirement_id: Mapped[str] = mapped_column(Text, index=True)
     requested: Mapped[int] = mapped_column(Integer)
     added: Mapped[int] = mapped_column(Integer, default=0)
@@ -93,6 +103,8 @@ class Participant(Base):
     __tablename__ = "interview_participant"
 
     id: Mapped[str] = primary_id()
+
+    pk: Mapped[int] = serial_id()
     username: Mapped[str] = mapped_column(Text, unique=True)  # stored normalised
     name: Mapped[str] = mapped_column(Text)
     kind: Mapped[str] = mapped_column(Text)  # staff or candidate
@@ -111,6 +123,8 @@ class Assignment(Base):
     __table_args__ = (UniqueConstraint("participant_id", "requirement_id", name="uq_interview_assignment_pair"),)
 
     id: Mapped[str] = primary_id()
+
+    pk: Mapped[int] = serial_id()
     participant_id: Mapped[str] = owner("interview_participant")
     requirement_id: Mapped[str] = mapped_column(Text, index=True)  # another module's, so no foreign key
     created_at: Mapped[datetime] = created()
@@ -122,6 +136,8 @@ class ExamSetup(Base):
     __tablename__ = "interview_test"
 
     id: Mapped[str] = primary_id()
+
+    pk: Mapped[int] = serial_id()
     requirement_id: Mapped[str] = mapped_column(Text, unique=True)  # another module's, so no foreign key
     question_count: Mapped[int] = mapped_column(Integer)
     minutes: Mapped[int] = mapped_column(Integer)
@@ -140,6 +156,8 @@ class Attempt(Base):
                                        name="uq_interview_attempt_number"),)
 
     id: Mapped[str] = primary_id()
+
+    pk: Mapped[int] = serial_id()
     participant_id: Mapped[str] = owner("interview_participant")
     requirement_id: Mapped[str] = mapped_column(Text, index=True)
     requirement_title: Mapped[str] = mapped_column(Text)
@@ -163,6 +181,8 @@ class AttemptQuestion(Base):
     __tablename__ = "interview_attempt_question"
 
     id: Mapped[str] = primary_id()
+
+    pk: Mapped[int] = serial_id()
     attempt_id: Mapped[str] = owner("interview_attempt")
     position: Mapped[int] = mapped_column(Integer)
     text: Mapped[str] = mapped_column(Text)

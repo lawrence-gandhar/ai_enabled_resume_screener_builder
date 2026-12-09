@@ -3,7 +3,7 @@
 from datetime import UTC, datetime
 from uuid import uuid4
 
-from sqlalchemy import DateTime, ForeignKey, Text
+from sqlalchemy import DateTime, ForeignKey, Integer, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 
@@ -16,11 +16,19 @@ def new_id() -> str:
 
 
 def primary_id() -> Mapped[str]:
-    return mapped_column(Text, primary_key=True, default=new_id)
+    """The row's UUID, in the column `uuid`: unique, not the primary key. Foreign keys and the app refer to it.
+
+    The mapper still treats it as the row's identity (see `Base`), so `get(Model, uuid)` keeps working."""
+    return mapped_column("uuid", Text, unique=True, default=new_id)
+
+
+def serial_id() -> Mapped[int]:
+    """The table's primary key: an integer `id`, numbered by the database. Used only to order and count rows."""
+    return mapped_column("id", Integer, primary_key=True, autoincrement=True)
 
 
 def owner(table: str) -> Mapped[str]:
-    return mapped_column(Text, ForeignKey(f"{table}.id", ondelete="CASCADE"), index=True)
+    return mapped_column(Text, ForeignKey(f"{table}.uuid", ondelete="CASCADE"), index=True)
 
 
 def created() -> Mapped[datetime]:
