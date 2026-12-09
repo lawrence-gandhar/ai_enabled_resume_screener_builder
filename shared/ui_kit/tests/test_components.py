@@ -12,7 +12,7 @@ NAMES = ["filter_bar", "content_tree", "block_content", "block_editor", "layout"
          "form_field", "toast", "empty_state", "auth_card",
          "button", "badge", "card", "page_header", "connection_route",
          "form_section", "form_actions", "search", "page_grid",
-         "cv_document", "file_upload", "match_row", "badge_list", "pick_list", "job_progress", "section", "profile_section", "question_review", "copy_field", "quiz_question", "countdown", "answer_review", "batch_status", "verdict_badge", "compare_matrix", "compare_bar", "progress_card", "timeline", "bar_list", "progress"]
+         "cv_document", "file_upload", "match_row", "badge_list", "pick_list", "job_progress", "section", "profile_section", "question_review", "copy_field", "quiz_question", "countdown", "proctor", "answer_review", "batch_status", "verdict_badge", "compare_matrix", "compare_bar", "progress_card", "timeline", "bar_list", "progress"]
 
 
 def render(source: str, **data) -> str:

@@ -284,3 +284,14 @@ def test_deleting_a_participant_removes_attempts(exam):
         assert len(await e.s.repository.find(AttemptQuestion)) == 3
 
     exam(scenario)
+
+
+def test_leaving_the_test_submits_it_and_is_recorded(exam):
+    async def scenario(e):
+        attempt, rows = await e.start()
+        assert await e.attempts.answer(e.asha.id, attempt.id, rows[0].id, rows[0].correct)
+        done = await e.attempts.submit(e.asha.id, attempt.id, {}, violation="tab_hidden")
+        assert (done.status, done.marks) == ("submitted", 1)  # answers saved so far still count
+        assert "test.violation" in await e.actions()
+
+    exam(scenario)

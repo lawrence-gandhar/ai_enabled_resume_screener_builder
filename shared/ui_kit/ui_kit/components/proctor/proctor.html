@@ -1,0 +1,18 @@
+{% macro proctor(data) %}
+<div class="ui-proctor" data-form="{{ data.form_id }}">
+  <div class="ui-proctor__gate" role="dialog" aria-modal="true" aria-labelledby="ui-proctor-title">
+    <div class="ui-proctor__box">
+      <h2 id="ui-proctor-title"><i class="las la-video"></i> Proctored test</h2>
+      <ul>
+        <li>Share your <strong>entire screen</strong> and allow your <strong>camera</strong>.</li>
+        <li>The test runs full screen.</li>
+        <li><strong>Leaving the test submits it at once</strong>: switching tabs or windows, leaving full screen, or stopping the camera or screen share.</li>
+      </ul>
+      <p class="ui-proctor__error" role="alert" hidden></p>
+      <button type="button" class="btn btn-primary ui-button" data-proctor-share><i class="las la-desktop"></i>Share screen and camera</button>
+      <button type="button" class="btn btn-success ui-button" data-proctor-begin hidden><i class="las la-play"></i>Begin test</button>
+    </div>
+  </div>
+  <video class="ui-proctor__cam" muted autoplay playsinline aria-label="Your camera" hidden></video>
+</div>
+{% endmacro %}
