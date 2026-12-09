@@ -383,6 +383,15 @@ def test_a_batch_lists_what_its_cvs_are_doing_and_how_many_are_not_listed():
     assert "ui-batch__activity" not in render(use("batch_status") + "{{ batch_status(b) }}", b=batch())
 
 
+def test_a_progress_card_draws_a_dot_and_a_value_for_each_attempt_on_a_0_to_10_scale():
+    card = ProgressCard("Python", 3, "9.0", "9.0", [50, 75, 90], "/r")
+    html = render(use("progress_card") + "{{ progress_card(c) }}", c=card)
+    assert html.count("<circle") == 3 and html.count("ui-progress-card__value") == 3
+    assert [label for _, label in card.grid] == ["0", "5", "10"] and card.area.startswith("M") and card.area.endswith("Z")
+    one = render(use("progress_card") + "{{ progress_card(c) }}", c=ProgressCard("x", 1, "5.0", "5.0", [50], "/r"))
+    assert one.count("<circle") == 1 and "<polyline" not in one  # one attempt: a dot, no line
+
+
 def test_a_progress_card_shows_the_figures_and_a_trend_line_and_escapes_text():
     card = ProgressCard("<b>Python</b>", 3, "7.5", "9.0", [50, 75, 90], "/staff/results")
     html = render(use("progress_card") + "{{ progress_card(c) }}", c=card)

@@ -83,6 +83,15 @@ def test_the_page_header_shows_the_staff_members_name_not_the_session_id(admin, 
     assert "Sam" in page and row.session_stamp not in page
 
 
+def test_the_staff_menu_has_the_dashboard_first_and_tests_and_results_inside_the_academy_dropdown(admin, web):
+    items = web.app.state.product.staff_navigation
+    assert items[0][:2] == ("Dashboard", "/staff") and items[0][3] == ""
+    academy = [label for label, _, _, group in items if group == "Academy"]
+    assert academy[-2:] == ["Tests", "My results"] and "Dashboard" not in academy
+    assert {group for _, _, _, group in items} == {"", "Academy"}  # no separate Staff Learning group
+    assert [group for *_, group in items].count("") == 1
+
+
 @pytest.mark.parametrize("path", ADMIN_ONLY)
 def test_staff_gets_403_on_interview_results_audit_and_settings(admin, web, path):
     staff(admin)

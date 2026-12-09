@@ -31,8 +31,10 @@ def build(settings: object, resources: Resources, *, exams: ExamGateway,
         # one Admin dropdown with the Academy module: same title and icon, items next to each other
         menu_name="Academy",
         menu_icon="la-graduation-cap",
-        staff_navigation=(("Dashboard", "/staff", "la-th-large"), ("Tests", "/staff/tests", "la-clipboard-check"),
-                          ("My results", "/staff/results", "la-poll")),
+        # Dashboard stands alone at the top; Tests and My results sit in the Academy dropdown, after its own items
+        staff_navigation=(("Dashboard", "/staff", "la-th-large", ""),
+                          ("Tests", "/staff/tests", "la-clipboard-check", "Academy"),
+                          ("My results", "/staff/results", "la-poll", "Academy")),
         # the four domain.* labels are history only: Domains were removed, old audit lines still read well
         audit_actions={"domain.create": "Created domain", "domain.update": "Renamed domain",
                        "domain.delete": "Deleted domain", "domain.tests": "Changed domain tests",

@@ -17,8 +17,9 @@ def product(modules: list[Module]) -> Product:
     navigation = [("Dashboard", "/", "la-th-large", "")]
     navigation += [(label, href, icon, group(module)) for module in modules for label, href, icon in module.navigation]
     navigation.append(("Audit log", "/audit", "la-history", "Administration"))
-    staff_navigation = [(label, href, icon, module.name)
-                        for module in modules for label, href, icon in module.staff_navigation]
+    staff_navigation = [(label, href, icon, *(group or (module.name,)))
+                        for module in modules for label, href, icon, *group in module.staff_navigation]
+    staff_navigation.sort(key=lambda item: item[3] != "")  # items outside any dropdown (the Dashboard) come first
     actions: dict[str, str] = {}
     for module in modules:
         actions |= module.audit_actions

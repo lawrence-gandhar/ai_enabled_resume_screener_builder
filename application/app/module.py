@@ -212,7 +212,7 @@ class Module:
     requirements: RequirementDirectory | None = None  # set by the module that owns requirements
     live: LiveSettings | None = None  # set by the module that owns the settings
     exams: ExamGateway | None = None  # set by the module that owns the exams
-    staff_navigation: tuple[tuple[str, str, str], ...] = ()  # label, address, icon: what staff see
+    staff_navigation: tuple[tuple[str, ...], ...] = ()  # label, address, icon, [dropdown]: what staff see; the dropdown defaults to the module's name, "" means none
     staff_menu_icon: str = ""  # when set, the staff items form a dropdown titled with the module's name
     menu_name: str = ""  # the title of the Admin dropdown; the module's name when empty
     menu_icon: str = ""  # when set, the Admin items form a dropdown titled `menu_name or name`
