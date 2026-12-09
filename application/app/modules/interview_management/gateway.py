@@ -34,7 +34,7 @@ class StaffAuthenticator:
 
     async def actor_for(self, session_id: str | None) -> Actor | None:
         row = await self._row(session_id)
-        return Actor(row.username, session_id=row.session_stamp) if row else None
+        return Actor(row.username, session_id=row.session_stamp, label=row.name) if row else None
 
     async def known_name(self, username: str) -> str:
         return await self._inner.known_name(username)

@@ -30,7 +30,7 @@ async def _assigned(request: Request, assignment_id: str) -> tuple[Participant, 
 
 def _page(request: Request, participant: Participant, template: str, title: str, status_code: int = 200,
           **context) -> Template:
-    return page(request, template, status_code, title=title, actor_name=participant.username, **context)
+    return page(request, template, status_code, title=title, actor_name=participant.name, **context)
 
 
 def _missing(request: Request, participant: Participant) -> Template:
