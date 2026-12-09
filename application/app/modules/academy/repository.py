@@ -3,12 +3,13 @@
 from datetime import date, datetime
 
 from service_kit.repository import Repository as SharedRepository
+from ai_kit.jobs import is_busy
 from sqlalchemy import and_, case, delete, func, not_, or_, select, update
 
 from app.modules.academy.models import (
     Category, Course, CourseReviewer, CourseStatus, Enrolment, Lesson, LessonProgress, Rating, Resource, ReviewEvent,
     StatusTransition,
-    Topic, Image, LessonResource)
+    Topic, Image, LessonResource, ImportJob)
 
 
 class Repository(SharedRepository):
@@ -40,6 +41,15 @@ class Repository(SharedRepository):
 
     async def topics_of(self, course_id: str) -> list[Topic]:
         return await self.find(Topic, Topic.course_id == course_id, order=Topic.position)
+
+    async def latest_import(self, course_id: str) -> ImportJob | None:
+        found = await self.find(ImportJob, ImportJob.course_id == course_id, order=ImportJob.created_at.desc())
+        return found[0] if found else None
+
+    async def running_import(self, course_id: str) -> ImportJob | None:
+        """The course's import that is still going; one untouched for an hour is presumed lost."""
+        found = await self.latest_import(course_id)
+        return found if found is not None and is_busy(found) else None
 
     async def resource_in_use(self, resource_id: str) -> bool:
         return bool(await self.find(LessonResource, LessonResource.resource_id == resource_id))
@@ -267,6 +277,7 @@ class Repository(SharedRepository):
             images = list(await session.scalars(select(Image.id).where(Image.course_id == course_id)))
             await session.execute(delete(Image).where(Image.course_id == course_id))
             await session.execute(delete(Topic).where(Topic.course_id == course_id))
+            await session.execute(delete(ImportJob).where(ImportJob.course_id == course_id))
             await session.execute(delete(Rating).where(Rating.target_kind == "course", Rating.target_id == course_id))
             await session.execute(delete(ReviewEvent).where(ReviewEvent.course_id == course_id))
             await session.execute(delete(CourseReviewer).where(CourseReviewer.course_id == course_id))
