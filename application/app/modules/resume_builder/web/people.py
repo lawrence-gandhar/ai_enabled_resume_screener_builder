@@ -56,6 +56,7 @@ async def _region(request: Request, messages: list[tuple[str, str]] = ()) -> Tem
 async def _person_context(request: Request, person_id: str, number: int = 1) -> dict:
     profile = await services(request).people.profile(person_id)
     ratings = match_presenter.fits_first(await services(request).matches.for_person(person_id))
+    rating_total = len(ratings)
     ratings, pages = paged(ratings, number, f"/people/{person_id}")
     fits = await services(request).matches.fits()
     cv_ids = [r.id for r in profile.resumes]
@@ -65,6 +66,8 @@ async def _person_context(request: Request, person_id: str, number: int = 1) -> 
             ratings, profile.resumes, await services(request).matches.pairs_of(cv_ids), person_id),
         "pages": pages,
         "skills": presenter.skill_badges(profile),
+        "skill_count": sum(1 for row in profile.items["skill"] if not row.hidden),
+        "cv_count": len(profile.resumes), "rating_count": rating_total,
         "person": profile.person, "contact": presenter.contact_rows(profile.person),
         "sections": presenter.profile_sections(profile),
         "files": presenter.person_files(profile.person, profile.resumes, cv_fits),

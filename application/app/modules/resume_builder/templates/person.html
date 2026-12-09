@@ -6,31 +6,41 @@
 {% from "badge_list/badge_list.html" import badge_list %}
 {% from "page_grid/page_grid.html" import page_stack, page_split %}
 {% from "profile_section/profile_section.html" import profile_section %}
+{% from "tabs/tabs.html" import tabs, tab_panel %}
 {% block content %}
 {% call page_header(person.name, person.headline) %}
   <a class="btn btn-light ui-button" href="/people"><i class="las la-arrow-left"></i>All people</a>
   <button type="button" class="btn btn-link-danger ui-button" hx-post="/people/{{ person.id }}/delete" hx-confirm="Delete {{ person.name }}, with all their CVs and match results? This cannot be undone."><i class="las la-trash"></i>Delete person</button>
 {% endcall %}
 <div id="person-region"{% if polling %} hx-get="/people/{{ person.id }}?page={{ pages.current }}" hx-select="#person-region" hx-trigger="every 3s" hx-swap="outerHTML"{% endif %}>
-  {% call page_stack() %}
-  {% call card("Uploaded CVs") %}{{ table(files) }}{% endcall %}
-  {% call card("Ratings") %}{{ table(ratings) }}{{ pagination(pages) }}{% endcall %}
-  {% call page_split() %}
-    {% call page_stack() %}
-      {% call card("Skills") %}<div class="p-3">{{ badge_list(skills) }}</div>{% endcall %}
-      {% for title, rows in sections %}{{ profile_section(title, rows) }}{% endfor %}
+  {# Details first; one tab for each kind of detail; an empty tab says so. #}
+  {% set labels = [("Details", 0), ("Skills", skill_count)] %}
+  {% for title, rows in sections %}{% set _ = labels.append((title, rows | length)) %}{% endfor %}
+  {% set _ = labels.append(("Uploaded CVs", cv_count)) %}
+  {% set _ = labels.append(("Ratings", rating_count)) %}
+  {% call tabs("person", labels) %}
+    {% call tab_panel("person", 0) %}
+      {% call page_stack() %}
+        {{ profile_section("Details", contact) }}
+        {% if not person.email %}<div class="alert alert-warning" role="status"><strong>No email.</strong> None was found, so newer CVs cannot be linked to this person automatically.</div>{% endif %}
+        {% for filename, items in unverified %}
+          {% call card("Not verified in " ~ filename) %}
+            <p class="px-3 pt-3 mb-2">These were suggested by the model but not found in the file, so they are not in the profile.</p>
+            <ul class="px-3 pb-3 ps-5 mb-0">{% for item in items %}<li>{{ item }}</li>{% endfor %}</ul>
+          {% endcall %}
+        {% endfor %}
+      {% endcall %}
     {% endcall %}
-    {% call page_stack() %}
-      {{ profile_section("Details", contact) }}
-      {% if not person.email %}<div class="alert alert-warning" role="status"><strong>No email.</strong> None was found, so newer CVs cannot be linked to this person automatically.</div>{% endif %}
-      {% for filename, items in unverified %}
-        {% call card("Not verified in " ~ filename) %}
-          <p class="px-3 pt-3 mb-2">These were suggested by the model but not found in the file, so they are not in the profile.</p>
-          <ul class="px-3 pb-3 ps-5 mb-0">{% for item in items %}<li>{{ item }}</li>{% endfor %}</ul>
-        {% endcall %}
-      {% endfor %}
+    {% call tab_panel("person", 1) %}{% call card("Skills") %}<div class="p-3">{{ badge_list(skills) }}</div>{% endcall %}{% endcall %}
+    {% for title, rows in sections %}
+      {% call tab_panel("person", loop.index + 1) %}{{ profile_section(title, rows) }}{% endcall %}
+    {% endfor %}
+    {% call tab_panel("person", sections | length + 2) %}
+      {% call card("Uploaded CVs") %}{% if cv_count %}{{ table(files) }}{% else %}<p class="px-3 py-3 mb-0 text-secondary">No CVs uploaded yet. Upload one on the People page with this person's email and it joins this profile.</p>{% endif %}{% endcall %}
     {% endcall %}
-  {% endcall %}
+    {% call tab_panel("person", sections | length + 3) %}
+      {% call card("Ratings") %}{% if rating_count %}{{ table(ratings) }}{{ pagination(pages) }}{% else %}<p class="px-3 py-3 mb-0 text-secondary">Not rated against any requirement yet.</p>{% endif %}{% endcall %}
+    {% endcall %}
   {% endcall %}
 </div>
 {% endblock %}

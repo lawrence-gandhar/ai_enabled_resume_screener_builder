@@ -12,7 +12,7 @@ NAMES = ["filter_bar", "content_tree", "block_content", "block_editor", "layout"
          "form_field", "toast", "empty_state", "auth_card",
          "button", "badge", "card", "page_header", "connection_route",
          "form_section", "form_actions", "search", "page_grid",
-         "cv_document", "file_upload", "match_row", "badge_list", "pick_list", "job_progress", "section", "profile_section", "question_review", "copy_field", "quiz_question", "countdown", "proctor", "answer_review", "batch_status", "verdict_badge", "compare_matrix", "compare_bar", "progress_card", "timeline", "bar_list", "progress"]
+         "cv_document", "file_upload", "match_row", "badge_list", "pick_list", "job_progress", "section", "profile_section", "question_review", "copy_field", "quiz_question", "countdown", "proctor", "tabs", "answer_review", "batch_status", "verdict_badge", "compare_matrix", "compare_bar", "progress_card", "timeline", "bar_list", "progress"]
 
 
 def render(source: str, **data) -> str:
@@ -530,3 +530,11 @@ def test_section_shows_its_title_escaped_and_no_heading_when_the_title_is_empty(
     assert "&lt;b&gt;" in render(source, title="<b>")
     empty = render(source, title="")
     assert "<h2" not in empty and "BODY" in empty and '<section class="ui-section">' in empty
+
+
+def test_tabs_show_the_first_panel_and_hide_the_rest_with_counts_on_filled_tabs():
+    html = render('{% from "tabs/tabs.html" import tabs, tab_panel %}' + """{% call tabs("p", [("Details", 0), ("Skills", 3)]) %}
+{% call tab_panel("p", 0) %}one{% endcall %}{% call tab_panel("p", 1) %}two{% endcall %}{% endcall %}""")
+    assert html.count('role="tab"') == 2 and html.count('role="tabpanel"') == 2
+    assert 'aria-selected="true"' in html and html.count("hidden") == 1  # only the second panel is hidden
+    assert '<span class="ui-tabs__count">3</span>' in html and html.count("ui-tabs__count") == 1
