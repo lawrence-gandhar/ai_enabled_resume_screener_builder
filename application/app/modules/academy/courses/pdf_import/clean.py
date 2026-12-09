@@ -4,6 +4,7 @@ import html
 import json
 import logging
 import re
+from collections.abc import Callable
 from collections import Counter
 from typing import Literal
 
@@ -94,18 +95,18 @@ def same_words(source: str, blocks: list[dict]) -> bool:
 
 
 class Cleaner:
-    def __init__(self, model: LanguageModel | None, context_size: int) -> None:
-        self._model, self._size = model, context_size
+    def __init__(self, model: LanguageModel | None, context_size: int | Callable[[], int]) -> None:
+        self.model, self._size = model, context_size
 
     async def clean(self, title: str, text: str) -> tuple[list[dict], bool]:
         """The section as blocks, and whether the model made them; otherwise the plain conversion is kept."""
         plain = plain_blocks(text)
-        if self._model is None or not plain:
+        if self.model is None or not plain:
             return plain, False
         try:
             found: list[dict] = []
-            for piece in split(text, size=max(1500, self._size // 3), overlap=0):
-                reply = await self._model.generate(SYSTEM, f"Lesson: {title}\n\n{piece}", Cleaned)
+            for piece in split(text, size=max(1500, (self._size() if callable(self._size) else self._size) // 3), overlap=0):
+                reply = await self.model.generate(SYSTEM, f"Lesson: {title}\n\n{piece}", Cleaned)
                 found += [_block(block) for block in reply.blocks]
             found = content.parse(json.dumps({"blocks": found}))
         except Exception as error:  # the model is optional: whatever goes wrong, the plain text stands

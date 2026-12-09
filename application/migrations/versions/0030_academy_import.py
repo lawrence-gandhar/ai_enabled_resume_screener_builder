@@ -16,7 +16,7 @@ def _number(name: str) -> sa.Column:
 
 
 def upgrade() -> None:
-    op.create_table("academy_import", _text("id"), _text("course_id"), _text("owner_id"), _text("filename"),
+    op.create_table("academy_import", _text("id"), _text("course_id"), _text("owner_id"), _text("who"), _text("filename"),
                     _text("status"), _text("error_code"), _number("topics"), _number("lessons"), _number("plain"),
                     sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
                     sa.Column("updated_at", sa.DateTime(timezone=True), nullable=False),

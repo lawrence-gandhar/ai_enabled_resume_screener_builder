@@ -16,7 +16,10 @@ from app.modules.academy.admin.service import AdminService
 from app.modules.academy import models as academy_models  # noqa: F401  (registers the tables)
 from app.modules.academy.categories.admin import CategoryAdminService
 from app.modules.academy.categories.service import CategoryService
+from app.modules.academy.courses.pdf_import.clean import Cleaner
+from app.modules.academy.courses.pdf_import.service import ImportService
 from app.modules.academy.courses.service import CourseService
+from ai_kit.llm.base import ModelError
 from app.modules.academy.learning.service import EnrolmentService
 from app.modules.academy.ratings.service import RatingService
 from app.modules.academy.repository import Repository
@@ -24,6 +27,29 @@ from app.modules.academy.resources.service import ResourceService
 from app.modules.academy.reviews.service import ReviewService
 from app.modules.academy.statuses.seed import SEED_STATUSES, SEED_TRANSITIONS
 from app.modules.academy.statuses.service import StatusService
+
+
+class RecordingQueue:
+    """A job queue that remembers what was queued."""
+
+    def __init__(self):
+        self.sent = []
+
+    async def enqueue(self, kind, item_id):
+        self.sent.append((kind, item_id))
+
+
+class FakeModel:
+    """A language model whose answer a test sets; by default it is unavailable."""
+
+    def __init__(self):
+        async def unavailable(system, user, schema):
+            raise ModelError("model_unavailable")
+
+        self.handler = unavailable
+
+    async def generate(self, system, user, schema):
+        return await self.handler(system, user, schema)
 
 
 @pytest.fixture
@@ -69,6 +95,10 @@ def run(settings_values, tmp_path):
                     return list(staff)
 
                 exams = SimpleNamespace(staff_members=staff_members)
+                model, queue = FakeModel(), RecordingQueue()
+                courses = CourseService(repository, resources, statuses, categories, audit, images)
+                imports = ImportService(repository, courses, FileStore(folder / "imports"), queue,
+                                        Cleaner(model, 8192), audit, lambda: 100, lambda: 300)
                 return await scenario(SimpleNamespace(
                     staff=staff, exams=exams, general=general_id, statuses=statuses, categories=categories,
                     category_admin=CategoryAdminService(repository, audit),
@@ -76,7 +106,7 @@ def run(settings_values, tmp_path):
                     analytics=lambda today=None: AnalyticsService(repository, statuses, categories, *([lambda: today] if today else [])),
                     ids=ids, transitions=transition_ids, reviews=ReviewService(repository, statuses, audit, exams),
                     repository=repository, audit=audit, files=files, folder=folder, images=images, resources=resources,
-                    courses=CourseService(repository, resources, statuses, categories, audit, images),
+                    courses=courses, imports=imports, model=model, queue=queue,
                     learning=EnrolmentService(repository, audit),
                     ratings=RatingService(repository, audit)))
             finally:

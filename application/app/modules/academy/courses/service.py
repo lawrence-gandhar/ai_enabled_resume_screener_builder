@@ -237,6 +237,10 @@ class CourseService:
             raise
         return media.id
 
+    async def editable(self, owner_id: str, course_id: str) -> Course | None:
+        """The author's course if it can be edited now, None if it is not theirs, otherwise Rejected("not_editable")."""
+        return await self._editable_course(owner_id, course_id)
+
     async def add_topic(self, owner_id: str, who: str, course_id: str, title: str) -> Topic | None:
         course = await self._editable_course(owner_id, course_id)
         if course is None:

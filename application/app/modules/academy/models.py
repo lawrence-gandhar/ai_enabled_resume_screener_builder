@@ -169,6 +169,7 @@ class ImportJob(Base):
     id: Mapped[str] = primary_id()
     course_id: Mapped[str] = owner("academy_course")
     owner_id: Mapped[str] = mapped_column(Text)
+    who: Mapped[str] = mapped_column(Text, default="")  # the audit label of whoever started it
     filename: Mapped[str] = mapped_column(Text, default="")
     status: Mapped[str] = mapped_column(Text, default="queued")  # queued, processing, done or failed
     error_code: Mapped[str] = mapped_column(Text, default="")
