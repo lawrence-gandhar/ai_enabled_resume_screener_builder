@@ -1,5 +1,6 @@
 """Web handlers for people and the CVs uploaded for them."""
 
+import json
 from urllib.parse import quote
 
 from ai_kit.errors import Rejected
@@ -12,10 +13,11 @@ from litestar.response import Template
 from service_kit.auth.guards import require
 from service_kit.errors import AppError, ErrorCode
 from service_kit.paging import link, paged
-from service_kit.web import actor, app_page, page, redirect, refused
+from service_kit.web import actor, app_page, page, redirect, refused, when
 
 from app.modules.resume_builder.errors import message
 from app.modules.resume_builder.models import Resume
+from app.modules.resume_builder.people.iems import IemsError
 from app.modules.resume_builder.people.models import Person
 from app.modules.resume_builder.permissions import Permission
 from app.modules.resume_builder.presenters import batches as batch_presenter
@@ -56,6 +58,7 @@ async def _region(request: Request, messages: list[tuple[str, str]] = ()) -> Tem
 async def _person_context(request: Request, person_id: str, number: int = 1) -> dict:
     profile = await services(request).people.profile(person_id)
     ratings = match_presenter.fits_first(await services(request).matches.for_person(person_id))
+    kept = await services(request).people.iems_profile(person_id)
     rating_total = len(ratings)
     ratings, pages = paged(ratings, number, f"/people/{person_id}")
     fits = await services(request).matches.fits()
@@ -65,6 +68,8 @@ async def _person_context(request: Request, person_id: str, number: int = 1) -> 
         "ratings": match_presenter.person_ratings_table(
             ratings, profile.resumes, await services(request).matches.pairs_of(cv_ids), person_id),
         "pages": pages,
+        "photo_version": services(request).people.photo_version(person_id),
+        "iems_at": when(kept.fetched_at) if kept else "",
         "skills": presenter.skill_badges(profile),
         "skill_count": sum(1 for row in profile.items["skill"] if not row.hidden),
         "cv_count": len(profile.resumes), "rating_count": rating_total,
@@ -169,6 +174,32 @@ class PeopleController(Controller):
         if not accepted:
             return refused(request, "Nothing to rate: those requirements are deleted.")
         return redirect(f"/people/{person_id}?notice=rating")
+
+    @post("/{person_id:str}/fetch-profile", status_code=200, guards=[require(Permission.MANAGE_PEOPLE, "people")])
+    async def fetch_profile(self, request: Request, person_id: str) -> Response | Template:
+        """Fill this person's profile from IEMS, by their email."""
+        try:
+            fetched = await services(request).people.fetch_profile(actor(request), person_id)
+        except IemsError as failed:
+            return refused(request, message(failed.code))
+        return redirect(f"/people/{person_id}?notice=" + ("iems_fetched_no_photo" if fetched.photo == "failed" else "iems_fetched"))
+
+    @get("/{person_id:str}/iems")
+    async def iems_json(self, request: Request, person_id: str) -> Response:
+        """The whole profile IEMS last sent, as it was kept."""
+        kept = await services(request).people.iems_profile(person_id)
+        if kept is None:
+            raise AppError(ErrorCode.NOT_FOUND, "Nothing was fetched from IEMS for this person", 404)
+        return Response(json.dumps(kept.data, indent=2, ensure_ascii=False), media_type="application/json",
+                        headers={"cache-control": "no-store"})
+
+    @get("/{person_id:str}/photo")
+    async def photo(self, request: Request, person_id: str) -> Response:
+        found = services(request).people.photo(person_id)
+        if found is None:
+            raise AppError(ErrorCode.NOT_FOUND, "No photo", 404)
+        data, media_type = found
+        return Response(data, media_type=media_type, headers={"cache-control": "private, max-age=300"})
 
     @post("/{person_id:str}/delete", status_code=200)
     async def remove(self, request: Request, person_id: str) -> Response:

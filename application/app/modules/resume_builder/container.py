@@ -30,6 +30,7 @@ from app.modules.resume_builder.matching.repository import RatingRepository
 from app.modules.resume_builder.matching.service import MatchService
 from app.modules.resume_builder.models import ResumeChunk
 from app.modules.resume_builder.people.extractor import Extractor
+from app.modules.resume_builder.people.iems import IemsClient
 from app.modules.resume_builder.people.profile import ProfileBuilder
 from app.modules.resume_builder.people.repository import PeopleRepository
 from app.modules.resume_builder.people.resolver import PersonResolver
@@ -117,7 +118,9 @@ def build_services(
         lambda: settings.analysis_concurrency,
         saver or (lambda: open_checkpointer(settings.database_url.get_secret_value())))
     return Services(
-        people=PeopleService(people, resumes, audit),
+        people=PeopleService(people, resumes, audit,
+                             IemsClient(settings.iems_base_url, settings.iems_api_key.get_secret_value()),
+                             ratings.refresh_person, FileStore(settings.files_path / "photos", suffix="")),
         resumes=resumes,
         requirements=requirements,
         matches=MatchService(repository, store, ratings, requirements),

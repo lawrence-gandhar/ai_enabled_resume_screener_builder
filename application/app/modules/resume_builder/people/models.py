@@ -4,7 +4,8 @@ from datetime import datetime
 
 from service_kit.columns import created, owner, primary_id, serial_id, updated
 from service_kit.db import Base
-from sqlalchemy import JSON, Boolean, ForeignKey, Integer, Text, UniqueConstraint
+from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Integer, Text, UniqueConstraint
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, declared_attr, mapped_column
 
 # Emails are in a unique index, which cannot hold text of any size.
@@ -28,6 +29,22 @@ class Person(Base):
     locked: Mapped[list] = mapped_column(JSON, default=list)  # fields corrected by hand
     other_emails: Mapped[list] = mapped_column(JSON, default=list)
     profile_version: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = created()
+    updated_at: Mapped[datetime] = updated()
+
+
+class PersonIemsProfile(Base):
+    """What IEMS last sent about a person, whole, so nothing it says is lost and the profile can be read again
+    differently later. One row per person; fetching again replaces it. The expiring photo link is not kept."""
+
+    __tablename__ = "person_iems_profile"
+
+    id: Mapped[str] = primary_id()
+
+    pk: Mapped[int] = serial_id()
+    person_id: Mapped[str] = mapped_column(Text, ForeignKey("person.uuid", ondelete="CASCADE"), unique=True)
+    data: Mapped[dict] = mapped_column(JSON().with_variant(JSONB(), "postgresql"))
+    fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = created()
     updated_at: Mapped[datetime] = updated()
 

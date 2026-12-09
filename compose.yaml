@@ -104,8 +104,15 @@ services:
     # HTTPS, because staff tests are proctored with the camera and screen share. See scripts/portal_cert.sh.
     command: ["uvicorn", "--factory", "app.main:build", "--host", "0.0.0.0", "--port", "8000", "--no-server-header",
               "--ssl-keyfile", "/certs/portal.key", "--ssl-certfile", "/certs/portal.crt"]
-    environment: *app-env
-    extra_hosts: *hosts
+    environment:
+      <<: *app-env
+      # IEMS, the company's employee system, for Fetch profile on a person's page. Only this service gets the key.
+      IEMS_BASE_URL: ${IEMS_BASE_URL:-}
+      IEMS_API_KEY: ${IEMS_API_KEY:-}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+      # A name that only this network knows, so it is given here: the IEMS host name and its address.
+      - "${IEMS_HOST:-iems.invalid}:${IEMS_HOST_IP:-127.0.0.1}"
     volumes:
       - resume_files:/data/resumes
       - interview_files:/data/interview

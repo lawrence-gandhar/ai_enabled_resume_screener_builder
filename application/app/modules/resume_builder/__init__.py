@@ -74,7 +74,7 @@ def build(
             "resume.analyze": "Analyzed CV", "batch.pause": "Paused batch", "batch.resume": "Resumed batch",
             "batch.retry": "Retried failed CVs in batch",
             "resume.download": "Downloaded original CV", "person.view": "Viewed person",
-            "person.delete": "Deleted person", "requirement.create": "Added requirement",
+            "person.delete": "Deleted person", "person.fetch": "Fetched profile from IEMS", "requirement.create": "Added requirement",
             "requirement.update": "Changed requirement", "requirement.delete": "Deleted requirement",
             "match.start": "Started rating", "match.remove": "Removed from matches", "match.view": "Viewed matches", "match.compare": "Compared candidates", "cv.generate": "Requested CV",
             "cv.view": "Viewed CV", "cv.download": "Downloaded CV",
