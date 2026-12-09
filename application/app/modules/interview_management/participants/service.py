@@ -11,6 +11,7 @@ from service_kit.columns import new_id
 from service_kit.errors import AppError, ErrorCode
 from sqlalchemy.exc import IntegrityError
 
+from app.module import PeopleDirectory
 from app.modules.interview_management.models import Participant
 from app.modules.interview_management.participants.passwords import generate_password, hash_password
 from app.modules.interview_management.repository import Repository
@@ -45,8 +46,9 @@ def _password(data: dict[str, str], errors: dict[str, str]) -> str:
 
 
 class ParticipantService:
-    def __init__(self, repository: Repository, audit: AuditService, admin_username: str) -> None:
-        self._repository, self._audit = repository, audit
+    def __init__(self, repository: Repository, audit: AuditService, admin_username: str,
+                 people: PeopleDirectory | None = None) -> None:
+        self._repository, self._audit, self._people = repository, audit, people
         self._admin = normalise_username(admin_username)
 
     async def list(self) -> list[Participant]:
@@ -75,6 +77,8 @@ class ParticipantService:
             await self._repository.add(row)
         except IntegrityError:
             raise Rejected(errors={"username": TAKEN}) from None
+        if self._people:  # the person is on the People list too, so a CV with the same email joins them
+            await self._people.ensure(row.name, row.username)
         await self._log(actor, "create", row)
         return row, password
 

@@ -35,6 +35,11 @@ class RequirementDirectory(Protocol):
     async def find(self, requirement_id: str) -> RequirementInfo | None: ...
 
 
+class PeopleDirectory(Protocol):
+    async def ensure(self, name: str, email: str) -> None:
+        """Make sure a person with this name and email is on the People list: nothing changes if the email is already there."""
+
+
 T = TypeVar("T")
 
 
@@ -210,6 +215,7 @@ class Module:
     templates: object  # folder
     jobs: dict[str, JobHandler] = field(default_factory=dict)  # by kind, unique across modules
     requirements: RequirementDirectory | None = None  # set by the module that owns requirements
+    people: PeopleDirectory | None = None  # set by the module that owns people
     live: LiveSettings | None = None  # set by the module that owns the settings
     exams: ExamGateway | None = None  # set by the module that owns the exams
     staff_navigation: tuple[tuple[str, ...], ...] = ()  # label, address, icon, [dropdown]: what staff see; the dropdown defaults to the module's name, "" means none

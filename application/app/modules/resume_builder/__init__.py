@@ -14,6 +14,7 @@ from ui_kit import Badge, Tile
 
 from app.module import DashboardSection, LiveSettings, Module, RequirementDirectory
 from app.modules.resume_builder.container import build_services, model_client
+from app.modules.resume_builder.people.directory import PersonDirectory
 from app.modules.resume_builder.errors import message
 from app.modules.resume_builder.repository import Repository
 from app.modules.resume_builder.requirements.directory import Directory
@@ -84,4 +85,5 @@ def build(
         templates=Path(__file__).parent / "templates",
         jobs=services.jobs,
         requirements=Directory(services.repository),
+        people=PersonDirectory(resources.sessions),
     )

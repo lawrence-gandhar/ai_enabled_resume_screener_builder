@@ -139,3 +139,22 @@ def test_the_batch_table_is_added_and_removed(database):
             "created_at", "updated_at", "finished_at"} <= columns
     migrate("0012", down=True)
     assert "analysis_batch" not in inspect(database).get_table_names()
+
+
+def test_migration_puts_existing_participants_on_the_people_list_once(database):
+    migrate("0031")
+    with database.begin() as connection:
+        for number, (username, name) in enumerate([("a@x.com", "Asha"), ("b@x.com", "Ben"), ("cleo", "Cleo"), ("dev", "Dev")], 1):
+            connection.execute(text(
+                "INSERT INTO interview_participant (uuid, username, name, kind, password_hash, session_stamp, enabled, "
+                "created_at, updated_at) VALUES (:id, :u, :n, 'staff', 'x', :id, 1, :at, :at)"),
+                {"id": str(number) * 32, "u": username, "n": name, "at": f"2026-01-0{number} 00:00:00"})
+        connection.execute(text(
+            "INSERT INTO person (uuid, name, email, phone, location, links, headline, summary, locked, other_emails, "
+            "profile_version, created_at, updated_at) VALUES ('p' , 'Asha Rao', 'a@x.com', '', '', '[]', '', '', '[]', "
+            "'[]', 0, '2026-01-01 00:00:00', '2026-01-01 00:00:00')"))
+    migrate("head")
+    with database.connect() as connection:
+        people = connection.execute(text("SELECT name, email FROM person ORDER BY id")).all()
+    # Asha already had a person with her address; Ben and the two usernames that are not addresses were added.
+    assert [(n, e) for n, e in people] == [("Asha Rao", "a@x.com"), ("Ben", "b@x.com"), ("Cleo", None), ("Dev", None)]

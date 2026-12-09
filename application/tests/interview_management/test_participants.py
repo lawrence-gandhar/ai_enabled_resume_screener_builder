@@ -7,6 +7,7 @@ from service_kit.errors import AppError
 from app.modules.interview_management.models import Assignment, Participant
 from app.modules.interview_management.participants.authenticator import ParticipantAuthenticator
 from app.modules.interview_management.participants.passwords import generate_password, hash_password, password_matches
+from app.modules.interview_management.participants.service import ParticipantService
 
 SECRET = "open-sesame-42"
 
@@ -40,6 +41,25 @@ def test_a_password_is_stored_only_as_a_hash(run):
         assert shown == SECRET and SECRET not in str(vars(await services.participants.get(row.id)))
         assert [e.action for e in events] == ["participant.create"] and events[0].target == "asha@x.com"
         assert SECRET not in str([vars(e) for e in events])
+
+    run(scenario)
+
+
+def test_a_new_participant_is_put_on_the_people_list_with_their_name_and_username_as_email(run):
+    class People:
+        def __init__(self):
+            self.added = []
+
+        async def ensure(self, name, email):
+            self.added.append((name, email))
+
+    async def scenario(services):
+        people = People()
+        participants = ParticipantService(services.repository, services.audit, "admin", people)
+        await participants.create("admin", form(name="Diwakar Ojha", username="Diwakar.Ojha@x.com", kind="staff"))
+        assert people.added == [("Diwakar Ojha", "diwakar.ojha@x.com")]
+        await errors(participants.create("admin", form(username="diwakar.ojha@x.com")))  # refused: nothing added
+        assert len(people.added) == 1
 
     run(scenario)
 
