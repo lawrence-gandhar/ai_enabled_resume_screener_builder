@@ -38,6 +38,8 @@ MESSAGES = {
     "bad_parent": "Choose a top-level category as the parent.",
     "parent_has_courses": "This category already has courses, so it cannot be split into sub-categories.",
     "has_learners": "Learners are enrolled in this course, so it cannot be deleted.",
+    "import_busy": "An import is already running for this course.",
+    "import_too_big": "This PDF has more topics or lessons than one import allows.",
 }
 
 # What the Admin is told where it differs from what the author is told.

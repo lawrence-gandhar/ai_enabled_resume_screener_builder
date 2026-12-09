@@ -161,6 +161,25 @@ class Image(Base):
     content_type: Mapped[str] = mapped_column(Text)
 
 
+class ImportJob(Base):
+    """A PDF being turned into the topics and lessons of a course. The owner is a participant ID."""
+
+    __tablename__ = "academy_import"
+
+    id: Mapped[str] = primary_id()
+    course_id: Mapped[str] = owner("academy_course")
+    owner_id: Mapped[str] = mapped_column(Text)
+    who: Mapped[str] = mapped_column(Text, default="")  # the audit label of whoever started it
+    filename: Mapped[str] = mapped_column(Text, default="")
+    status: Mapped[str] = mapped_column(Text, default="queued")  # queued, processing, done or failed
+    error_code: Mapped[str] = mapped_column(Text, default="")
+    topics: Mapped[int] = mapped_column(Integer, default=0)
+    lessons: Mapped[int] = mapped_column(Integer, default=0)
+    plain: Mapped[int] = mapped_column(Integer, default=0)  # lessons that kept the PDF's own text
+    created_at: Mapped[datetime] = created()
+    updated_at: Mapped[datetime] = updated()
+
+
 class Enrolment(Base):
     """A learner's place in a course. The learner is a participant ID, so no foreign key."""
 

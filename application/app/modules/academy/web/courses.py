@@ -7,7 +7,7 @@ from litestar import Controller, Request, get, post
 from litestar.response import Redirect, Response, Template
 from service_kit.app import SECURITY_HEADERS
 from service_kit.auth.guards import require
-from service_kit.web import app_page, redirect, refused
+from service_kit.web import app_page, page, redirect, refused
 
 from app.modules.academy import authors
 from app.modules.academy.courses.content import FRAMES
@@ -17,7 +17,7 @@ from app.modules.academy.presenters.admin import PATH as ADMIN_COURSES
 from app.modules.academy.errors import message
 from app.modules.academy.permissions import Permission
 from app.modules.academy.presenters import courses as present, learning as learn, ratings as rate, reviews as review
-from app.modules.academy.web.common import author as _author, me as _me, not_found, go, panel, services, text as _text, who as _who
+from app.modules.academy.web.common import author as _author, htmx, me as _me, not_found, go, panel, services, text as _text, who as _who
 from app.modules.academy.web.media import ranged
 from app.modules.academy.web.rating_view import course_ratings
 from app.modules.academy.web.staff import CATALOG, CREATED
@@ -194,7 +194,8 @@ class CourseController(Controller):
                         selected=chosen, tools=present.lesson_tools(chosen.row) if chosen and shown.editable else None,
                         base=base, back=back,
                         buttons=present.header_buttons(await reviews.actions(found.course, me, False)),
-                        history=review.timeline(await reviews.timeline(course_id)), editor=editor)
+                        history=review.timeline(await reviews.timeline(course_id)), editor=editor,
+                        importing=present.import_view(await services(request).imports.latest(me, course_id), base))
         return _page_policy(response, editor["nonce"] if editor else "") if chosen else response
 
     @post("/courses/{course_id:str}/move", status_code=200)
@@ -350,6 +351,37 @@ class CourseController(Controller):
         if not saved:
             raise _missing()
         return Response({"saved": True})
+
+    @post("/courses/{course_id:str}/import", status_code=200)
+    async def import_pdf(self, request: Request, course_id: str) -> Response | Template:
+        """Start importing an uploaded PDF into the course; a refusal shows on the edit page."""
+        upload = (await request.form()).get("pdf")
+        me = await _author(request)
+        if me is None:
+            raise _missing()
+        try:
+            if not hasattr(upload, "read"):
+                raise Rejected("not_pdf")
+            started = await services(request).imports.start(me, await _who(request, me), course_id,
+                                                            upload.filename or "", await upload.read())
+        except Rejected as refusal:
+            return await self._edit(request, course_id, message(refusal.code))
+        if started is None:
+            raise _missing()
+        return _edit_address(course_id, "import_started")
+
+    @get("/courses/{course_id:str}/import/status")
+    async def import_status(self, request: Request, course_id: str) -> Template:
+        """The import card's status; the page polls it while the job runs and reloads when it ends."""
+        me = await _author(request)
+        found = await services(request).courses.view(me, course_id) if me else None
+        if found is None or found.course.owner_id != me:
+            raise _missing()
+        view = present.import_view(await services(request).imports.latest(me, course_id), f"{PATH}/{course_id}")
+        response = page(request, "academy_import_region.html", importing=view)
+        if htmx(request) and view is not None and not view["polling"]:
+            response.headers["HX-Refresh"] = "true"
+        return response
 
     @post("/courses/{course_id:str}/images", status_code=200)
     async def add_image(self, request: Request, course_id: str) -> Response:

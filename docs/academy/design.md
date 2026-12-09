@@ -208,6 +208,65 @@ the player address is built from it, so nothing else can be embedded. Uploads (M
 share `academy_image` and its folder with pictures, are copied to disk in pieces, and are served with byte ranges to
 people who can open the course. Only lesson pages add `frame-src` for the two players to the security policy.
 
+## PDF import (2026-12-09)
+
+**Why.** Writing a course lesson by lesson is slow. An author uploads a PDF and gets the course content filled in; a
+complete guide also gets its topics and lessons from its table of contents. The author then edits the result.
+
+**Goals.** Content of the PDF shows as normal, editable lesson blocks; a guide's contents become topics and lessons;
+an import never ends empty or breaks the course. **Non-goals.** Scanned PDFs (no OCR), tables as real tables, a preview
+or approval step before creating (may come later if bad outlines are common), re-importing into existing lessons.
+**Anti-goal.** Silently losing or inventing text.
+
+**Approaches.** (1) Background import that fills the course directly; (2) the same with an outline preview first;
+(3) import inside the upload request. **Chosen: 1** (decided with the owner, 2026-12-09): it copes with long guides
+and the outline is easy to fix in the editor afterwards. 3 would time out once the AI step is added. The owner also
+chose the plain-text conversion *and* AI cleaning together.
+
+**Flow.** *Import PDF* on the course edit page (author only, course editable, same rules as adding a lesson) takes one
+PDF, checked with `check_pdf` and the upload limit, saved in the academy files folder by ID. A row in
+`academy_import` (course, status `queued`/`processing`/`done`/`failed`, error code, counts) is queued with
+`ai_kit.jobs.submit` as job kind `academy.import`; the page shows its status and refreshes until it ends. The worker:
+1. **Outline.** PDF bookmarks give entries (title, level, start page). Without bookmarks, the model reads the
+   printed contents page; without that, the whole PDF is one lesson titled like the file.
+2. **Mapping.** With two or more top-level entries, each becomes a topic and its sub-entries become lessons (a
+   top-level entry without sub-entries: see the rule below). Deeper levels become
+   headings inside their lesson. A flat or missing outline gives lessons without topics.
+3. **Text.** `pypdf` extracts each entry's page range; pictures large enough to matter are kept as `image` blocks
+   (stored like editor uploads).
+4. **Blocks.** Plain conversion makes headings, paragraphs, lists and code blocks by simple rules (joined wrapped
+   lines, bullets, numbers, indented code). Then, section by section (sized to `llm_context_size`), the model
+   restructures the text into the existing block types through `LanguageModel.generate` with a schema. Its output
+   goes through `courses/content.parse` like anything the editor sends, so nothing unsafe is stored. If the model is
+   not configured, fails, or its text differs too much from the source (words dropped or added), that section keeps
+   the plain conversion.
+5. **Create.** Topics and lessons are added as sections finish, so a failure leaves what was done. The import row
+   records counts and any sections that kept plain text; the page lists them.
+
+**Rule for top-level entries with no children** when others have children: it becomes a topic holding one lesson of the
+same title. (my call, keeps every lesson inside a topic in a guided course)
+
+**Limits (my calls).** The PDF may not exceed the academy upload limit and `max_pages` is raised for imports (own
+setting, default 300); at most 100 topics and 500 lessons per import; an encrypted or textless PDF fails with a
+clear reason (`unreadable_pdf`, `no_text`). The import is refused while another import of the course is running.
+The uploaded PDF is deleted when the import ends.
+
+**Where.** Module `academy` only: `courses/pdf_import/` (outline, convert, clean, service), the job handler registered
+with the module like the other job kinds, a route and a panel on the course edit page using existing ui_kit
+components (`form_field` file type, `badge`, `progress`), migration `0030`, tests beside the others. No new dependency.
+`docs` and README are updated with the change.
+
+**As built.** `academy_import` (migration `0030`) holds the row (`who` is the audit label; `plain` counts lessons that
+kept the plain conversion); job kind `academy.import`; setting `ACADEMY_IMPORT_MAX_PAGES` (default 300). The model comes
+from the same live gateway settings as the other modules (`LiveGatewayClient`), and the prompt size follows
+`llm_context_size`. A section the model changed by more than 5 % of its words keeps the plain blocks. A top-level entry
+whose first sub-entry starts on a later page gets a lesson of its own title for the pages before it. Deeper bookmarks
+are applied by turning a paragraph whose text equals the bookmark into a heading, so no text is duplicated. The status
+card on the edit page polls `GET /academy/courses/{id}/import/status` and reloads the page (HX-Refresh) when the job
+ends; the start route is `POST /academy/courses/{id}/import` (field `pdf`). Audit label: "Imported PDF into course"
+(the topics and lessons it makes are also audited as "Changed lessons"). Messages added: `import_busy`,
+`import_too_big`.
+
 ## Left to the builder
 Page layout with ui_kit components (new components, such as the dropdown group and a rating control, get their own folder and CSS); permission names; migration numbering (next after 0024); table names.
 
