@@ -36,6 +36,17 @@
   {% else %}
   {% call card("Status") %}<p class="p-3 mb-0">Status: {{ badge({"label": course.status, "tone": course.status_tone}) }}</p>{% endcall %}
   {% if course.editable %}
+  {% call card("Import from PDF") %}
+  <div class="p-3">
+    <p class="text-muted">Upload a PDF to fill this course. A guide with a table of contents becomes topics and lessons; any other PDF becomes one lesson. Imported pages can be edited like any lesson.</p>
+    {% include "academy_import_region.html" %}
+    <form method="post" action="{{ base }}/import" enctype="multipart/form-data" novalidate>
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+      {{ form_field({"name": "pdf", "id": "import-pdf", "label": "PDF file", "type": "file", "accept": ".pdf,application/pdf", "required": true}) }}
+      {% call form_actions() %}<button type="submit" class="btn btn-primary ui-button"><i class="las la-file-import"></i>Import PDF</button>{% endcall %}
+    </form>
+  </div>
+  {% endcall %}
   {% call card("Details") %}
   <form method="post" action="{{ base }}" novalidate class="p-3">
     <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">

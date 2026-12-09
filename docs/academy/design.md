@@ -256,6 +256,17 @@ with the module like the other job kinds, a route and a panel on the course edit
 components (`form_field` file type, `badge`, `progress`), migration `0030`, tests beside the others. No new dependency.
 `docs` and README are updated with the change.
 
+**As built.** `academy_import` (migration `0030`) holds the row (`who` is the audit label; `plain` counts lessons that
+kept the plain conversion); job kind `academy.import`; setting `ACADEMY_IMPORT_MAX_PAGES` (default 300). The model comes
+from the same live gateway settings as the other modules (`LiveGatewayClient`), and the prompt size follows
+`llm_context_size`. A section the model changed by more than 5 % of its words keeps the plain blocks. A top-level entry
+whose first sub-entry starts on a later page gets a lesson of its own title for the pages before it. Deeper bookmarks
+are applied by turning a paragraph whose text equals the bookmark into a heading, so no text is duplicated. The status
+card on the edit page polls `GET /academy/courses/{id}/import/status` and reloads the page (HX-Refresh) when the job
+ends; the start route is `POST /academy/courses/{id}/import` (field `pdf`). Audit label: "Imported PDF into course"
+(the topics and lessons it makes are also audited as "Changed lessons"). Messages added: `import_busy`,
+`import_too_big`.
+
 ## Left to the builder
 Page layout with ui_kit components (new components, such as the dropdown group and a rating control, get their own folder and CSS); permission names; migration numbering (next after 0024); table names.
 

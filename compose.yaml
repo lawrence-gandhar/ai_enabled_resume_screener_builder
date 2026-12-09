@@ -31,6 +31,8 @@ x-app-env: &app-env
   # Interview Management
   INTERVIEW_MAX_PAGES: ${INTERVIEW_MAX_PAGES:-200}
   PORTAL_URL: ${PORTAL_URL:-http://localhost:${PORTAL_PORT:-8001}}
+  # Academy
+  ACADEMY_IMPORT_MAX_PAGES: ${ACADEMY_IMPORT_MAX_PAGES:-300}
   # Settings: where the portal listens, shown read-only (Docker fixes it at start-up). The web
   # container gets them only so the Settings page can show them; change them here, then restart.
   PORTAL_BIND: ${PORTAL_BIND:-127.0.0.1}

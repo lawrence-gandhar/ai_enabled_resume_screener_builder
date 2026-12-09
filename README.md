@@ -380,6 +380,15 @@ Admin, with the username and password the Admin gave them on the **Participants*
      Vimeo link. Uploads live in the academy files volume, so it and its backups grow quickly; they are not converted, so
      use a codec browsers play (H.264 or VP9). Lesson pages may embed players from `youtube-nocookie.com` and
      `player.vimeo.com` only, and linked videos need internet access.
+   - **Import from PDF**: on a course's edit page (before you pick a lesson), the **Import from PDF** card takes a PDF
+     and fills the course in the background (a job on the worker, status shown on the page and refreshed every few
+     seconds). A PDF with bookmarks gives topics (top-level entries) and lessons (their sub-entries; deeper entries become
+     headings); one without bookmarks is read for a printed table of contents by the AI model, and failing that becomes a
+     single lesson. Text becomes editable blocks (headings, paragraphs, lists, code) and large pictures are kept as
+     images. If the AI model is configured, it tidies each section; if it is not, is unavailable, or changes the wording,
+     that section keeps the plain conversion and the page says how many did. Limits: the upload limit (`MAX_UPLOAD_MB`),
+     `ACADEMY_IMPORT_MAX_PAGES` pages (default 300), 100 topics and 500 lessons; scanned PDFs are not read (no OCR); one
+     import at a time per course. The PDF is deleted when the import ends. Upgrading needs migration `0030`.
    **Ratings:** anyone who has enrolled in a course (even if they later left) can rate it from 1 to 5 stars with an
    optional comment on the course page, and can change the rating later (it cannot be removed); the course's author
    cannot rate their own course. The same learners can rate each resource used in one of the course's lessons, except
@@ -571,6 +580,7 @@ changed afterwards in Settings.
 | `ANALYSIS_CONCURRENCY` | CVs analyzed or rated at the same time, 1 to 32 (first-start default 2; then in Settings) |
 | `MAX_UPLOAD_MB`, `MAX_PAGES` | Size of one PDF (1 to 100, default 100); pages in a CV (first-start defaults) |
 | `INTERVIEW_MAX_PAGES` | Pages in an interview document (first-start default) |
+| `ACADEMY_IMPORT_MAX_PAGES` | The most pages in a PDF imported into a course (1 to 2000, default 300) |
 | `ACADEMY_FILES_DIR` | Folder for the PDF files staff add as Academy resources (default `/data/academy`, the `academy_files` volume) |
 
 ## Back up and upgrade

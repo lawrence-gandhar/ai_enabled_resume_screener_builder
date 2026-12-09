@@ -3,14 +3,20 @@
 from pathlib import Path
 
 from ai_kit.files import FileStore
+from ai_kit.jobs import JobQueue
+from ai_kit.llm.base import LanguageModel
+from ai_kit.llm.gateway import gateway_client
+from ai_kit.llm.live import LiveGatewayClient
 from litestar import Request
 from service_kit.app import Resources
 
-from app.module import DashboardSection, ExamGateway, LearningReport, Module
+from app.module import DashboardSection, ExamGateway, LearningReport, LiveSettings, Module
 from app.modules.academy.admin.analytics import AnalyticsService
 from app.modules.academy.admin.service import AdminService
 from app.modules.academy.categories.admin import CategoryAdminService
 from app.modules.academy.categories.service import CategoryService
+from app.modules.academy.courses.pdf_import.clean import Cleaner
+from app.modules.academy.courses.pdf_import.service import KIND as IMPORT_JOB, ImportService
 from app.modules.academy.courses.service import CourseService
 from app.modules.academy.courses.versions import VersionService
 from app.modules.academy.learning.service import EnrolmentService
@@ -41,13 +47,19 @@ def report(module: Module) -> LearningReport:
     return module.state["academy"].admin
 
 
-def build(settings: object, resources: Resources, *, exams: ExamGateway) -> Module:
+def build(settings: object, resources: Resources, *, exams: ExamGateway, queue: JobQueue,
+          model: LanguageModel | None = None, live: LiveSettings | None = None) -> Module:
     repository = Repository(resources.sessions)
     found = ResourceService(repository, FileStore(settings.academy_files_path), resources.audit)
     statuses = StatusService(repository)
     categories = CategoryService(repository)
     images = FileStore(settings.academy_files_path / "images", suffix="")
     courses = CourseService(repository, found, statuses, categories, resources.audit, images)
+    limits = live.view(settings) if live else settings  # limits and prompt sizes read live
+    client = model or (LiveGatewayClient(lambda: live.current().gateway) if live else gateway_client(settings))
+    imports = ImportService(repository, courses, FileStore(settings.academy_files_path / "imports"), queue,
+                            Cleaner(client, lambda: limits.llm_context_size), resources.audit,
+                            lambda: limits.max_upload_mb, lambda: limits.academy_import_max_pages)
     learning = EnrolmentService(repository, resources.audit)
     ratings = RatingService(repository, resources.audit)
     reviews = ReviewService(repository, statuses, resources.audit, exams)
@@ -64,7 +76,7 @@ def build(settings: object, resources: Resources, *, exams: ExamGateway) -> Modu
         audit_actions={"resource.add": "Added resource", "resource.update": "Changed resource",
                        "resource.delete": "Deleted resource",
                        "course.create": "Created course", "course.update": "Changed course",
-                       "course.delete": "Deleted course", "lesson.change": "Changed lessons",
+                       "course.delete": "Deleted course", "course.import": "Imported PDF into course", "lesson.change": "Changed lessons",
                        "enrolment.enrol": "Enrolled in course", "enrolment.start": "Started course",
                        "enrolment.pause": "Paused course", "enrolment.resume": "Resumed course",
                        "enrolment.unenrol": "Left course", "rating.save": "Saved rating",
@@ -83,7 +95,8 @@ def build(settings: object, resources: Resources, *, exams: ExamGateway) -> Modu
                                          AdminService(repository, resources.audit, exams, statuses, categories, images), statuses, categories, reviews,
                                          CategoryAdminService(repository, resources.audit),
                                          AnalyticsService(repository, statuses, categories),
-                                         VersionService(repository, statuses, resources.audit))},
+                                         VersionService(repository, statuses, resources.audit), imports)},
+        jobs={IMPORT_JOB: imports.run},
         dashboard=_dashboard,
         templates=Path(__file__).parent / "templates",
     )

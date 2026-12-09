@@ -1,0 +1,7 @@
+{% from "job_progress/job_progress.html" import job_progress %}
+<div id="import-region"{% if importing and importing.polling %} hx-get="{{ importing.refresh }}" hx-trigger="every 3s" hx-swap="outerHTML"{% endif %}>
+  {% if importing %}
+    {% if importing.tone == "busy" %}{{ job_progress(importing.text, 0, 0) }}
+    {% else %}<div class="alert alert-{{ importing.tone }} mb-2" role="status">{{ importing.text }}{% if importing.detail %}<br>{{ importing.detail }}{% endif %}</div>{% endif %}
+  {% endif %}
+</div>

@@ -8,12 +8,13 @@ from ui_kit import Action, Actions, Badge, Column, Field, Stacked, Table
 from app.modules.academy.categories.service import CategoryChoice
 from app.modules.academy.courses.content import embed
 from app.modules.academy.courses.service import CourseView, LessonView, frozen
-from app.modules.academy.models import Course, CourseStatus, Resource
+from app.modules.academy.errors import message
+from app.modules.academy.models import Course, CourseStatus, ImportJob, Resource
 
 PATH = "/academy/courses"
 CREATED = "/academy/created"
 CREATED_NOTICES = {"created": "Course created.", "deleted": "Course deleted."}
-EDIT_NOTICES = {"saved": "Saved."}
+EDIT_NOTICES = {"saved": "Saved.", "import_started": "The PDF is being imported. The lessons appear here as they are made."}
 FORMER = "Former staff member"
 
 
@@ -263,3 +264,25 @@ def selected(view: CourseView, base: str, lesson_id: str) -> Selected | None:
                             f"{base}?lesson={rows[index + 1].id}" if index + 1 < len(rows) else "",
                             page_blocks(view.lessons[index]), view.lessons[index].blocks)
     return None
+
+
+def _count(number: int, word: str) -> str:
+    return f"{number} {word}" + ("" if number == 1 else "s")
+
+
+def import_view(row: ImportJob | None, base: str) -> dict | None:
+    """What the import card says about the course's newest import; None before the first."""
+    if row is None:
+        return None
+    view = {"refresh": f"{base}/import/status", "polling": False, "detail": ""}
+    if row.status in ("queued", "processing"):
+        view |= {"polling": True, "tone": "busy", "text": "Importing the PDF. This can take several minutes."}
+    elif row.status == "failed":
+        view |= {"tone": "danger", "text": message(row.error_code or "internal_error")}
+    else:
+        made = _count(row.lessons, "lesson")
+        view |= {"tone": "success", "text": f"Created {_count(row.topics, 'topic') + ' and ' if row.topics else ''}{made}."}
+    if row.status != "queued" and row.lessons and row.plain:
+        view["detail"] = (f"{_count(row.plain, 'section')} kept {'its' if row.plain == 1 else 'their'} original text "
+                          "because the PDF could not be tidied. Check them in the editor.")
+    return view

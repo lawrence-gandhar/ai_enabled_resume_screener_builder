@@ -7,6 +7,7 @@ from app.modules.academy.admin.analytics import AnalyticsService
 from app.modules.academy.admin.service import AdminService
 from app.modules.academy.categories.admin import CategoryAdminService
 from app.modules.academy.categories.service import CategoryService
+from app.modules.academy.courses.pdf_import.service import ImportService
 from app.modules.academy.courses.service import CourseService
 from app.modules.academy.courses.versions import VersionService
 from app.modules.academy.learning.service import EnrolmentService
@@ -30,3 +31,4 @@ class Services:
     category_admin: CategoryAdminService
     analytics: AnalyticsService
     versions: VersionService
+    imports: ImportService
