@@ -7,7 +7,7 @@ One web application, running in Docker, made of modules:
 | Data Management | Stores PostgreSQL connections, with encrypted passwords |
 | Resume Builder | Analyzes PDF CVs, rates the CVs you choose against requirements and generates tailored CVs |
 | Interview Management | Stores PDF documents, writes interview questions from them, and manages the people invited to tests |
-| Staff Learning | Lets staff take tests as often as they like, see their growth by requirement and download study materials; the Admin follows each person's progress |
+| Staff Learning | Lets staff take tests as often as they like, see their growth by requirement on a chart and download study materials; the Admin follows each person's progress. Staff see **Dashboard**, then an **Academy** dropdown that also holds **Tests** and **My results** |
 | Academy | Staff-made courses and resources for staff to learn from. Staff have the Academy menu, a working **Resources** page (add a PDF or a link, edit, share, delete, download, and read what others shared), and **Create Course** and **Course Catalog** (create a course of topics and lessons in a category, submit it for review, read other staff's approved courses), **Reviews** (courses assigned to you to review), and **My Learning** (enrol, start, pause, resume and leave a course, mark lessons done and follow progress), and **ratings** (stars and comments on courses and the resources used in them; averages for all, comments for the author), plus the Admin's **Academy** dropdown (Analytics, Categories, Courses, Resources), where the Admin also writes and publishes courses without review |
 | Settings | Sets the AI gateway, upload limits and the portal's link address from the browser, without a Docker restart |
 
@@ -45,6 +45,37 @@ Advanced, then Proceed. In production, put a real certificate in `certs/portal.c
   recovered without it.
 
 ## Resume Builder
+
+A person's page is in tabs, with **Details** open first: Details, Skills, Experience, Education, Certifications,
+Projects, Other details, Uploaded CVs and Ratings. A tab with nothing in it says so; a count shows on the ones
+that have something. The page keeps your tab when it refreshes itself during background work.
+
+### Fetch a profile from IEMS
+
+**Fetch profile**, beside **All people** on a person's page, asks IEMS (the company's employee system) for that person's
+profile by their email, and fills the page: name, headline, location, summary, skills, certifications, projects,
+experience, the IEMS employee ID and the photo. Set the address and key in `.env` and restart the web service:
+
+```
+IEMS_BASE_URL=http://teamtracking.local
+IEMS_HOST=teamtracking.local     # the name the web container is told to resolve,
+IEMS_HOST_IP=192.168.9.213       # and the address it resolves to
+IEMS_API_KEY=...                 # a secret: keep it in .env, never commit it
+```
+
+- Only the **web** service gets the key; the test portal and the worker do not.
+- It is read-only. Fetching again **replaces** what an earlier fetch added, so nothing is duplicated, and the photo is
+  replaced too (removed if IEMS has none any more; kept if the download fails). Rows from CVs and from the BA team are
+  never changed, and an item a CV already has is not added twice. Rows from IEMS show **From IEMS**; a previous
+  employer shows **Confidential employer**, as IEMS asks that it is not used in client-facing CVs without approval.
+- Name, headline, summary and location from IEMS are kept as corrected by hand, so a later CV upload does not overwrite them.
+- The **whole** reply is kept in PostgreSQL, in `person_iems_profile` (`jsonb`, one row per person, replaced on each
+  fetch), without the photo's expiring link. **View the full IEMS data (JSON)** on the Details tab shows it.
+- The **photo** is a file, in the `resume_files` volume under `photos/`, not in the database: back that volume up with
+  the database. Fetch profile brings it back if it is lost.
+- Each fetch is in the audit log (`person.fetch`). Every failure has its own message: wrong key, no such employee,
+  rate limit, service off, unreachable.
+- Upgrading needs migrations `0032` (adds the existing participants to People) and `0033` (the IEMS table).
 
 ### Connect the AI gateway
 
@@ -87,7 +118,9 @@ The model runs only when you press **Analyze selected**, **Analyze all**, **Anal
    and never asks the model. A criterion not checked is shown as **Not checked**, not as failed.
 
 **People** shows each person's skills and the five best requirements they fit, with **+N more** for
-the rest. A person's page shows which requirements each CV fits and every score.
+the rest. Everyone added under **Participants** is on the People list too (matched by email, so a CV uploaded
+later with the same address joins them). People who were participants before this existed were added once, by
+migration `0032`. A person's page shows which requirements each CV fits and every score.
 
 ### Batches: side by side, pause and retry
 
@@ -329,7 +362,7 @@ Admin, with the username and password the Admin gave them on the **Participants*
 | Role | Signs in at | Sees |
 |---|---|---|
 | Admin | The Admin app | Everything, plus the **Academy** dropdown (Analytics, Categories, Courses, Resources, Study materials, Staff progress) |
-| Staff | The Admin app | Only their own menu: **Dashboard**, **Tests**, **My results** and an **Academy** dropdown (**My Learning**, **Course Catalog**, **Create Course**, **Resources**, **Reviews**). No Admin page opens for them |
+| Staff | The Admin app | Only their own menu: **Dashboard**, then an **Academy** dropdown (**My Learning**, **Course Catalog**, **Create Course**, **Resources**, **Reviews**, **Tests**, **My results**). No Admin page opens for them |
 | Candidate | The test portal | Only their assigned tests. A candidate cannot sign in to the Admin app |
 
 1. **Make someone staff:** on **Participants**, edit a candidate and choose **Staff** (or add the person as
@@ -581,6 +614,8 @@ changed afterwards in Settings.
 | `PORTAL_COOKIE_SECURE`, `PORTAL_PROXY_IPS` | For a portal behind HTTPS |
 | `PORTAL_SUBNET_PREFIX` | The portal's Docker network, if `172.31.250` is already in use |
 | `COOKIE_SECURE` | `true` (the default): the web pages use HTTPS |
+| `IEMS_BASE_URL`, `IEMS_API_KEY` | The company's employee system for [Fetch profile](#fetch-a-profile-from-iems); empty switches it off |
+| `IEMS_HOST`, `IEMS_HOST_IP` | The host name the web container resolves for IEMS, and its address |
 | `ALLOWED_DB_HOSTS` | Optional list of database hosts that may be connected to |
 | `LLM_URL` | Address of the AI gateway (first-start default; then in Settings) |
 | `LLM_CHAT_KEY`, `LLM_EMBED_KEY` | API keys from the portal, one per service (secret; first-start defaults) |
@@ -598,7 +633,7 @@ Back up the database and the uploaded files before an upgrade:
 
 ```bash
 docker compose exec -T postgres pg_dump -U postgres resume_screener > ../backup.sql
-docker compose cp web:/data/resumes ../resume-files-backup
+docker compose cp web:/data/resumes ../resume-files-backup   # includes photos/, the IEMS photos
 docker compose cp web:/data/interview ../interview-files-backup
 docker compose cp web:/data/academy ../academy-files-backup
 ```
