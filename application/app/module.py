@@ -162,7 +162,8 @@ class ExamGateway(Protocol):
 
     async def save_answer(self, participant_id: str, attempt_id: str, question_id: str, option: int) -> bool: ...
 
-    async def submit(self, participant_id: str, attempt_id: str, choices: dict[str, int]) -> AttemptView | None: ...
+    async def submit(self, participant_id: str, attempt_id: str, choices: dict[str, int],
+                     violation: str = "") -> AttemptView | None: ...
 
     async def attempts(self, participant_id: str) -> list[AttemptView]:
         """Finished attempts, newest first."""

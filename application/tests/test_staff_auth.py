@@ -76,6 +76,13 @@ def test_staff_signs_in_and_sees_only_staff_menu(admin, web):
         assert get(web, admin_entry).status_code == 403
 
 
+def test_the_page_header_shows_the_staff_members_name_not_the_session_id(admin, web):
+    row = staff(admin, "sam")
+    sign_in(web, "sam", SECRET)
+    page = unescape(web.get("/", follow_redirects=True).text)
+    assert "Sam" in page and row.session_stamp not in page
+
+
 @pytest.mark.parametrize("path", ADMIN_ONLY)
 def test_staff_gets_403_on_interview_results_audit_and_settings(admin, web, path):
     staff(admin)

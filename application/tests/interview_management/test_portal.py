@@ -111,7 +111,7 @@ def test_a_participant_sees_only_their_assigned_tests(client, admin):
     assert sign_in(client).headers["location"] == "/"
     page = client.get("/").text
     assert "My tests" in page and "Python developer" in page and f'href="/tests/{mine}"' in page
-    assert "Data analyst" not in page and "asha" in page and "Log out" in page
+    assert "Data analyst" not in page and "Asha" in page and "Log out" in page
     assert "ui-sidebar__link" not in page and 'id="panel"' not in page
     opened = unescape(client.get(f"/tests/{mine}").text)
     assert "Python developer" in opened and "This test isn't open yet." in opened and "My tests" in opened

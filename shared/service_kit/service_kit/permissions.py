@@ -13,6 +13,11 @@ class Actor:
     is_admin: bool = False
     session_id: str = ""  # what the session keeps; empty means the name
     staff: bool = False  # signed in as staff: drives the menu only, the checker decides access
+    label: str = ""  # the person's own name, shown in the page header; empty means the name
+
+    @property
+    def display(self) -> str:
+        return self.label or self.name
 
 
 class PermissionChecker(Protocol):

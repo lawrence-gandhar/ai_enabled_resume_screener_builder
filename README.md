@@ -21,11 +21,14 @@ Requires Docker with Docker Compose, and access to an OpenAI-compatible AI gatew
 
 ```bash
 python3 scripts/init_env.py      # once: creates .env (random secrets; PostgreSQL is postgres / 1234)
+scripts/portal_cert.sh localhost # once: a self-signed HTTPS certificate in certs/ (use this computer's IP to share it)
 docker compose up -d --build
 ```
 
-Open http://localhost:8000 (or your `WEB_PORT`) and log in with `ADMIN_USERNAME` and `ADMIN_PASSWORD`
-from `.env`.
+Open https://localhost:8000 (or your `WEB_PORT`) and log in with `ADMIN_USERNAME` and `ADMIN_PASSWORD`
+from `.env`. Both web pages use HTTPS, because browsers allow the camera and screen sharing (used to
+proctor tests) only on secure pages. The certificate is self-signed, so the browser warns once: choose
+Advanced, then Proceed. In production, put a real certificate in `certs/portal.crt` and `certs/portal.key`.
 
 | Task | Command |
 |---|---|
@@ -34,7 +37,7 @@ from `.env`.
 | Apply a change in `.env` | `docker compose up -d` |
 | Follow background jobs | `docker compose logs -f worker` |
 
-- Participants use the [test portal](#test-portal) at http://localhost:8001.
+- Participants use the [test portal](#test-portal) at https://localhost:8001.
 - Both ports are reachable from this computer only, unless you change `WEB_BIND` or `PORTAL_BIND`.
 - Set a strong `POSTGRES_PASSWORD` outside local development. Changing it after the first start does
   not change the password stored in the database.
@@ -234,7 +237,13 @@ approve questions, add and assign participants, and open the test. They take it 
 - Under each question the page says **Saving…**, **Saved** or **Not saved**; a save with no answer
   after 8 seconds counts as not saved.
 - Deleting a requirement closes its test; a running attempt is marked on the answers already saved.
-- The test portal does not watch for other tabs or help from others.
+- **Tests are proctored**, in the test portal and for staff. Before a test starts the page asks for the
+  camera and the **entire screen**, then runs full screen. Leaving the test submits it at once: another
+  tab or window, leaving full screen, or stopping the camera or screen share. The answers saved so far
+  count, and the audit log records `test.violation` with the reason (`tab_hidden`, `window_blur`,
+  `fullscreen_exit`, `camera_stopped` or `screen_share_stopped`). The checks run in the browser, so they
+  deter and record rather than strictly enforce. Nobody watches the camera: it is shown only to the
+  person taking the test.
 
 **Read every question before approving it.** A question is kept only if its quote really is in a
 document, but that does not prove the marked answer is right or the other options are wrong.
@@ -255,7 +264,7 @@ document, but that does not prove the marked answer is right or the other option
 
 ### Test portal
 
-Participants log in at http://localhost:8001 (or your `PORTAL_PORT`), a separate web page that has
+Participants log in at https://localhost:8001 (or your `PORTAL_PORT`), a separate web page that has
 none of the Admin's pages. It accepts participant accounts only, is given neither the Admin password
 nor `ENCRYPTION_KEY`, and runs on its own Docker network with only the database and Redis.
 
@@ -277,10 +286,10 @@ For a network you trust, without an HTTPS server. In `.env`, using this computer
 
 ```
 PORTAL_BIND=0.0.0.0
-PORTAL_URL=http://192.168.1.20:8001
+PORTAL_URL=https://192.168.1.20:8001
 ```
 
-Keep `COOKIE_SECURE=false` (or set `PORTAL_COOKIE_SECURE=false`), leave `PORTAL_PROXY_IPS` unset and run
+Make the certificate for that address (`scripts/portal_cert.sh 192.168.1.20`), leave `PORTAL_PROXY_IPS` unset and run
 `docker compose up -d` (needed for `PORTAL_BIND`). Others on the network open the portal address. Once you
 have pressed **Reload settings**, change the portal address in [Settings](#settings-page), not in `.env`.
 
@@ -292,8 +301,8 @@ have pressed **Reload settings**, change the portal address in [Settings](#setti
 
 ### Open the portal to other computers
 
-The portal listens on this computer only until you change `PORTAL_BIND`. **No HTTPS server is included**, and without HTTPS
-passwords cross the network in the clear. To open it:
+The portal listens on this computer only until you change `PORTAL_BIND`. It serves HTTPS with the certificate in `certs/`
+(self-signed unless you replace it). To put it behind your own HTTPS server instead:
 
 1. Put an HTTPS server (a reverse proxy) in front of port `PORTAL_PORT`.
 2. Set the portal address in Settings (or `PORTAL_URL` in `.env` before the first Reload) to the address
@@ -571,7 +580,7 @@ changed afterwards in Settings.
 | `PORTAL_URL` | The address test links start with (first-start default; then in Settings) |
 | `PORTAL_COOKIE_SECURE`, `PORTAL_PROXY_IPS` | For a portal behind HTTPS |
 | `PORTAL_SUBNET_PREFIX` | The portal's Docker network, if `172.31.250` is already in use |
-| `COOKIE_SECURE` | `false` for plain HTTP, `true` behind HTTPS |
+| `COOKIE_SECURE` | `true` (the default): the web pages use HTTPS |
 | `ALLOWED_DB_HOSTS` | Optional list of database hosts that may be connected to |
 | `LLM_URL` | Address of the AI gateway (first-start default; then in Settings) |
 | `LLM_CHAT_KEY`, `LLM_EMBED_KEY` | API keys from the portal, one per service (secret; first-start defaults) |
@@ -596,6 +605,10 @@ docker compose cp web:/data/academy ../academy-files-backup
 
 The copies contain personal data. Keep them out of the repository and delete them when no longer
 needed.
+
+Migration `0031` changes every table's key: the old text `id` is kept as `uuid` (unique, and what other tables and links
+refer to) and a new integer `id` becomes the primary key, numbered in creation order. Nothing is dropped, so links and
+sessions stay valid; the app still reads `uuid` as the row's `.id`. The page header shows a person's name, not their id.
 
 Then, with the new code checked out, run `docker compose up -d --build`. The database is upgraded
 automatically; text columns become `TEXT` and keep their data. The same step creates the tables LangGraph saves batch progress in. Upgrading from a version that rated CVs automatically **clears earlier scores**;

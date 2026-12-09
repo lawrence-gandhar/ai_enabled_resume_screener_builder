@@ -98,7 +98,7 @@ class StaffController(Controller):
         found, me = services(request), await _me(request)
         choices = {name[2:]: int(value) for name, value in data.items()
                    if name.startswith("q_") and value in CHOICES}
-        if await found.exams.submit(me, attempt_id, choices) is None:
+        if await found.exams.submit(me, attempt_id, choices, str(data.get("violation", ""))) is None:
             return _missing(request, f"{PATH}/tests")
         return Redirect(f"{PATH}/attempts/{attempt_id}/result", status_code=303)
 

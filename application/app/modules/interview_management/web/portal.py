@@ -30,7 +30,7 @@ async def _assigned(request: Request, assignment_id: str) -> tuple[Participant, 
 
 def _page(request: Request, participant: Participant, template: str, title: str, status_code: int = 200,
           **context) -> Template:
-    return page(request, template, status_code, title=title, actor_name=participant.username, **context)
+    return page(request, template, status_code, title=title, actor_name=participant.name, **context)
 
 
 def _missing(request: Request, participant: Participant) -> Template:
@@ -135,7 +135,7 @@ async def submit(request: Request, assignment_id: str, data: FormData) -> Redire
     if attempt and attempt.id == data.get("attempt"):
         choices = {name[2:]: int(value) for name, value in data.items()
                    if name.startswith("q_") and value in {"0", "1", "2", "3"}}
-        await attempts.submit(participant.id, attempt.id, choices)
+        await attempts.submit(participant.id, attempt.id, choices, violation=str(data.get("violation", "")))
     return _back(assignment_id)
 
 

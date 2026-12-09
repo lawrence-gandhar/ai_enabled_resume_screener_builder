@@ -24,6 +24,8 @@ from app.modules.interview_management.repository import Repository
 
 GRACE_SECONDS = 10  # for the last answers to cross the network
 OPTIONS = 4
+# Why the proctoring page ended a test; anything else sent is ignored.
+VIOLATIONS = {"tab_hidden", "window_blur", "fullscreen_exit", "camera_stopped", "screen_share_stopped"}
 
 
 def utc(moment: datetime) -> datetime:
@@ -108,12 +110,19 @@ class AttemptService:
             return False
         return await self._repository.save_answers(attempt.id, {question_id: option}, self._clock())
 
-    async def submit(self, participant_id: str, attempt_id: str, choices: dict[str, int]) -> Attempt:
-        """Finish and mark. Choices sent with it count only if they are in time."""
+    async def submit(self, participant_id: str, attempt_id: str, choices: dict[str, int],
+                     violation: str = "") -> Attempt:
+        """Finish and mark. Choices sent with it count only if they are in time.
+
+        `violation` says the page ended the test because the person left it; it is recorded."""
         attempt = await self._repository.get(Attempt, attempt_id)
         if attempt is None or attempt.participant_id != participant_id:
             raise AppError(ErrorCode.NOT_FOUND, "That attempt does not exist", 404)
         if attempt.status == "open":
+            if violation in VIOLATIONS:
+                participant = await self._repository.get(Participant, participant_id)
+                await self._log(participant.username if participant else "unknown", "violation", attempt,
+                                kind=violation)
             valid = {q: option for q, option in choices.items() if 0 <= option < OPTIONS}
             await self._finish(attempt, valid if self._in_time(attempt) else {})
         return await self._repository.get(Attempt, attempt.id)

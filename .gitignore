@@ -233,3 +233,8 @@ backups/
 # draw.io editor backups
 .$*.bkp
 .$*.dtmp
+
+# Local data backups (contain real CVs / personal data)
+uploads-*/
+resume_screener-*.dump
+certs/
