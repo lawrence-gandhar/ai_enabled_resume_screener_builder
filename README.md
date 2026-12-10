@@ -57,9 +57,9 @@ profile by their email, and fills the page: name, headline, location, summary, s
 experience, the IEMS employee ID and the photo. Set the address and key in `.env` and restart the web service:
 
 ```
-IEMS_BASE_URL=http://teamtracking.local
-IEMS_HOST=teamtracking.local     # the name the web container is told to resolve,
-IEMS_HOST_IP=192.168.9.213       # and the address it resolves to
+IEMS_BASE_URL=https://teamtracking.24livehost.com   # the live site
+IEMS_HOST=                       # only for a name that public DNS does not know (such as
+IEMS_HOST_IP=                    # teamtracking.local + 192.168.9.213); leave both empty for live
 IEMS_API_KEY=...                 # a secret: keep it in .env, never commit it
 ```
 
@@ -615,7 +615,7 @@ changed afterwards in Settings.
 | `PORTAL_SUBNET_PREFIX` | The portal's Docker network, if `172.31.250` is already in use |
 | `COOKIE_SECURE` | `true` (the default): the web pages use HTTPS |
 | `IEMS_BASE_URL`, `IEMS_API_KEY` | The company's employee system for [Fetch profile](#fetch-a-profile-from-iems); empty switches it off |
-| `IEMS_HOST`, `IEMS_HOST_IP` | The host name the web container resolves for IEMS, and its address |
+| `IEMS_HOST`, `IEMS_HOST_IP` | Optional: a host name the web container cannot find in DNS (a local IEMS) and its address; empty for the live site |
 | `ALLOWED_DB_HOSTS` | Optional list of database hosts that may be connected to |
 | `LLM_URL` | Address of the AI gateway (first-start default; then in Settings) |
 | `LLM_CHAT_KEY`, `LLM_EMBED_KEY` | API keys from the portal, one per service (secret; first-start defaults) |
