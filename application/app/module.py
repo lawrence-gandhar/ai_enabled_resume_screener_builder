@@ -35,6 +35,11 @@ class RequirementDirectory(Protocol):
     async def find(self, requirement_id: str) -> RequirementInfo | None: ...
 
 
+class PeopleDirectory(Protocol):
+    async def ensure(self, name: str, email: str) -> None:
+        """Make sure a person with this name and email is on the People list: nothing changes if the email is already there."""
+
+
 T = TypeVar("T")
 
 
@@ -162,7 +167,8 @@ class ExamGateway(Protocol):
 
     async def save_answer(self, participant_id: str, attempt_id: str, question_id: str, option: int) -> bool: ...
 
-    async def submit(self, participant_id: str, attempt_id: str, choices: dict[str, int]) -> AttemptView | None: ...
+    async def submit(self, participant_id: str, attempt_id: str, choices: dict[str, int],
+                     violation: str = "") -> AttemptView | None: ...
 
     async def attempts(self, participant_id: str) -> list[AttemptView]:
         """Finished attempts, newest first."""
@@ -209,9 +215,10 @@ class Module:
     templates: object  # folder
     jobs: dict[str, JobHandler] = field(default_factory=dict)  # by kind, unique across modules
     requirements: RequirementDirectory | None = None  # set by the module that owns requirements
+    people: PeopleDirectory | None = None  # set by the module that owns people
     live: LiveSettings | None = None  # set by the module that owns the settings
     exams: ExamGateway | None = None  # set by the module that owns the exams
-    staff_navigation: tuple[tuple[str, str, str], ...] = ()  # label, address, icon: what staff see
+    staff_navigation: tuple[tuple[str, ...], ...] = ()  # label, address, icon, [dropdown]: what staff see; the dropdown defaults to the module's name, "" means none
     staff_menu_icon: str = ""  # when set, the staff items form a dropdown titled with the module's name
     menu_name: str = ""  # the title of the Admin dropdown; the module's name when empty
     menu_icon: str = ""  # when set, the Admin items form a dropdown titled `menu_name or name`

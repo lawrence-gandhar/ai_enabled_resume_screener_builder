@@ -1,12 +1,31 @@
 {% macro progress_card(data) %}
 <a class="ui-progress-card" href="{{ data.href }}">
-  <h3 class="ui-progress-card__title">{{ data.title }}</h3>
+  <div class="ui-progress-card__head">
+    <h3 class="ui-progress-card__title">{{ data.title }}</h3>
+    <span class="ui-progress-card__count">{{ data.attempts }} attempt{{ "" if data.attempts == 1 else "s" }}</span>
+  </div>
   <dl class="ui-progress-card__figures">
-    <div><dt>Attempts</dt><dd>{{ data.attempts }}</dd></div>
     <div><dt>Latest</dt><dd>{{ data.latest }}</dd></div>
-    <div><dt>Best</dt><dd>{{ data.best }}</dd></div>
+    <div><dt>Best</dt><dd class="ui-progress-card__best">{{ data.best }}</dd></div>
   </dl>
-  {% if data.points %}<svg class="ui-progress-card__trend" viewBox="0 0 120 32" role="img" aria-label="Ratings over time"><polyline points="{{ data.points }}" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>{% endif %}
+  {% if data.trend %}
+  <svg class="ui-progress-card__chart" viewBox="0 0 {{ data.WIDTH }} {{ data.HEIGHT }}" role="img" aria-label="Ratings over time, out of 10">
+    {% for y, label in data.grid %}
+    <line class="ui-progress-card__grid" x1="{{ data.LEFT }}" x2="{{ data.WIDTH - data.RIGHT }}" y1="{{ '%.1f' % y }}" y2="{{ '%.1f' % y }}"/>
+    <text class="ui-progress-card__axis" x="{{ data.LEFT - 8 }}" y="{{ '%.1f' % (y + 3.5) }}" text-anchor="end">{{ label }}</text>
+    {% endfor %}
+    {% if data.points %}
+    <path class="ui-progress-card__area" d="{{ data.area }}"/>
+    <polyline class="ui-progress-card__line" points="{{ data.points }}" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+    {% endif %}
+    {% for x, y, value, number in data.dots %}
+    <circle class="ui-progress-card__dot{% if loop.last %} ui-progress-card__dot--last{% endif %}" cx="{{ '%.1f' % x }}" cy="{{ '%.1f' % y }}" r="{{ 5 if loop.last else 3.5 }}"/>
+    <text class="ui-progress-card__value" x="{{ '%.1f' % x }}" y="{{ '%.1f' % (y - 9) }}" text-anchor="middle">{{ value }}</text>
+    <text class="ui-progress-card__axis" x="{{ '%.1f' % x }}" y="{{ data.HEIGHT - 8 }}" text-anchor="middle">{{ number }}</text>
+    {% endfor %}
+  </svg>
+  <span class="ui-progress-card__caption">Rating per attempt, out of 10</span>
+  {% endif %}
 </a>
 {% endmacro %}
 

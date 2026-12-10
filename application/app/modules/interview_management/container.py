@@ -12,7 +12,7 @@ from ai_kit.vectors import SqlVectorStore, VectorStore
 from service_kit.audit.service import AuditService
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.module import LiveSettings, RequirementDirectory
+from app.module import LiveSettings, PeopleDirectory, RequirementDirectory
 from app.modules.interview_management.documents.links import LinkService
 from app.modules.interview_management.documents.service import DocumentService
 from app.modules.interview_management.documents.vectorize import VectorizeJob
@@ -67,6 +67,7 @@ def build_services(
     model: LanguageModel | None = None,
     vectors: VectorStore | None = None,
     live: LiveSettings | None = None,
+    people: PeopleDirectory | None = None,
 ) -> Services:
     settings = live.view(settings) if live else settings  # limits, pages and the portal link read live
     client = model_client(settings, live)
@@ -81,7 +82,7 @@ def build_services(
         links=LinkService(repository, requirements, audit),
         questions=QuestionService(repository, requirements, audit, queue, sources),
         generate=GenerationJob(repository, requirements, sources, vectors, embedder, Writer(model)),
-        participants=ParticipantService(repository, audit, settings.admin_username),
+        participants=ParticipantService(repository, audit, settings.admin_username, people),
         assignments=AssignmentService(repository, requirements, audit, settings),
         setups=setups,
         attempts=AttemptService(repository, requirements, setups, audit),

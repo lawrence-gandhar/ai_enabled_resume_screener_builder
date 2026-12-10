@@ -2,7 +2,7 @@
 
 from datetime import date, datetime
 
-from service_kit.columns import created, owner, primary_id, updated
+from service_kit.columns import created, owner, primary_id, serial_id, updated
 from service_kit.db import Base
 from sqlalchemy import Boolean, Date, Index, Integer, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
@@ -14,6 +14,8 @@ class Resource(Base):
     __tablename__ = "academy_resource"
 
     id: Mapped[str] = primary_id()
+
+    pk: Mapped[int] = serial_id()
     owner_id: Mapped[str] = mapped_column(Text, index=True)
     kind: Mapped[str] = mapped_column(Text)  # "file" or "link"
     title: Mapped[str] = mapped_column(Text)
@@ -32,6 +34,8 @@ class Category(Base):
     __tablename__ = "academy_category"
 
     id: Mapped[str] = primary_id()
+
+    pk: Mapped[int] = serial_id()
     parent_id: Mapped[str] = mapped_column(Text, default="", index=True)
     name: Mapped[str] = mapped_column(Text)
     active: Mapped[bool] = mapped_column(Boolean, default=True)
@@ -44,6 +48,8 @@ class CourseStatus(Base):
     __tablename__ = "academy_course_status"
 
     id: Mapped[str] = primary_id()
+
+    pk: Mapped[int] = serial_id()
     key: Mapped[str] = mapped_column(Text, unique=True)
     label: Mapped[str] = mapped_column(Text)
     tone: Mapped[str] = mapped_column(Text)
@@ -61,6 +67,8 @@ class Course(Base):
     __tablename__ = "academy_course"
 
     id: Mapped[str] = primary_id()
+
+    pk: Mapped[int] = serial_id()
     owner_id: Mapped[str] = mapped_column(Text, index=True)
     title: Mapped[str] = mapped_column(Text)
     description: Mapped[str] = mapped_column(Text, default="")
@@ -80,6 +88,8 @@ class StatusTransition(Base):
     __tablename__ = "academy_status_transition"
 
     id: Mapped[str] = primary_id()
+
+    pk: Mapped[int] = serial_id()
     action: Mapped[str] = mapped_column(Text)
     label: Mapped[str] = mapped_column(Text)
     from_status_id: Mapped[str] = mapped_column(Text, index=True)  # a CourseStatus ID
@@ -95,6 +105,8 @@ class ReviewEvent(Base):
     __tablename__ = "academy_review_event"
 
     id: Mapped[str] = primary_id()
+
+    pk: Mapped[int] = serial_id()
     course_id: Mapped[str] = mapped_column(Text, index=True)
     actor_id: Mapped[str] = mapped_column(Text)  # a participant ID
     action: Mapped[str] = mapped_column(Text)
@@ -112,6 +124,8 @@ class CourseReviewer(Base):
                                        name="uq_academy_course_reviewer_course_id_reviewer_id"),)
 
     id: Mapped[str] = primary_id()
+
+    pk: Mapped[int] = serial_id()
     course_id: Mapped[str] = mapped_column(Text, index=True)
     reviewer_id: Mapped[str] = mapped_column(Text, index=True)  # a participant ID
 
@@ -122,6 +136,8 @@ class Topic(Base):
     __tablename__ = "academy_topic"
 
     id: Mapped[str] = primary_id()
+
+    pk: Mapped[int] = serial_id()
     course_id: Mapped[str] = owner("academy_course")
     position: Mapped[int] = mapped_column(Integer)
     title: Mapped[str] = mapped_column(Text)
@@ -133,6 +149,8 @@ class Lesson(Base):
     __tablename__ = "academy_lesson"
 
     id: Mapped[str] = primary_id()
+
+    pk: Mapped[int] = serial_id()
     course_id: Mapped[str] = owner("academy_course")
     topic_id: Mapped[str] = mapped_column(Text, default="")  # empty: above the topics
     position: Mapped[int] = mapped_column(Integer)  # within its topic
@@ -147,6 +165,8 @@ class LessonResource(Base):
     __tablename__ = "academy_lesson_resource"
 
     id: Mapped[str] = primary_id()
+
+    pk: Mapped[int] = serial_id()
     lesson_id: Mapped[str] = owner("academy_lesson")
     resource_id: Mapped[str] = mapped_column(Text, index=True)
 
@@ -157,6 +177,8 @@ class Image(Base):
     __tablename__ = "academy_image"
 
     id: Mapped[str] = primary_id()
+
+    pk: Mapped[int] = serial_id()
     course_id: Mapped[str] = mapped_column(Text, index=True)
     content_type: Mapped[str] = mapped_column(Text)
 
@@ -167,6 +189,8 @@ class ImportJob(Base):
     __tablename__ = "academy_import"
 
     id: Mapped[str] = primary_id()
+
+    pk: Mapped[int] = serial_id()
     course_id: Mapped[str] = owner("academy_course")
     owner_id: Mapped[str] = mapped_column(Text)
     who: Mapped[str] = mapped_column(Text, default="")  # the audit label of whoever started it
@@ -187,6 +211,8 @@ class Enrolment(Base):
     __table_args__ = (UniqueConstraint("learner_id", "course_id", name="uq_academy_enrolment_learner_id_course_id"),)
 
     id: Mapped[str] = primary_id()
+
+    pk: Mapped[int] = serial_id()
     learner_id: Mapped[str] = mapped_column(Text, index=True)
     course_id: Mapped[str] = owner("academy_course")
     state: Mapped[str] = mapped_column(Text, default="enrolled")  # enrolled, in_progress, paused, unenrolled
@@ -202,6 +228,8 @@ class LessonProgress(Base):
                                        name="uq_academy_lesson_progress_enrolment_id_lesson_id"),)
 
     id: Mapped[str] = primary_id()
+
+    pk: Mapped[int] = serial_id()
     enrolment_id: Mapped[str] = owner("academy_enrolment")
     lesson_id: Mapped[str] = mapped_column(Text)
     created_at: Mapped[datetime] = created()
@@ -216,6 +244,8 @@ class Rating(Base):
                       Index("ix_academy_rating_target_kind_target_id", "target_kind", "target_id"))
 
     id: Mapped[str] = primary_id()
+
+    pk: Mapped[int] = serial_id()
     rater_id: Mapped[str] = mapped_column(Text)
     target_kind: Mapped[str] = mapped_column(Text)  # "course" or "resource"
     target_id: Mapped[str] = mapped_column(Text)

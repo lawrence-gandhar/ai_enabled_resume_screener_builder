@@ -17,13 +17,13 @@ class StaffAdminAuthenticator:
         if actor := await self._admin.verify(username, password):
             return actor
         found = await self._staff.verify(username, password)
-        return Actor(found.name, session_id=found.session_id, staff=True) if found else None
+        return Actor(found.name, session_id=found.session_id, staff=True, label=found.label) if found else None
 
     async def actor_for(self, session_id: str | None) -> Actor | None:
         if actor := await self._admin.actor_for(session_id):
             return actor
         found = await self._staff.actor_for(session_id)  # re-checked here on every request
-        return Actor(found.name, session_id=found.session_id, staff=True) if found else None
+        return Actor(found.name, session_id=found.session_id, staff=True, label=found.label) if found else None
 
     async def known_name(self, username: str) -> str:
         known = await self._admin.known_name(username)

@@ -4,7 +4,7 @@ from datetime import datetime
 
 from ai_kit.llm.base import EMBEDDING_SIZE
 from pgvector.sqlalchemy import Vector
-from service_kit.columns import created, new_id, now, owner, primary_id, updated
+from service_kit.columns import created, new_id, now, owner, primary_id, serial_id, updated
 from service_kit.db import Base
 from sqlalchemy import JSON, ForeignKey, Integer, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
@@ -18,6 +18,8 @@ class Resume(Base):
     __tablename__ = "resume"
 
     id: Mapped[str] = primary_id()
+
+    pk: Mapped[int] = serial_id()
     filename: Mapped[str] = mapped_column(Text)
     sha256: Mapped[str] = mapped_column(Text, unique=True)
     size: Mapped[int] = mapped_column(Integer)
@@ -28,7 +30,7 @@ class Resume(Base):
     text: Mapped[str] = mapped_column(Text, default="")
     page_count: Mapped[int] = mapped_column(Integer, default=0)
     person_id: Mapped[str | None] = mapped_column(
-        Text, ForeignKey("person.id", ondelete="SET NULL"), nullable=True, index=True)
+        Text, ForeignKey("person.uuid", ondelete="SET NULL"), nullable=True, index=True)
     extracted: Mapped[dict | None] = mapped_column(JSON, nullable=True)  # what was read from this file
     unverified: Mapped[list] = mapped_column(JSON, default=list)
     created_at: Mapped[datetime] = created()
@@ -48,6 +50,8 @@ class ResumeChunk(Base):
     __tablename__ = "resume_chunk"
 
     id: Mapped[str] = primary_id()
+
+    pk: Mapped[int] = serial_id()
     resume_id: Mapped[str] = owner("resume")
     position: Mapped[int] = mapped_column(Integer)
     content: Mapped[str] = mapped_column(Text)
@@ -59,6 +63,8 @@ class Requirement(Base):
     __tablename__ = "requirement"
 
     id: Mapped[str] = primary_id()
+
+    pk: Mapped[int] = serial_id()
     title: Mapped[str] = mapped_column(Text)
     description: Mapped[str] = mapped_column(Text, default="")
     must_have: Mapped[list] = mapped_column(JSON, default=list)
@@ -74,6 +80,8 @@ class TailoredCV(Base):
     __table_args__ = (UniqueConstraint("requirement_id", "resume_id", name="uq_tailored_cv_pair"),)
 
     id: Mapped[str] = primary_id()
+
+    pk: Mapped[int] = serial_id()
     requirement_id: Mapped[str] = owner("requirement")
     resume_id: Mapped[str] = owner("resume")
     status: Mapped[str] = mapped_column(Text, default="queued")

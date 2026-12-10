@@ -19,6 +19,8 @@ async def ensure(connection, permission: str, target: str) -> None:
     actor = await state.authenticator.actor_for(connection.session.get("user"))
     if actor is None:
         raise LoginRequired
+    if connection.session.get("display") != actor.display:  # also covers sessions begun before the name was kept
+        connection.session["display"] = actor.display
     if not state.permissions.allows(actor, permission, target):
         raise AppError(ErrorCode.PERMISSION_DENIED, "Not allowed", 403)
 

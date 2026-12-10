@@ -34,7 +34,7 @@ class StaffAuthenticator:
 
     async def actor_for(self, session_id: str | None) -> Actor | None:
         row = await self._row(session_id)
-        return Actor(row.username, session_id=row.session_stamp) if row else None
+        return Actor(row.username, session_id=row.session_stamp, label=row.name) if row else None
 
     async def known_name(self, username: str) -> str:
         return await self._inner.known_name(username)
@@ -82,10 +82,11 @@ class InterviewGateway:
     async def save_answer(self, participant_id: str, attempt_id: str, question_id: str, option: int) -> bool:
         return await self._s.attempts.answer(participant_id, attempt_id, question_id, option)
 
-    async def submit(self, participant_id: str, attempt_id: str, choices: dict[str, int]) -> AttemptView | None:
+    async def submit(self, participant_id: str, attempt_id: str, choices: dict[str, int],
+                     violation: str = "") -> AttemptView | None:
         if await self._own(participant_id, attempt_id) is None:
             return None
-        return self._view(await self._s.attempts.submit(participant_id, attempt_id, choices))
+        return self._view(await self._s.attempts.submit(participant_id, attempt_id, choices, violation))
 
     async def attempts(self, participant_id: str) -> list[AttemptView]:
         mine = await self._s.repository.find(Attempt, Attempt.participant_id == participant_id,

@@ -3,8 +3,10 @@
 {% from "page_grid/page_grid.html" import page_stack %}
 {% from "countdown/countdown.html" import countdown %}
 {% from "quiz_question/quiz_question.html" import quiz_question %}
+{% from "proctor/proctor.html" import proctor %}
 {% block content %}
 {{ page_header(title, "Choose one answer for each question.") }}
+{{ proctor({"form_id": "quiz"}) }}
 {{ countdown(timer) }}
 <form id="quiz" method="post" action="{{ submit }}">
   <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">

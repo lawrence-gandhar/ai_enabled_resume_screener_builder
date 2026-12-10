@@ -7,7 +7,7 @@ One web application, running in Docker, made of modules:
 | Data Management | Stores PostgreSQL connections, with encrypted passwords |
 | Resume Builder | Analyzes PDF CVs, rates the CVs you choose against requirements and generates tailored CVs |
 | Interview Management | Stores PDF documents, writes interview questions from them, and manages the people invited to tests |
-| Staff Learning | Lets staff take tests as often as they like, see their growth by requirement and download study materials; the Admin follows each person's progress |
+| Staff Learning | Lets staff take tests as often as they like, see their growth by requirement on a chart and download study materials; the Admin follows each person's progress. Staff see **Dashboard**, then an **Academy** dropdown that also holds **Tests** and **My results** |
 | Academy | Staff-made courses and resources for staff to learn from. Staff have the Academy menu, a working **Resources** page (add a PDF or a link, edit, share, delete, download, and read what others shared), and **Create Course** and **Course Catalog** (create a course of topics and lessons in a category, submit it for review, read other staff's approved courses), **Reviews** (courses assigned to you to review), and **My Learning** (enrol, start, pause, resume and leave a course, mark lessons done and follow progress), and **ratings** (stars and comments on courses and the resources used in them; averages for all, comments for the author), plus the Admin's **Academy** dropdown (Analytics, Categories, Courses, Resources), where the Admin also writes and publishes courses without review |
 | Settings | Sets the AI gateway, upload limits and the portal's link address from the browser, without a Docker restart |
 
@@ -21,11 +21,14 @@ Requires Docker with Docker Compose, and access to an OpenAI-compatible AI gatew
 
 ```bash
 python3 scripts/init_env.py      # once: creates .env (random secrets; PostgreSQL is postgres / 1234)
+scripts/portal_cert.sh localhost # once: a self-signed HTTPS certificate in certs/ (use this computer's IP to share it)
 docker compose up -d --build
 ```
 
-Open http://localhost:8000 (or your `WEB_PORT`) and log in with `ADMIN_USERNAME` and `ADMIN_PASSWORD`
-from `.env`.
+Open https://localhost:8000 (or your `WEB_PORT`) and log in with `ADMIN_USERNAME` and `ADMIN_PASSWORD`
+from `.env`. Both web pages use HTTPS, because browsers allow the camera and screen sharing (used to
+proctor tests) only on secure pages. The certificate is self-signed, so the browser warns once: choose
+Advanced, then Proceed. In production, put a real certificate in `certs/portal.crt` and `certs/portal.key`.
 
 | Task | Command |
 |---|---|
@@ -34,7 +37,7 @@ from `.env`.
 | Apply a change in `.env` | `docker compose up -d` |
 | Follow background jobs | `docker compose logs -f worker` |
 
-- Participants use the [test portal](#test-portal) at http://localhost:8001.
+- Participants use the [test portal](#test-portal) at https://localhost:8001.
 - Both ports are reachable from this computer only, unless you change `WEB_BIND` or `PORTAL_BIND`.
 - Set a strong `POSTGRES_PASSWORD` outside local development. Changing it after the first start does
   not change the password stored in the database.
@@ -42,6 +45,37 @@ from `.env`.
   recovered without it.
 
 ## Resume Builder
+
+A person's page is in tabs, with **Details** open first: Details, Skills, Experience, Education, Certifications,
+Projects, Other details, Uploaded CVs and Ratings. A tab with nothing in it says so; a count shows on the ones
+that have something. The page keeps your tab when it refreshes itself during background work.
+
+### Fetch a profile from IEMS
+
+**Fetch profile**, beside **All people** on a person's page, asks IEMS (the company's employee system) for that person's
+profile by their email, and fills the page: name, headline, location, summary, skills, certifications, projects,
+experience, the IEMS employee ID and the photo. Set the address and key in `.env` and restart the web service:
+
+```
+IEMS_BASE_URL=https://teamtracking.24livehost.com   # the live site
+IEMS_HOST=                       # only for a name that public DNS does not know (such as
+IEMS_HOST_IP=                    # teamtracking.local + 192.168.9.213); leave both empty for live
+IEMS_API_KEY=...                 # a secret: keep it in .env, never commit it
+```
+
+- Only the **web** service gets the key; the test portal and the worker do not.
+- It is read-only. Fetching again **replaces** what an earlier fetch added, so nothing is duplicated, and the photo is
+  replaced too (removed if IEMS has none any more; kept if the download fails). Rows from CVs and from the BA team are
+  never changed, and an item a CV already has is not added twice. Rows from IEMS show **From IEMS**; a previous
+  employer shows **Confidential employer**, as IEMS asks that it is not used in client-facing CVs without approval.
+- Name, headline, summary and location from IEMS are kept as corrected by hand, so a later CV upload does not overwrite them.
+- The **whole** reply is kept in PostgreSQL, in `person_iems_profile` (`jsonb`, one row per person, replaced on each
+  fetch), without the photo's expiring link. **View the full IEMS data (JSON)** on the Details tab shows it.
+- The **photo** is a file, in the `resume_files` volume under `photos/`, not in the database: back that volume up with
+  the database. Fetch profile brings it back if it is lost.
+- Each fetch is in the audit log (`person.fetch`). Every failure has its own message: wrong key, no such employee,
+  rate limit, service off, unreachable.
+- Upgrading needs migrations `0032` (adds the existing participants to People) and `0033` (the IEMS table).
 
 ### Connect the AI gateway
 
@@ -84,7 +118,9 @@ The model runs only when you press **Analyze selected**, **Analyze all**, **Anal
    and never asks the model. A criterion not checked is shown as **Not checked**, not as failed.
 
 **People** shows each person's skills and the five best requirements they fit, with **+N more** for
-the rest. A person's page shows which requirements each CV fits and every score.
+the rest. Everyone added under **Participants** is on the People list too (matched by email, so a CV uploaded
+later with the same address joins them). People who were participants before this existed were added once, by
+migration `0032`. A person's page shows which requirements each CV fits and every score.
 
 ### Batches: side by side, pause and retry
 
@@ -234,7 +270,13 @@ approve questions, add and assign participants, and open the test. They take it 
 - Under each question the page says **Saving…**, **Saved** or **Not saved**; a save with no answer
   after 8 seconds counts as not saved.
 - Deleting a requirement closes its test; a running attempt is marked on the answers already saved.
-- The test portal does not watch for other tabs or help from others.
+- **Tests are proctored**, in the test portal and for staff. Before a test starts the page asks for the
+  camera and the **entire screen**, then runs full screen. Leaving the test submits it at once: another
+  tab or window, leaving full screen, or stopping the camera or screen share. The answers saved so far
+  count, and the audit log records `test.violation` with the reason (`tab_hidden`, `window_blur`,
+  `fullscreen_exit`, `camera_stopped` or `screen_share_stopped`). The checks run in the browser, so they
+  deter and record rather than strictly enforce. Nobody watches the camera: it is shown only to the
+  person taking the test.
 
 **Read every question before approving it.** A question is kept only if its quote really is in a
 document, but that does not prove the marked answer is right or the other options are wrong.
@@ -255,7 +297,7 @@ document, but that does not prove the marked answer is right or the other option
 
 ### Test portal
 
-Participants log in at http://localhost:8001 (or your `PORTAL_PORT`), a separate web page that has
+Participants log in at https://localhost:8001 (or your `PORTAL_PORT`), a separate web page that has
 none of the Admin's pages. It accepts participant accounts only, is given neither the Admin password
 nor `ENCRYPTION_KEY`, and runs on its own Docker network with only the database and Redis.
 
@@ -277,10 +319,10 @@ For a network you trust, without an HTTPS server. In `.env`, using this computer
 
 ```
 PORTAL_BIND=0.0.0.0
-PORTAL_URL=http://192.168.1.20:8001
+PORTAL_URL=https://192.168.1.20:8001
 ```
 
-Keep `COOKIE_SECURE=false` (or set `PORTAL_COOKIE_SECURE=false`), leave `PORTAL_PROXY_IPS` unset and run
+Make the certificate for that address (`scripts/portal_cert.sh 192.168.1.20`), leave `PORTAL_PROXY_IPS` unset and run
 `docker compose up -d` (needed for `PORTAL_BIND`). Others on the network open the portal address. Once you
 have pressed **Reload settings**, change the portal address in [Settings](#settings-page), not in `.env`.
 
@@ -292,8 +334,8 @@ have pressed **Reload settings**, change the portal address in [Settings](#setti
 
 ### Open the portal to other computers
 
-The portal listens on this computer only until you change `PORTAL_BIND`. **No HTTPS server is included**, and without HTTPS
-passwords cross the network in the clear. To open it:
+The portal listens on this computer only until you change `PORTAL_BIND`. It serves HTTPS with the certificate in `certs/`
+(self-signed unless you replace it). To put it behind your own HTTPS server instead:
 
 1. Put an HTTPS server (a reverse proxy) in front of port `PORTAL_PORT`.
 2. Set the portal address in Settings (or `PORTAL_URL` in `.env` before the first Reload) to the address
@@ -320,7 +362,7 @@ Admin, with the username and password the Admin gave them on the **Participants*
 | Role | Signs in at | Sees |
 |---|---|---|
 | Admin | The Admin app | Everything, plus the **Academy** dropdown (Analytics, Categories, Courses, Resources, Study materials, Staff progress) |
-| Staff | The Admin app | Only their own menu: **Dashboard**, **Tests**, **My results** and an **Academy** dropdown (**My Learning**, **Course Catalog**, **Create Course**, **Resources**, **Reviews**). No Admin page opens for them |
+| Staff | The Admin app | Only their own menu: **Dashboard**, then an **Academy** dropdown (**My Learning**, **Course Catalog**, **Create Course**, **Resources**, **Reviews**, **Tests**, **My results**). No Admin page opens for them |
 | Candidate | The test portal | Only their assigned tests. A candidate cannot sign in to the Admin app |
 
 1. **Make someone staff:** on **Participants**, edit a candidate and choose **Staff** (or add the person as
@@ -571,7 +613,9 @@ changed afterwards in Settings.
 | `PORTAL_URL` | The address test links start with (first-start default; then in Settings) |
 | `PORTAL_COOKIE_SECURE`, `PORTAL_PROXY_IPS` | For a portal behind HTTPS |
 | `PORTAL_SUBNET_PREFIX` | The portal's Docker network, if `172.31.250` is already in use |
-| `COOKIE_SECURE` | `false` for plain HTTP, `true` behind HTTPS |
+| `COOKIE_SECURE` | `true` (the default): the web pages use HTTPS |
+| `IEMS_BASE_URL`, `IEMS_API_KEY` | The company's employee system for [Fetch profile](#fetch-a-profile-from-iems); empty switches it off |
+| `IEMS_HOST`, `IEMS_HOST_IP` | Optional: a host name the web container cannot find in DNS (a local IEMS) and its address; empty for the live site |
 | `ALLOWED_DB_HOSTS` | Optional list of database hosts that may be connected to |
 | `LLM_URL` | Address of the AI gateway (first-start default; then in Settings) |
 | `LLM_CHAT_KEY`, `LLM_EMBED_KEY` | API keys from the portal, one per service (secret; first-start defaults) |
@@ -589,13 +633,17 @@ Back up the database and the uploaded files before an upgrade:
 
 ```bash
 docker compose exec -T postgres pg_dump -U postgres resume_screener > ../backup.sql
-docker compose cp web:/data/resumes ../resume-files-backup
+docker compose cp web:/data/resumes ../resume-files-backup   # includes photos/, the IEMS photos
 docker compose cp web:/data/interview ../interview-files-backup
 docker compose cp web:/data/academy ../academy-files-backup
 ```
 
 The copies contain personal data. Keep them out of the repository and delete them when no longer
 needed.
+
+Migration `0031` changes every table's key: the old text `id` is kept as `uuid` (unique, and what other tables and links
+refer to) and a new integer `id` becomes the primary key, numbered in creation order. Nothing is dropped, so links and
+sessions stay valid; the app still reads `uuid` as the row's `.id`. The page header shows a person's name, not their id.
 
 Then, with the new code checked out, run `docker compose up -d --build`. The database is upgraded
 automatically; text columns become `TEXT` and keep their data. The same step creates the tables LangGraph saves batch progress in. Upgrading from a version that rated CVs automatically **clears earlier scores**;

@@ -42,7 +42,7 @@ def app_page(request: Request, template_name: str, active: str, **context) -> Te
     menus = product.staff_menus if staff else product.menus
     nav = [NavItem(label, href, icon, href == active, group, menus.get(group, ""))
            for label, href, icon, group in items]
-    return page(request, template_name, nav=nav, actor_name=request.session.get("user"), **context)
+    return page(request, template_name, nav=nav, actor_name=request.session.get("display") or request.session.get("user"), **context)
 
 
 def pdf_response(filename: str, data: bytes) -> Response:

@@ -2,7 +2,7 @@
 
 from datetime import datetime
 
-from service_kit.columns import created, primary_id, updated
+from service_kit.columns import created, primary_id, serial_id, updated
 from service_kit.db import Base
 from sqlalchemy import JSON, Boolean, Integer, Text
 from sqlalchemy.orm import Mapped, mapped_column
@@ -28,6 +28,8 @@ class SettingSnapshot(Base):
     __tablename__ = "setting_snapshot"
 
     id: Mapped[str] = primary_id()
+
+    pk: Mapped[int] = serial_id()
     revision: Mapped[int] = mapped_column(Integer, unique=True)
     values: Mapped[dict] = mapped_column(JSON)
     created_at: Mapped[datetime] = created()

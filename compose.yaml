@@ -30,7 +30,7 @@ x-app-env: &app-env
   MAX_PAGES: ${MAX_PAGES:-20}
   # Interview Management
   INTERVIEW_MAX_PAGES: ${INTERVIEW_MAX_PAGES:-200}
-  PORTAL_URL: ${PORTAL_URL:-http://localhost:${PORTAL_PORT:-8001}}
+  PORTAL_URL: ${PORTAL_URL:-https://localhost:${PORTAL_PORT:-8001}}
   # Academy
   ACADEMY_IMPORT_MAX_PAGES: ${ACADEMY_IMPORT_MAX_PAGES:-300}
   # Settings: where the portal listens, shown read-only (Docker fixes it at start-up). The web
@@ -101,12 +101,23 @@ services:
   web:
     <<: *app
     restart: unless-stopped
-    environment: *app-env
-    extra_hosts: *hosts
+    # HTTPS, because staff tests are proctored with the camera and screen share. See scripts/portal_cert.sh.
+    command: ["uvicorn", "--factory", "app.main:build", "--host", "0.0.0.0", "--port", "8000", "--no-server-header",
+              "--ssl-keyfile", "/certs/portal.key", "--ssl-certfile", "/certs/portal.crt"]
+    environment:
+      <<: *app-env
+      # IEMS, the company's employee system, for Fetch profile on a person's page. Only this service gets the key.
+      IEMS_BASE_URL: ${IEMS_BASE_URL:-}
+      IEMS_API_KEY: ${IEMS_API_KEY:-}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+      # A name that only this network knows, so it is given here: the IEMS host name and its address.
+      - "${IEMS_HOST:-iems.invalid}:${IEMS_HOST_IP:-127.0.0.1}"
     volumes:
       - resume_files:/data/resumes
       - interview_files:/data/interview
       - academy_files:/data/academy
+      - ./certs:/certs:ro
     ports:
       - "${WEB_BIND:-0.0.0.0}:${WEB_PORT:-8000}:8000"
     depends_on:
@@ -114,13 +125,19 @@ services:
         condition: service_completed_successfully
       redis:
         condition: service_healthy
-    healthcheck: *web-healthcheck
+    healthcheck:
+      <<: *web-healthcheck
+      test: ["CMD", "python", "-c", "import ssl, urllib.request; urllib.request.urlopen('https://127.0.0.1:8000/health', timeout=5, context=ssl._create_unverified_context())"]
 
   # The test portal: only the database and Redis, and no Admin password or encryption key.
   portal:
     <<: *app
     restart: unless-stopped
-    command: ["uvicorn", "--factory", "app.portal:build", "--host", "0.0.0.0", "--port", "8000", "--no-server-header"]
+    # HTTPS, because browsers allow the camera and screen share only on secure pages. See scripts/portal_cert.sh.
+    command: ["uvicorn", "--factory", "app.portal:build", "--host", "0.0.0.0", "--port", "8000", "--no-server-header",
+              "--ssl-keyfile", "/certs/portal.key", "--ssl-certfile", "/certs/portal.crt"]
+    volumes:
+      - ./certs:/certs:ro
     environment:
       <<: *database-url
       REDIS_URL: redis://:${REDIS_PASSWORD:?set in .env}@redis:6379/0
@@ -138,7 +155,9 @@ services:
         condition: service_completed_successfully
       redis:
         condition: service_healthy
-    healthcheck: *web-healthcheck
+    healthcheck:
+      <<: *web-healthcheck
+      test: ["CMD", "python", "-c", "import ssl, urllib.request; urllib.request.urlopen('https://127.0.0.1:8000/health', timeout=5, context=ssl._create_unverified_context())"]
 
   worker:
     <<: *app

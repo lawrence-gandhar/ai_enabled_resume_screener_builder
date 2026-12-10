@@ -15,7 +15,7 @@ _NOBODY = hash_password(generate_password())
 
 
 def _actor(row: Participant) -> Actor:
-    return Actor(row.username, session_id=row.session_stamp)
+    return Actor(row.username, session_id=row.session_stamp, label=row.name)
 
 
 class ParticipantAuthenticator:

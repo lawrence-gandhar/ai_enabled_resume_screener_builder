@@ -1,0 +1,4 @@
+{# avatar(src, name, size): a round photo, or the person's initial when there is none. size: "md" (default) or "lg". #}
+{% macro avatar(src, name, size="md") %}
+<span class="ui-avatar ui-avatar--{{ size }}">{% if src %}<img src="{{ src }}" alt="Photo of {{ name }}">{% else %}<span aria-hidden="true">{{ (name or "?")[:1] | upper }}</span>{% endif %}</span>
+{% endmacro %}

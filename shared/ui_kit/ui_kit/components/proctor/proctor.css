@@ -1,0 +1,6 @@
+.ui-proctor__gate { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center; padding: var(--ui-space); background: rgba(15, 23, 42, 0.96); }
+.ui-proctor__gate[hidden] { display: none; }
+.ui-proctor__box { max-width: 34rem; padding: 1.5rem; background: var(--ui-surface); border-radius: var(--ui-radius); }
+.ui-proctor__error { color: var(--ui-danger, #b42318); }
+.ui-proctor__cam { position: fixed; right: 1rem; bottom: 1rem; z-index: 999; width: 11rem; border-radius: var(--ui-radius); border: 2px solid var(--ui-border); background: #000; transform: scaleX(-1); }
+.ui-proctor__cam[hidden] { display: none; }

@@ -389,7 +389,7 @@ def test_person_page_shows_what_each_cv_fits(app_client, world):
     assert badge("Python") in page
     files = page[page.index('id="person-files"'):]
     assert badge("Backend developer · 10/10", "success") in files and "Rust role ·" not in files
-    ratings = page[page.index('id="person-ratings"'):page.index('class="ui-badge-list', page.index("Skills</h2>"))]
+    ratings = page[page.index('id="person-ratings"'):]  # the Ratings tab is the last panel
     assert badge("Fits", "success") in ratings and badge("Below pass score") in ratings
 
 
@@ -575,7 +575,7 @@ def test_a_persons_ratings_are_paged_with_fits_first(app_client, world, monkeypa
     assert table.index("Fitting role") < table.index("Rust role")
     monkeypatch.setattr("service_kit.paging.PAGE_SIZE", 1)
     second = app_client.get(f"/people/{resume.person_id}?page=2").text
-    table = second[second.index('id="person-ratings"'):second.index("Skills</h2>")]
+    table = second[second.index('id="person-ratings"'):]
     assert "Rust role" in table and "Fitting role" not in table
 
 
@@ -589,7 +589,7 @@ def test_the_person_page_shows_a_failed_rating_and_rates_it_again(app_client, wo
     world.model.failure = "model_unreachable"
     work(app_client, world)
     failed = app_client.get(page).text
-    table = failed[failed.index('id="person-ratings"'):failed.index("Skills</h2>")]
+    table = failed[failed.index('id="person-ratings"'):]
     for shown in ("Failed", "cannot be reached", "Not checked yet", "Rate again: asha.pdf",
                   f'hx-post="{choose_url(resume)}"', requirement_id):
         assert shown in table

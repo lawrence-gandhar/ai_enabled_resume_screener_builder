@@ -20,7 +20,7 @@ def test_the_portal_gets_no_admin_login_or_encryption_key(services):
 
 
 def test_the_portal_reaches_no_files_and_no_host_services(services):
-    assert "volumes" not in services["portal"] and "extra_hosts" not in services["portal"]
+    assert services["portal"].get("volumes") == ["./certs:/certs:ro"] and "extra_hosts" not in services["portal"]  # only the HTTPS certificate
 
 
 def test_the_portal_runs_its_own_application_on_this_computer(services):
@@ -32,7 +32,7 @@ def test_the_portal_runs_its_own_application_on_this_computer(services):
 
 @pytest.mark.parametrize("name", ["web", "worker"])
 def test_links_point_at_the_portal(services, name):
-    assert services[name]["environment"]["PORTAL_URL"] == "${PORTAL_URL:-http://localhost:${PORTAL_PORT:-8001}}"
+    assert services[name]["environment"]["PORTAL_URL"] == "${PORTAL_URL:-https://localhost:${PORTAL_PORT:-8001}}"
 
 
 @pytest.fixture(scope="module")

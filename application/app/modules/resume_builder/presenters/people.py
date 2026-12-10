@@ -6,6 +6,7 @@ from ui_kit import Action, Actions, Badge, Badges, Column, PickList, PickRow, St
 
 from app.modules.resume_builder.errors import message
 from app.modules.resume_builder.models import Resume
+from app.modules.resume_builder.people.iems import CONFIDENTIAL, SOURCE
 from app.modules.resume_builder.people.kinds import KINDS
 from app.modules.resume_builder.people.models import Person
 from app.modules.resume_builder.people.service import Profile
@@ -14,6 +15,17 @@ STATUSES = {"new": Badge("Not analyzed", "neutral"), "queued": Badge("Queued", "
             "processing": Badge("Processing", "warning"), "ready": Badge("Analyzed", "success"),
             "failed": Badge("Failed", "danger")}
 FROM_BA = Badge("From BA", "warning")
+FROM_IEMS = Badge("From IEMS", "success")
+CONFIDENTIAL_EMPLOYER = Badge("Confidential employer", "warning")
+
+
+def source_badge(row) -> Badge | None:
+    """Where a row that is not from a CV came from."""
+    if row.added_by == CONFIDENTIAL:
+        return CONFIDENTIAL_EMPLOYER
+    if row.added_by.startswith(SOURCE):
+        return FROM_IEMS
+    return FROM_BA if row.origin == "ba" else None
 HIDDEN = Badge("Hidden", "neutral")
 
 
@@ -106,8 +118,9 @@ def _item(kind: str, row) -> tuple[str, str, list[str]]:
 
 def skill_badges(profile: Profile) -> Badges:
     """Visible skills, with years where a CV states them."""
-    return Badges([Badge(" · ".join(v for v in (row.name, row.years) if v) + (" (From BA)" if row.origin == "ba" else ""),
-                         "warning" if row.origin == "ba" else "neutral")
+    return Badges([Badge(" · ".join(v for v in (row.name, row.years) if v)
+                         + (" (From IEMS)" if row.added_by.startswith(SOURCE) else " (From BA)" if row.origin == "ba" else ""),
+                         "success" if row.added_by.startswith(SOURCE) else "warning" if row.origin == "ba" else "neutral")
                    for row in profile.items["skill"] if not row.hidden], "Nothing listed.")
 
 
@@ -123,6 +136,6 @@ def profile_sections(profile: Profile) -> list[tuple[str, list[dict]]]:
                 continue
             primary, secondary, lines = _item(name, row)
             rows.append({"primary": primary, "secondary": secondary, "lines": lines,
-                         "badge": FROM_BA if row.origin == "ba" else None, "actions": None})
+                         "badge": source_badge(row), "actions": None})
         sections.append((kind.label, rows))
     return sections

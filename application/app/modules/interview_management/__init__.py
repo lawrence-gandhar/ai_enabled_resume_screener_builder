@@ -12,7 +12,7 @@ from service_kit.audit.service import AuditService
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from ui_kit import Tile
 
-from app.module import DashboardSection, LiveSettings, Module, PortalPart, RequirementDirectory
+from app.module import DashboardSection, LiveSettings, Module, PeopleDirectory, PortalPart, RequirementDirectory
 from app.modules.interview_management.container import build_services
 from app.modules.interview_management.exams.attempts import AttemptService
 from app.modules.interview_management.exams.marking import passed
@@ -76,9 +76,10 @@ def build(
     model: LanguageModel | None = None,
     vectors: VectorStore | None = None,
     live: LiveSettings | None = None,
+    people: PeopleDirectory | None = None,
 ) -> Module:
     services = build_services(settings, resources.sessions, resources.audit, requirements=requirements, queue=queue,
-                              embedder=embedder, model=model, vectors=vectors, live=live)
+                              embedder=embedder, model=model, vectors=vectors, live=live, people=people)
     return Module(
         name="Interview Management",
         navigation=(("Documents", "/interview/documents", "la-file-pdf"),

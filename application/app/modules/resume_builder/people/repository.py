@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.modules.resume_builder.matching.models import Rating
 from app.modules.resume_builder.models import Resume
 from app.modules.resume_builder.people.kinds import KINDS
-from app.modules.resume_builder.people.models import Person, PersonSkill
+from app.modules.resume_builder.people.models import Person, PersonIemsProfile, PersonSkill
 
 
 class PeopleRepository:
@@ -48,6 +48,7 @@ class PeopleRepository:
     async def delete(self, person_id: str) -> None:
         async with self._sessions.begin() as session:
             await session.execute(delete(Rating).where(Rating.person_id == person_id))
+            await session.execute(delete(PersonIemsProfile).where(PersonIemsProfile.person_id == person_id))
             for kind in KINDS.values():
                 await session.execute(delete(kind.table).where(kind.table.person_id == person_id))
             await session.execute(delete(Person).where(Person.id == person_id))
@@ -69,8 +70,9 @@ class PeopleRepository:
                 .order_by(kind.table.created_at, kind.table.id))) for name, kind in KINDS.items()}
 
     async def apply_profile(self, person_id: str, fields: dict, additions: list, updates: list,
-                            removals: list) -> bool:
-        """Change a person and their rows together; nothing happens if the person is gone."""
+                            removals: list, iems: dict | None = None) -> bool:
+        """Change a person and their rows together; nothing happens if the person is gone. `iems` is the whole
+        profile IEMS sent, kept with it (one per person, replaced each time)."""
         async with self._sessions.begin() as session:
             person = await session.get(Person, person_id)
             if person is None:
@@ -84,4 +86,14 @@ class PeopleRepository:
             for row in updates:
                 await session.merge(row)
             session.add_all(additions)
+            if iems is not None:
+                kept = await session.scalar(select(PersonIemsProfile).where(PersonIemsProfile.person_id == person_id))
+                if kept is None:
+                    session.add(PersonIemsProfile(person_id=person_id, data=iems, fetched_at=now()))
+                else:
+                    kept.data, kept.fetched_at = iems, now()
         return True
+
+    async def iems_profile(self, person_id: str) -> PersonIemsProfile | None:
+        async with self._sessions() as session:
+            return await session.scalar(select(PersonIemsProfile).where(PersonIemsProfile.person_id == person_id))

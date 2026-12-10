@@ -37,14 +37,40 @@ class ProgressCard:
     trend: list[int]
     href: str
 
+    # The chart is drawn in a 320 by 150 box: ratings 0 to 10 up the side, one dot per attempt along the bottom.
+    WIDTH, HEIGHT, LEFT, RIGHT, TOP, BOTTOM = 320, 150, 30, 12, 14, 26
+
+    def _x(self, index: int) -> float:
+        span = self.WIDTH - self.LEFT - self.RIGHT
+        return self.LEFT + (span / 2 if len(self.trend) < 2 else index * span / (len(self.trend) - 1))
+
+    def _y(self, tenths: int) -> float:
+        return self.TOP + (self.HEIGHT - self.TOP - self.BOTTOM) * (1 - min(max(tenths, 0), 100) / 100)
+
     @property
     def points(self) -> str:
-        """The trend as SVG polyline points in a 120 by 32 box; empty when a line cannot be drawn."""
+        """The trend as SVG polyline points; empty when a line cannot be drawn."""
         if len(self.trend) < 2:
             return ""
-        step = 120 / (len(self.trend) - 1)
-        return " ".join(f"{i * step:.1f},{30 - min(max(value, 0), 100) * 28 / 100:.1f}"
-                        for i, value in enumerate(self.trend))
+        return " ".join(f"{self._x(i):.1f},{self._y(value):.1f}" for i, value in enumerate(self.trend))
+
+    @property
+    def area(self) -> str:
+        """The shape under the line, for a soft fill; empty when there is no line."""
+        if not self.points:
+            return ""
+        floor = self.HEIGHT - self.BOTTOM
+        return f"M{self._x(0):.1f},{floor} L{self.points.replace(' ', ' L')} L{self._x(len(self.trend) - 1):.1f},{floor} Z"
+
+    @property
+    def dots(self) -> list[tuple[float, float, str, str]]:
+        """x, y, the rating and the attempt number, for each attempt."""
+        return [(self._x(i), self._y(value), f"{value / 10:.1f}", str(i + 1)) for i, value in enumerate(self.trend)]
+
+    @property
+    def grid(self) -> list[tuple[float, str]]:
+        """The horizontal guide lines: y and the rating they stand for."""
+        return [(self._y(value), str(value // 10)) for value in (0, 50, 100)]
 
 
 @dataclass(frozen=True)
